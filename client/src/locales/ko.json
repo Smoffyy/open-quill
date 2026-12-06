@@ -1100,7 +1100,6 @@
   "Overlay scrim": "오버레이 스크림",
   "Override any shortcut. Click Change, then press the combination you want. Press Esc to cancel.": "어떤 단축키든 재정의할 수 있습니다. 변경을 클릭한 다음 원하는 조합키를 누르세요. 취소하려면 Esc를 누르세요.",
   "Overrides apply to this chat only, on top of the model's own settings.": "재정의는 모델 자체 설정 위에 이 채팅에만 적용됩니다.",
-  "Overrides the theme's default font, on this device only.": "이 기기에서만 테마의 기본 글꼴을 재정의합니다.",
   "Overview": "개요",
   "Padding": "패딩",
   "Page settings": "페이지 설정",
@@ -1625,7 +1624,6 @@
   "The voice id sent to the endpoint, for example alloy or af_bella.": "엔드포인트로 전송되는 음성 ID입니다. 예: alloy 또는 af_bella.",
   "Theme being edited. Double-click to rename.": "편집 중인 테마입니다. 더블 클릭하여 이름을 바꾸세요.",
   "Theme builder": "테마 빌더",
-  "Theme default": "테마 기본값",
   "Theme name": "테마 이름",
   "Themes": "테마",
   "These already exist in the app. Selecting one opens its settings.": "이 항목들은 앱에 이미 존재합니다. 하나를 선택하면 해당 설정이 열립니다.",
@@ -3949,5 +3947,9 @@
   "Remove tag": "태그 제거",
   "Live speed and context fill above the message bar while a reply streams.": "답변이 스트리밍되는 동안 메시지 표시줄 위에 실시간 속도와 컨텍스트 사용량을 표시합니다.",
   "Sample telemetry": "예시 원격 측정",
-  "ctx": "ctx"
+  "ctx": "ctx",
+  "Interface font": "인터페이스 글꼴",
+  "Response font": "응답 글꼴",
+  "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "메뉴, 버튼, 라벨. 테마의 기본 글꼴을 이 기기에서만 덮어씁니다.",
+  "Replies from the model. Overrides the theme's default font, on this device only.": "모델의 응답. 테마의 기본 글꼴을 이 기기에서만 덮어씁니다."
 }

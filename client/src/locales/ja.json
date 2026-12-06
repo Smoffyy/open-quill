@@ -1100,7 +1100,6 @@
   "Overlay scrim": "オーバーレイスクリム",
   "Override any shortcut. Click Change, then press the combination you want. Press Esc to cancel.": "任意のショートカットを上書きできます。「変更」をクリックしてから、目的のキーの組み合わせを押してください。Escでキャンセルします。",
   "Overrides apply to this chat only, on top of the model's own settings.": "上書きはこのチャットのみに適用され、モデル自体の設定に追加されます。",
-  "Overrides the theme's default font, on this device only.": "このデバイスに限りテーマの既定フォントを上書きします。",
   "Overview": "概要",
   "Padding": "パディング",
   "Page settings": "ページ設定",
@@ -1625,7 +1624,6 @@
   "The voice id sent to the endpoint, for example alloy or af_bella.": "エンドポイントに送信される音声ID(例:alloyやaf_bella)。",
   "Theme being edited. Double-click to rename.": "編集中のテーマ。ダブルクリックで名前を変更。",
   "Theme builder": "テーマビルダー",
-  "Theme default": "テーマの既定値",
   "Theme name": "テーマ名",
   "Themes": "テーマ",
   "These already exist in the app. Selecting one opens its settings.": "これらはすでにアプリに存在します。選択すると設定が開きます。",
@@ -3949,5 +3947,9 @@
   "Remove tag": "タグを削除",
   "Live speed and context fill above the message bar while a reply streams.": "返信のストリーミング中にメッセージバーの上に表示するライブ速度とコンテキスト使用率。",
   "Sample telemetry": "サンプルテレメトリ",
-  "ctx": "ctx"
+  "ctx": "ctx",
+  "Interface font": "インターフェースのフォント",
+  "Response font": "回答のフォント",
+  "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "メニュー、ボタン、ラベル。テーマの既定のフォントを、このデバイスでのみ上書きします。",
+  "Replies from the model. Overrides the theme's default font, on this device only.": "モデルの回答。テーマの既定のフォントを、このデバイスでのみ上書きします。"
 }

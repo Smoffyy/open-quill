@@ -473,7 +473,6 @@
   "Output": "Saída",
   "Override any shortcut. Click Change, then press the combination you want. Press Esc to cancel.": "Personalize qualquer atalho. Clique em Alterar e pressione a combinação desejada. Esc para cancelar.",
   "Overrides apply to this chat only, on top of the model's own settings.": "Estes ajustes valem só para esta conversa, somados às configurações do próprio modelo.",
-  "Overrides the theme's default font, on this device only.": "Substitui a fonte padrão do tema, apenas neste dispositivo.",
   "Password": "Senha",
   "Password must be at least 8 characters.": "A senha deve ter pelo menos 8 caracteres.",
   "Password updated. Other sessions were signed out.": "Senha atualizada. As outras sessões foram desconectadas.",
@@ -664,7 +663,6 @@
   "The assistant ended this conversation.": "O assistente encerrou esta conversa.",
   "The model returned an error.": "O modelo retornou um erro.",
   "The original model": "O modelo original",
-  "Theme default": "Padrão do tema",
   "These apply to the new chat once you send your first message.": "Estes ajustes valem para a nova conversa assim que você enviar a primeira mensagem.",
   "Thinking": "Pensando",
   "Thinking…": "Pensando…",
@@ -3950,5 +3948,9 @@
   "Remove tag": "Remover etiqueta",
   "Live speed and context fill above the message bar while a reply streams.": "Velocidade em direto e enchimento do contexto acima da barra durante a resposta.",
   "Sample telemetry": "Telemetria de exemplo",
-  "ctx": "ctx"
+  "ctx": "ctx",
+  "Interface font": "Fonte da interface",
+  "Response font": "Fonte das respostas",
+  "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Menus, botões e rótulos. Substitui a fonte padrão do tema, apenas neste dispositivo.",
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Respostas do modelo. Substitui a fonte padrão do tema, apenas neste dispositivo."
 }

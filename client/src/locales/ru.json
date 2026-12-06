@@ -1100,7 +1100,6 @@
   "Overlay scrim": "Затемнение наложения",
   "Override any shortcut. Click Change, then press the combination you want. Press Esc to cancel.": "Переопределите любое сочетание клавиш. Нажмите «Изменить», затем нажмите нужную комбинацию. Нажмите Esc для отмены.",
   "Overrides apply to this chat only, on top of the model's own settings.": "Переопределения применяются только к этому чату, поверх собственных настроек модели.",
-  "Overrides the theme's default font, on this device only.": "Переопределяет шрифт темы по умолчанию только на этом устройстве.",
   "Overview": "Обзор",
   "Padding": "Внутренний отступ",
   "Page settings": "Настройки страницы",
@@ -1625,7 +1624,6 @@
   "The voice id sent to the endpoint, for example alloy or af_bella.": "Идентификатор голоса, отправляемый на эндпоинт, например alloy или af_bella.",
   "Theme being edited. Double-click to rename.": "Редактируемая тема. Дважды щёлкните, чтобы переименовать.",
   "Theme builder": "Конструктор тем",
-  "Theme default": "Значение темы по умолчанию",
   "Theme name": "Название темы",
   "Themes": "Темы",
   "These already exist in the app. Selecting one opens its settings.": "Они уже существуют в приложении. Выбор одного открывает его настройки.",
@@ -3982,5 +3980,9 @@
   "Remove tag": "Удалить тег",
   "Live speed and context fill above the message bar while a reply streams.": "Скорость и заполненность контекста в реальном времени над панелью сообщения во время генерации ответа.",
   "Sample telemetry": "Пример телеметрии",
-  "ctx": "контекст"
+  "ctx": "контекст",
+  "Interface font": "Шрифт интерфейса",
+  "Response font": "Шрифт ответов",
+  "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Меню, кнопки и подписи. Заменяет шрифт темы по умолчанию только на этом устройстве.",
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Ответы модели. Заменяет шрифт темы по умолчанию только на этом устройстве."
 }

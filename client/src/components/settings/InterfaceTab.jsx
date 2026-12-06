@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getUserFont, setUserFont, currentPreset } from '../../lib/prefs.js';
+import { getUserFont, setUserFont, getUiFont, setUiFont, themeFonts, currentPreset } from '../../lib/prefs.js';
 import { palettesFor, themeValue } from '../../lib/palettes.js';
 import { t, tk } from '../../i18n.jsx';
 import { SetRow, SwitchRow, SegSlide, SelectRow, RangeRow } from '../ui/controls.jsx';
@@ -37,6 +37,12 @@ export default function InterfaceTab({ prefs, setPref, cfg }) {
   const preset = currentPreset();
   const layout = useLayout();
   const [userFont, setUserFontState] = useState(getUserFont());
+  const [uiFont, setUiFontState] = useState(getUiFont());
+  const defaults = themeFonts();
+  const defaultOption = (id) => {
+    const name = FONT_OPTIONS.find(o => o.v === id)?.label;
+    return { v: 'default', label: t('Default'), shown: name ? t('Default') + ' · ' + name : t('Default') };
+  };
   const rv = revealSpeedMs(prefs.revealMs);
   const revealAvailable = !layout.instantReveal;
   const style = resolveReveal(prefs);
@@ -60,10 +66,15 @@ export default function InterfaceTab({ prefs, setPref, cfg }) {
         <SelectRow label={t("Colour palette")} value={themeValue(prefs.theme, preset)} onPick={(v) => setPref('theme', v)}
           options={[{ v: 'system', label: t('System') }].concat(palettesFor(preset).map(p => ({ v: p.id, label: p.label })))} />
       </SetRow>
-      <SetRow label={t("Chat font")} desc={t("Overrides the theme's default font, on this device only.")}>
-        <SelectRow label={t("Chat font")} value={userFont}
+      <SetRow label={t("Interface font")} desc={t("Menus, buttons and labels. Overrides the theme's default font, on this device only.")}>
+        <SelectRow label={t("Interface font")} value={uiFont}
+          onPick={(v) => { setUiFontState(v); setUiFont(v); }}
+          options={[defaultOption(defaults.ui), ...FONT_OPTIONS]} />
+      </SetRow>
+      <SetRow label={t("Response font")} desc={t("Replies from the model. Overrides the theme's default font, on this device only.")}>
+        <SelectRow label={t("Response font")} value={userFont}
           onPick={(v) => { setUserFontState(v); setUserFont(v); }}
-          options={[{ v: 'default', label: t('Theme default') }, ...FONT_OPTIONS]} />
+          options={[defaultOption(defaults.response), ...FONT_OPTIONS]} />
       </SetRow>
       <SetRow label={t("Message density")} desc={t("Vertical spacing between messages.")}>
         <SegSlide label={t("Message density")} value={prefs.density || 'comfortable'} onPick={(v) => setPref('density', v)}

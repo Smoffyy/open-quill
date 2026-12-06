@@ -473,7 +473,6 @@
   "Output": "Sortie",
   "Override any shortcut. Click Change, then press the combination you want. Press Esc to cancel.": "Personnalisez n'importe quel raccourci. Cliquez sur Modifier, puis appuyez sur la combinaison souhaitée. Échap pour annuler.",
   "Overrides apply to this chat only, on top of the model's own settings.": "Ces réglages ne s'appliquent qu'à cette conversation, en plus de ceux du modèle.",
-  "Overrides the theme's default font, on this device only.": "Remplace la police par défaut du thème, sur cet appareil uniquement.",
   "Password": "Mot de passe",
   "Password must be at least 8 characters.": "Le mot de passe doit contenir au moins 8 caractères.",
   "Password updated. Other sessions were signed out.": "Mot de passe mis à jour. Les autres sessions ont été déconnectées.",
@@ -664,7 +663,6 @@
   "The assistant ended this conversation.": "L'assistant a mis fin à cette conversation.",
   "The model returned an error.": "Le modèle a renvoyé une erreur.",
   "The original model": "Le modèle d'origine",
-  "Theme default": "Valeur par défaut du thème",
   "These apply to the new chat once you send your first message.": "Ces réglages s'appliqueront à la nouvelle conversation dès votre premier message.",
   "Thinking": "Réflexion",
   "Thinking…": "Réflexion…",
@@ -3950,5 +3948,9 @@
   "Remove tag": "Retirer l'étiquette",
   "Live speed and context fill above the message bar while a reply streams.": "Vitesse en direct et remplissage du contexte au-dessus de la barre pendant la réponse.",
   "Sample telemetry": "Télémétrie d’exemple",
-  "ctx": "ctx"
+  "ctx": "ctx",
+  "Interface font": "Police de l'interface",
+  "Response font": "Police des réponses",
+  "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Menus, boutons et libellés. Remplace la police par défaut du thème, sur cet appareil uniquement.",
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Réponses du modèle. Remplace la police par défaut du thème, sur cet appareil uniquement."
 }

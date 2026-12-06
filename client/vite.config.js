@@ -21,7 +21,7 @@ const bootScript = {
 export default defineConfig({
   plugins: [react(), bootScript],
   build: {
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 1600,
     modulePreload: {
       resolveDependencies: (_file, deps) => deps.filter(d => !d.includes('/locale-')),
     },

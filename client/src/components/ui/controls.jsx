@@ -150,7 +150,7 @@ export function SelectRow({ value, options, onPick, label }) {
     <div className={'set-select' + (open ? ' open' : '')}>
       <button ref={btnRef} type="button" className="set-select-trigger" aria-haspopup="listbox" aria-expanded={open}
         aria-label={label} onClick={() => setOpen(o => !o)}>
-        <span style={cur && cur.font ? { fontFamily: cur.font } : undefined}>{cur ? cur.label : ''}</span>
+        <span style={cur && cur.font ? { fontFamily: cur.font } : undefined}>{cur ? cur.shown || cur.label : ''}</span>
         <Chevron style={{ width: 14 }} />
       </button>
       {open && createPortal(
