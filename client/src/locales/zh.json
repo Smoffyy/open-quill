@@ -341,7 +341,6 @@
   "Keyboard shortcuts": "键盘快捷键",
   "Knowledge cutoff": "知识截止时间",
   "Letters type out one after another.": "字母逐个打出。",
-  "Live speed and context fill above the message bar while a reply streams.": "回复流式输出时，在消息栏上方显示实时速度和上下文占用。",
   "MCP": "MCP",
   "No connectors of your own": "你还没有自己的连接器",
   "No tools": "无工具",
@@ -783,7 +782,6 @@
   "assistant": "助手",
   "connector": "连接器",
   "creating…": "正在创建…",
-  "ctx": "上下文",
   "dropdown": "下拉菜单",
   "e.g. I'm a backend developer. Keep answers concise and skip the preamble.": "例如：我是后端开发者，回答请简洁，不要铺垫。",
   "editing…": "正在编辑…",
@@ -1797,7 +1795,6 @@
   "is unavailable right now.": "目前不可用。",
   "A tooltip": "提示框",
   "A chip": "标签",
-  "Sample telemetry": "示例遥测",
   "That theme could not be exported.": "无法导出该主题。",
   "Imported “{name}”.": "已导入“{name}”。",
   "That file is not a theme export.": "该文件不是主题导出文件。",
@@ -3947,5 +3944,10 @@
   "New chat here": "在此新建对话",
   "Drop chats here": "将对话拖到这里",
   "Folders": "文件夹",
-  "Folder not found.": "未找到文件夹。"
+  "Folder not found.": "未找到文件夹。",
+  "Edit tag": "编辑标签",
+  "Remove tag": "移除标签",
+  "Live speed and context fill above the message bar while a reply streams.": "回复流式输出时，在消息栏上方显示实时速度和上下文占用。",
+  "Sample telemetry": "示例遥测",
+  "ctx": "上下文"
 }

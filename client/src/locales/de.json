@@ -816,7 +816,6 @@
   "Listing files": "Dateien werden aufgelistet",
   "Literata": "Literata",
   "Live app": "Live-App",
-  "Live speed and context fill above the message bar while a reply streams.": "Live-Geschwindigkeit und Kontextfüllstand über der Nachrichtenleiste, während eine Antwort gestreamt wird.",
   "Load {n} more": "{n} weitere laden",
   "Loaded": "Geladen",
   "Loaded skill": "Geladener Skill",
@@ -1327,7 +1326,6 @@
   "Safety check…": "Sicherheitsprüfung…",
   "Sample conversation": "Beispielunterhaltung",
   "Sample model": "Beispielmodell",
-  "Sample telemetry": "Beispieltelemetrie",
   "Sampling": "Sampling",
   "Sampling parameters": "Sampling-Parameter",
   "Sandbox": "Sandbox",
@@ -1897,7 +1895,6 @@
   "connector": "Connector",
   "contains any of these words": "enthält eines dieser Wörter",
   "creating…": "wird erstellt…",
-  "ctx": "Ktx",
   "current": "aktuell",
   "cwd": "Arbeitsverzeichnis",
   "dashboard home status summary snapshot": "Dashboard Startseite Status Zusammenfassung Übersicht",
@@ -3948,5 +3945,10 @@
   "New chat here": "Neuer Chat hier",
   "Drop chats here": "Chats hierher ziehen",
   "Folders": "Ordner",
-  "Folder not found.": "Ordner nicht gefunden."
+  "Folder not found.": "Ordner nicht gefunden.",
+  "Edit tag": "Tag bearbeiten",
+  "Remove tag": "Tag entfernen",
+  "Live speed and context fill above the message bar while a reply streams.": "Live-Geschwindigkeit und Kontextfüllstand über der Nachrichtenleiste, während eine Antwort gestreamt wird.",
+  "Sample telemetry": "Beispieltelemetrie",
+  "ctx": "Ktx"
 }

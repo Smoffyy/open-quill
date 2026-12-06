@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Compact admin menus** - the right-click menu on a model, and the other admin popup menus, use shorter rows, tighter padding and a narrower width, so they take less room.
 - **Message spacing** - in the Anthropic layout, messages use 15px text on a 21px line, replies start 4px in from the left edge, and the gaps between a message, its action bar and the next message are tightened to match.
 ### Fixed
+- **Code reasoning alignment** - in Code sessions with the Card layout, the reasoning line sat a few pixels to the right of the text. It now lines up.
 - **Replies survive a restart** - a reply that was mid-sentence when the server stopped or restarted is kept as far as it got, with the Continue button, instead of vanishing. Progress is saved twice a second, including while the model is still thinking, and once more as the server shuts down. A dropped connection on the member's side never affected the reply, which keeps running on the server and is picked up again on reconnect.
 - **Development server restarts** - `npm run dev` no longer restarts, and cancels the reply being written, when a file in `node_modules` is touched. It watches only the server's own source.
 

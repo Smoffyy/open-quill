@@ -12,7 +12,7 @@ import { isCaptureCancel, screenshotName } from '../src/lib/screenshot.js';
 import { createHistory, changedKeys, pick, historyKey } from '../src/components/admin/state/history.js';
 import { stampTrail } from '../src/lib/cellfield.js';
 import { slashState, matchSlash } from '../src/lib/slash.js';
-import { hasTag, toggleTag, collectTags, MAX_TAGS } from '../src/lib/chattags.js';
+import { hasTag, toggleTag, renameTag, collectTags, MAX_TAGS } from '../src/lib/chattags.js';
 import { addUnread, removeUnread, shouldNotify, titleWithUnread } from '../src/lib/notify.js';
 
 test('a scroll inside an anchored menu does not count as a scroll away from it', () => {
@@ -399,6 +399,10 @@ test('chat tags toggle case-insensitively and collect sorted without duplicates'
   assert.deepEqual(toggleTag(['a'], '   '), ['a']);
   const full = Array.from({ length: MAX_TAGS }, (_, i) => 't' + i);
   assert.equal(toggleTag(full, 'extra'), full);
+  assert.deepEqual(renameTag(['a', 'b'], 'a', '  c  d '), ['c d', 'b']);
+  assert.deepEqual(renameTag(['a', 'b'], 'a', 'B'), ['B']);
+  assert.deepEqual(renameTag(['a'], 'a', '  '), ['a']);
+  assert.deepEqual(renameTag(['a'], 'z', 'y'), ['a']);
   assert.deepEqual(collectTags([{ tags: ['b', 'A'] }, { tags: ['a'] }, {}]), ['A', 'b']);
 });
 

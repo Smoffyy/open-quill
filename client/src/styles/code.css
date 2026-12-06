@@ -112,7 +112,7 @@ a.cx-hbtn { text-decoration: none; }
 .cx-att svg { width: 14px; height: 14px; flex-shrink: 0; }
 
 .cx-turn { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
-.cx-turn .reasoning { margin: 0; padding-left: 0; }
+:root:root .cx-turn .reasoning { margin: 0; padding-left: 0; }
 .cx-turn .reasoning:not(.rolling) .reasoning-head {
   margin-left: -4px; padding: 2px 4px; gap: 6px; border-radius: 6px; max-width: 100%;
   font-size: 14px; line-height: 20px; letter-spacing: 0; color: var(--text-muted);

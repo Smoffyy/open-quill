@@ -816,7 +816,6 @@
   "Listing files": "ファイルを一覧表示中",
   "Literata": "Literata",
   "Live app": "公開中のアプリ",
-  "Live speed and context fill above the message bar while a reply streams.": "返信のストリーミング中にメッセージバーの上に表示するライブ速度とコンテキスト使用率。",
   "Load {n} more": "さらに{n}件読み込む",
   "Loaded": "読み込み済み",
   "Loaded skill": "読み込んだスキル",
@@ -1327,7 +1326,6 @@
   "Safety check…": "安全性チェック中…",
   "Sample conversation": "サンプル会話",
   "Sample model": "サンプルモデル",
-  "Sample telemetry": "サンプルテレメトリ",
   "Sampling": "サンプリング",
   "Sampling parameters": "サンプリングパラメータ",
   "Sandbox": "サンドボックス",
@@ -1897,7 +1895,6 @@
   "connector": "コネクタ",
   "contains any of these words": "次のいずれかの単語を含む",
   "creating…": "作成中…",
-  "ctx": "ctx",
   "current": "現在",
   "cwd": "cwd",
   "dashboard home status summary snapshot": "ダッシュボード ホーム ステータス 概要 スナップショット",
@@ -3947,5 +3944,10 @@
   "New chat here": "ここに新しいチャット",
   "Drop chats here": "ここにチャットをドロップ",
   "Folders": "フォルダ",
-  "Folder not found.": "フォルダが見つかりません。"
+  "Folder not found.": "フォルダが見つかりません。",
+  "Edit tag": "タグを編集",
+  "Remove tag": "タグを削除",
+  "Live speed and context fill above the message bar while a reply streams.": "返信のストリーミング中にメッセージバーの上に表示するライブ速度とコンテキスト使用率。",
+  "Sample telemetry": "サンプルテレメトリ",
+  "ctx": "ctx"
 }

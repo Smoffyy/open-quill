@@ -341,7 +341,6 @@
   "Keyboard shortcuts": "Raccourcis clavier",
   "Knowledge cutoff": "Date de coupure des connaissances",
   "Letters type out one after another.": "Les lettres s'affichent l'une après l'autre.",
-  "Live speed and context fill above the message bar while a reply streams.": "Vitesse en direct et remplissage du contexte au-dessus de la barre pendant la réponse.",
   "MCP": "MCP",
   "No connectors of your own": "Aucun connecteur personnel",
   "No tools": "Aucun outil",
@@ -783,7 +782,6 @@
   "assistant": "assistant",
   "connector": "connecteur",
   "creating…": "création…",
-  "ctx": "ctx",
   "dropdown": "menu déroulant",
   "e.g. I'm a backend developer. Keep answers concise and skip the preamble.": "ex. Je suis développeur backend. Réponses concises, sans préambule.",
   "editing…": "modification…",
@@ -1797,7 +1795,6 @@
   "is unavailable right now.": "est indisponible pour le moment.",
   "A tooltip": "Une infobulle",
   "A chip": "Une pastille",
-  "Sample telemetry": "Télémétrie d’exemple",
   "That theme could not be exported.": "Ce thème n’a pas pu être exporté.",
   "Imported “{name}”.": "« {name} » importé.",
   "That file is not a theme export.": "Ce fichier n’est pas une exportation de thème.",
@@ -3948,5 +3945,10 @@
   "New chat here": "Nouvelle conversation ici",
   "Drop chats here": "Déposez des conversations ici",
   "Folders": "Dossiers",
-  "Folder not found.": "Dossier introuvable."
+  "Folder not found.": "Dossier introuvable.",
+  "Edit tag": "Modifier l'étiquette",
+  "Remove tag": "Retirer l'étiquette",
+  "Live speed and context fill above the message bar while a reply streams.": "Vitesse en direct et remplissage du contexte au-dessus de la barre pendant la réponse.",
+  "Sample telemetry": "Télémétrie d’exemple",
+  "ctx": "ctx"
 }

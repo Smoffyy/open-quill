@@ -15,6 +15,14 @@ export function toggleTag(tags, tag) {
   return [...list, clean];
 }
 
+export function renameTag(tags, from, to) {
+  const list = tags || [];
+  const clean = String(to || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TAG_LENGTH);
+  if (!clean || !hasTag(list, from)) return list;
+  const renamed = list.map(x => (sameTag(x, from) ? clean : x));
+  return renamed.filter((x, i) => renamed.findIndex(y => sameTag(y, x)) === i);
+}
+
 export function collectTags(chats) {
   const byKey = new Map();
   for (const c of chats) for (const tag of c.tags || []) {

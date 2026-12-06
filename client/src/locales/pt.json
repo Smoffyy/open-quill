@@ -341,7 +341,6 @@
   "Keyboard shortcuts": "Atalhos de teclado",
   "Knowledge cutoff": "Corte de conhecimento",
   "Letters type out one after another.": "As letras são digitadas uma após a outra.",
-  "Live speed and context fill above the message bar while a reply streams.": "Velocidade em direto e enchimento do contexto acima da barra durante a resposta.",
   "MCP": "MCP",
   "No connectors of your own": "Nenhum conector seu",
   "No tools": "Sem ferramentas",
@@ -783,7 +782,6 @@
   "assistant": "assistente",
   "connector": "conector",
   "creating…": "criando…",
-  "ctx": "ctx",
   "dropdown": "lista suspensa",
   "e.g. I'm a backend developer. Keep answers concise and skip the preamble.": "ex.: Sou desenvolvedor backend. Respostas concisas, sem preâmbulo.",
   "editing…": "editando…",
@@ -1797,7 +1795,6 @@
   "is unavailable right now.": "está indisponível no momento.",
   "A tooltip": "Uma dica",
   "A chip": "Um chip",
-  "Sample telemetry": "Telemetria de exemplo",
   "That theme could not be exported.": "Não foi possível exportar esse tema.",
   "Imported “{name}”.": "“{name}” importado.",
   "That file is not a theme export.": "Esse arquivo não é uma exportação de tema.",
@@ -3948,5 +3945,10 @@
   "New chat here": "Nova conversa aqui",
   "Drop chats here": "Solte conversas aqui",
   "Folders": "Pastas",
-  "Folder not found.": "Pasta não encontrada."
+  "Folder not found.": "Pasta não encontrada.",
+  "Edit tag": "Editar etiqueta",
+  "Remove tag": "Remover etiqueta",
+  "Live speed and context fill above the message bar while a reply streams.": "Velocidade em direto e enchimento do contexto acima da barra durante a resposta.",
+  "Sample telemetry": "Telemetria de exemplo",
+  "ctx": "ctx"
 }

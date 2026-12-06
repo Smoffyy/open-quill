@@ -147,10 +147,23 @@ a.chat-row, a.nav-item { color: var(--text-soft); text-decoration: none; }
 .cm-flyout button.on { background: var(--pop-hover); }
 .cm-flyout svg { width: 15px; height: 15px; }
 .cm-empty { padding: 6px 10px; font-size: 13px; color: var(--pop-faint); }
-.cm-tags { max-width: 260px; }
+.cm-tags { min-width: 200px; max-width: 260px; }
 .cm-tag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cm-tag-input { display: block; width: 100%; margin-top: 2px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--pop-border); background: transparent; color: var(--pop-text); font: inherit; font-size: 13px; }
-.cm-tag-input:focus { outline: none; border-color: var(--pop-blue); }
+.cm-tag-row { display: flex; align-items: center; border-radius: 8px; transition: background var(--fx-t, .12s); }
+.cm-tag-row:hover { background: var(--pop-hover); }
+.cm-tag-row button:hover { background: none; }
+.cm-tag-row .cm-tag-name { flex: 1; min-width: 0; }
+.cm-tag-row button:first-child { flex: 1; min-width: 0; }
+.cm-tag-row .cm-tag-x { flex: none; width: auto; padding: 6px 10px 6px 6px; opacity: .55; }
+.cm-tag-row .cm-tag-x:hover { opacity: 1; color: var(--danger); }
+.cm-tag-add { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; cursor: text; transition: background var(--fx-t, .12s); }
+.cm-tag-add.split { margin-top: 4px; position: relative; }
+.cm-tag-add.split::before { content: ''; position: absolute; top: -3px; left: 10px; right: 10px; height: 1px; background: var(--pop-border); }
+.cm-tag-add:hover, .cm-tag-add:focus-within { background: var(--pop-hover); }
+.cm-tag-add svg { opacity: .6; }
+.cm-tag-add:focus-within svg { opacity: .9; }
+.cm-tag-add input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: var(--pop-text); font: inherit; font-size: 14px; line-height: 20px; }
+.cm-tag-add input::placeholder { color: var(--pop-faint); }
 
 /* ---------- profile ---------- */
 .profile { position: relative; padding: 8px; border-top: .8px solid color-mix(in srgb, var(--text) 10%, transparent); }

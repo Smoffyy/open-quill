@@ -1,22 +1,29 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Trash, Star, Chevron, Box, Folder, Stop, Download, ArchiveIcon, Tag, Check, Users } from '../ui/icons.jsx';
+import { Trash, Star, Chevron, Box, Folder, Stop, Download, ArchiveIcon, Tag, Users, Plus, X } from '../ui/icons.jsx';
 import { t } from '../../i18n.jsx';
 import { Skel, SkelMenu } from '../ui/Skeleton.jsx';
 import { SubItem } from '../ui/Submenu.jsx';
 import { useDismiss } from '../../lib/dismiss.js';
 import { useSubmenus } from '../../lib/submenu.js';
-import { MAX_TAGS, MAX_TAG_LENGTH, hasTag, toggleTag } from '../../lib/chattags.js';
+import { MAX_TAGS, MAX_TAG_LENGTH, hasTag, toggleTag, renameTag } from '../../lib/chattags.js';
 
 export function ChatMenu({ chat, at, projects = [], projectsReady = true, folders = [], busy = false, anchorRef, allTags = [], onStopChat, onToggleStar, onToggleArchive, onSetTags, onMoveToProject, onMoveToFolder, onShare, onDelete, onClose }) {
   const [pos, setPos] = useState({ ...at, ready: false });
   const sub = useSubmenus();
   const menuRef = useRef(null);
   const [newTag, setNewTag] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [draft, setDraft] = useState('');
+  const [typing, setTyping] = useState(false);
   const tags = chat.tags || [];
   const tagChoices = [...allTags, ...tags.filter(x => !hasTag(allTags, x))];
 
   useEffect(() => { setPos({ ...at, ready: false }); }, [at]);
+  const { lock } = sub;
+  useEffect(() => { lock(typing); }, [lock, typing]);
+
+  const stopEditing = () => { setEditing(null); setTyping(false); };
 
   useDismiss(true, onClose, anchorRef ? [menuRef, anchorRef] : menuRef, { inside: '.cm-flyout' });
   useEffect(() => {
@@ -107,24 +114,60 @@ export function ChatMenu({ chat, at, projects = [], projectsReady = true, folder
             </button>
           )}>
           {tagChoices.map(tag => {
-            const on = hasTag(tags, tag);
+            if (editing !== null && hasTag([editing], tag)) {
+              return (
+                <label key={tag} className="cm-tag-add" onClick={(e) => e.stopPropagation()}>
+                  <Tag />
+                  <input autoFocus value={draft} maxLength={MAX_TAG_LENGTH} aria-label={t('Edit tag')}
+                    onFocus={() => setTyping(true)}
+                    onBlur={stopEditing}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        stopEditing();
+                      } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (draft.trim()) onSetTags(chat.id, renameTag(tags, editing, draft));
+                        stopEditing();
+                      }
+                    }} />
+                </label>
+              );
+            }
+            if (hasTag(tags, tag)) {
+              return (
+                <div key={tag} className="cm-tag-row">
+                  <button role="menuitem" onClick={(e) => { e.stopPropagation(); setEditing(tag); setDraft(tag); }}>
+                    <Tag /> <span className="cm-tag-name">{tag}</span>
+                  </button>
+                  <button className="cm-tag-x" aria-label={t('Remove tag')} data-tip={t('Remove tag')}
+                    onClick={(e) => { e.stopPropagation(); onSetTags(chat.id, toggleTag(tags, tag)); }}>
+                    <X />
+                  </button>
+                </div>
+              );
+            }
             return (
-              <button key={tag} role="menuitemcheckbox" aria-checked={on} onClick={(e) => { e.stopPropagation(); onSetTags(chat.id, toggleTag(tags, tag)); }}>
-                <Tag style={{ width: 15 }} /> <span className="cm-tag-name">{tag}</span>
-                {on && <Check style={{ width: 15, marginLeft: 'auto' }} />}
+              <button key={tag} role="menuitemcheckbox" aria-checked={false} onClick={(e) => { e.stopPropagation(); onSetTags(chat.id, toggleTag(tags, tag)); }}>
+                <Tag /> <span className="cm-tag-name">{tag}</span>
               </button>
             );
           })}
           {tags.length < MAX_TAGS && (
-            <input className="cm-tag-input" value={newTag} maxLength={MAX_TAG_LENGTH} placeholder={t('New tag')} aria-label={t('New tag')}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => setNewTag(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' || !newTag.trim()) return;
-                e.preventDefault();
-                if (!hasTag(tags, newTag.trim())) onSetTags(chat.id, toggleTag(tags, newTag));
-                setNewTag('');
-              }} />
+            <label className={`cm-tag-add${tagChoices.length ? ' split' : ''}`} onClick={(e) => e.stopPropagation()}>
+              <Plus />
+              <input value={newTag} maxLength={MAX_TAG_LENGTH} placeholder={t('New tag')} aria-label={t('New tag')}
+                onFocus={() => setTyping(true)}
+                onBlur={() => setTyping(false)}
+                onChange={(e) => setNewTag(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || !newTag.trim()) return;
+                  e.preventDefault();
+                  if (!hasTag(tags, newTag.trim())) onSetTags(chat.id, toggleTag(tags, newTag));
+                  setNewTag('');
+                }} />
+            </label>
           )}
         </SubItem>
       )}
