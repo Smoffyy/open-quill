@@ -359,7 +359,7 @@ test('layout files only select under their own layout and never need !important'
       const text = css(f);
       assert.ok(!/!important/.test(text), rel(f) + ' uses !important');
       for (const { selector } of rules(text)) {
-        for (const part of selector.split(',').map(s => s.trim()).filter(Boolean)) {
+        for (const part of selector.split(/,(?![^()]*\))/).map(s => s.trim()).filter(Boolean)) {
           assert.ok(part.includes('data-layout="' + id + '"'), rel(f) + ' has a selector outside its layout: ' + part);
         }
       }

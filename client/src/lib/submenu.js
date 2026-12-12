@@ -8,6 +8,9 @@ export function useSubmenus(opts = {}) {
   const closeDelay = opts.closeDelay ?? SUBMENU_CLOSE_DELAY;
   const [open, setOpen] = useState(null);
   const timer = useRef(null);
+  const locked = useRef(false);
+
+  const lock = useCallback((on) => { locked.current = on; }, []);
 
   const clear = useCallback(() => {
     clearTimeout(timer.current);
@@ -23,7 +26,9 @@ export function useSubmenus(opts = {}) {
       clear();
       setOpen(id);
     },
+    lock,
     hoverOpen: (id) => {
+      if (locked.current) return;
       clear();
       if (!openDelay || open !== null) {
         setOpen(id);
@@ -32,6 +37,7 @@ export function useSubmenus(opts = {}) {
       timer.current = setTimeout(() => setOpen(id), openDelay);
     },
     hoverClose: () => {
+      if (locked.current) return;
       clear();
       timer.current = setTimeout(() => setOpen(null), closeDelay);
     },
@@ -43,5 +49,5 @@ export function useSubmenus(opts = {}) {
       clear();
       setOpen(null);
     }
-  }), [open, openDelay, closeDelay, clear]);
+  }), [open, openDelay, closeDelay, clear, lock]);
 }

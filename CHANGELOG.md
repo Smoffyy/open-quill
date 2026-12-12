@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [28.3.0] - 2026-12-11
+### Added
+- **Folders** - file chats into folders from the sidebar, separate from projects. Create a folder with the plus on the Folders heading, rename it, and drag chats onto it, or use Add to folder in a chat's menu. Drag folders to reorder them, or use Move up and Move down in the folder's menu. A chat in a folder is listed there instead of under Recents, and dropping it back on Recents takes it out. Pressing New while you are in a folder starts the next chat in the same folder, shown by a chip above the composer that you can clear. Deleting a folder keeps its chats.
+- **Interface font and Response font** - Settings, Interface now has separate font choices for the interface (menus, buttons and labels) and for the model's replies, instead of one Chat font. Each can follow the theme's default or use Literata, Newsreader or Open Sans, on this device only.
+### Changed
+- **Compact admin menus** - the right-click menu on a model, and the other admin popup menus, use shorter rows, tighter padding and a narrower width, so they take less room.
+- **Dependencies** - every dependency is on its latest release, including ldapts 9 and pdfkit 0.21, and the npm audit findings in cross-spawn and DOMPurify are cleared.
+- **Message spacing** - in the Anthropic layout, messages use 15px text on a 21px line, replies start 4px in from the left edge, and the gaps between a message, its action bar and the next message are tightened to match.
+### Fixed
+- **Code blocks in lists** - a code block inside a list item sat directly against the text above it. It now has the same space above it as other code blocks.
+- **Context ring while replying** - hovering the context ring while a model was writing showed no tooltip, because the thread scrolling underneath closed it. Scrolling now only closes a tooltip when it moves the element the tooltip belongs to.
+- **Code reasoning alignment** - in Code sessions with the Card layout, the reasoning line sat a few pixels to the right of the text. It now lines up.
+- **Replies survive a restart** - a reply that was mid-sentence when the server stopped or restarted is kept as far as it got, with the Continue button, instead of vanishing. Progress is saved twice a second, including while the model is still thinking, and once more as the server shuts down. A dropped connection on the member's side never affected the reply, which keeps running on the server and is picked up again on reconnect.
+- **Development server restarts** - `npm run dev` no longer restarts, and cancels the reply being written, when a file in `node_modules` is touched. It watches only the server's own source.
+
 ## [28.2.0] - 2026-11-20
 ### Added
 - **Evaluations** - a new admin section for regression testing. Test collections are versioned sets of conversations, each ending on a member message with an optional expert correction. Every edit is a version, so a run can be repeated on the exact same tests, and any version can be restored. A run sends every case to a baseline and a candidate (published or draft configuration, any model, and optionally a different system prompt), then a judge model scores each reply against the correction and explains its score. Results show which cases got better or worse, the average score, the median response time and the cost on each side, with both replies side by side.

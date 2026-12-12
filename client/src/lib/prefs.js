@@ -47,6 +47,7 @@ export function appFontId(v) {
 }
 
 export const USER_FONT_KEY = 'oq-user-font';
+export const UI_FONT_KEY = 'oq-ui-font';
 export const USER_FONTS = {
   __proto__: null,
   literata: { stack: "'Literata Variable'", weight: 300, strong: 600, greeting: 290 },
@@ -59,31 +60,54 @@ function userFontId(v) {
   const id = LEGACY_USER_FONT_IDS[v] || v;
   return USER_FONTS[id] ? id : 'default';
 }
-export function getUserFont() {
-  try { return userFontId(localStorage.getItem(USER_FONT_KEY)); } catch { return 'default'; }
+function readFont(key) {
+  try { return userFontId(localStorage.getItem(key)); } catch { return 'default'; }
 }
-export function applyUserFont(v) {
-  const font = v || getUserFont();
+function storeFont(key, font) {
+  try { if (font === 'default') localStorage.removeItem(key); else localStorage.setItem(key, font); } catch {}
+}
+export function getUserFont() {
+  return readFont(USER_FONT_KEY);
+}
+export function getUiFont() {
+  return readFont(UI_FONT_KEY);
+}
+export function applyUserFont(response, ui) {
   const root = document.documentElement;
-  const pick = USER_FONTS[font];
+  const pick = USER_FONTS[response || getUserFont()];
+  const uiPick = USER_FONTS[ui || getUiFont()];
+  if (uiPick) root.style.setProperty('--font-sans', uiPick.stack);
+  else root.style.removeProperty('--font-sans');
   if (pick) {
-    root.style.setProperty('--font-sans', pick.stack);
     root.style.setProperty('--font-serif', pick.stack);
     root.style.setProperty('--prose-weight', String(pick.weight));
     root.style.setProperty('--prose-strong', String(pick.strong));
     root.style.setProperty('--greeting-weight', String(pick.greeting));
   } else {
-    root.style.removeProperty('--font-sans');
     root.style.removeProperty('--font-serif');
     root.style.removeProperty('--prose-weight');
     root.style.removeProperty('--prose-strong');
     root.style.removeProperty('--greeting-weight');
   }
 }
+export function themeFonts() {
+  const root = document.documentElement;
+  applyUserFont('default', 'default');
+  const style = getComputedStyle(root);
+  const found = { ui: style.getPropertyValue('--font-sans'), response: style.getPropertyValue('--font-serif') };
+  applyUserFont();
+  const idOf = (stack) => Object.keys(USER_FONTS).find(id => stack.includes(USER_FONTS[id].stack.replace(/'/g, ''))) || null;
+  return { ui: idOf(found.ui), response: idOf(found.response) };
+}
 export function setUserFont(v) {
   const font = userFontId(v);
-  try { if (font === 'default') localStorage.removeItem(USER_FONT_KEY); else localStorage.setItem(USER_FONT_KEY, font); } catch {}
-  applyUserFont(font);
+  storeFont(USER_FONT_KEY, font);
+  applyUserFont(font, getUiFont());
+}
+export function setUiFont(v) {
+  const font = userFontId(v);
+  storeFont(UI_FONT_KEY, font);
+  applyUserFont(getUserFont(), font);
 }
 
 const REOPEN_SETTINGS_KEY = 'oq-reopen-settings';

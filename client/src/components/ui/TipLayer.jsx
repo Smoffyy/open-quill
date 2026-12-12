@@ -95,7 +95,11 @@ export default function TipLayer() {
     document.addEventListener('focusin', onFocus);
     document.addEventListener('focusout', onBlur);
     document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', close, true);
+    const onScroll = (e) => {
+      const el = current.current;
+      if (el && e.target.contains && e.target.contains(el)) close();
+    };
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', close);
     return () => {
       clearTimeout(timer.current);
@@ -107,7 +111,7 @@ export default function TipLayer() {
       document.removeEventListener('focusin', onFocus);
       document.removeEventListener('focusout', onBlur);
       document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', close);
     };
   }, []);
