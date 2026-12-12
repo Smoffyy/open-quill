@@ -448,6 +448,7 @@
 /* ---------- code blocks ---------- */
 .code-wrap { position: relative; margin: 0 0 12px; border: 0.8px solid var(--code-border, var(--border-soft)); border-radius: 14px; background: var(--code-wrap-bg, var(--code-bg, #1f1f1d)); }
 .assistant-body > .code-wrap:last-child { margin-bottom: 0; }
+.assistant-body li > .code-wrap:not(:first-child) { margin-top: 12px; }
 .assistant-body > .code-wrap, .assistant-body > .diagram-block { margin-left: 8px; }
 
 .code-bar {
