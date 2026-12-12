@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [28.3.1] - TBD
+
+---
+
 ## [28.3.0] - 2026-12-11
 ### Added
 - **Folders** - file chats into folders from the sidebar, separate from projects. Create a folder with the plus on the Folders heading, rename it, and drag chats onto it, or use Add to folder in a chat's menu. Drag folders to reorder them, or use Move up and Move down in the folder's menu. A chat in a folder is listed there instead of under Recents, and dropping it back on Recents takes it out. Pressing New while you are in a folder starts the next chat in the same folder, shown by a chip above the composer that you can clear. Deleting a folder keeps its chats.
