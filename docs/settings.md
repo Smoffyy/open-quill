@@ -82,7 +82,7 @@ These are tools for moving around a long conversation. Turning one off removes i
 
 Two settings are easy to mix up:
 
-- The **preset** (Anthropic-style or OpenAI-style) sets the whole layout: fonts, composer shape and where the model picker sits. An admin sets it for everyone.
+- The **preset** (Quill or Ink) sets the whole layout: fonts, composer shape and where the model picker sits. An admin sets it for everyone.
 - The **theme** is the colour palette you choose here. Themes never change the layout.
 
 ## Security

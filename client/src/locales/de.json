@@ -116,8 +116,6 @@
   "An MCP server gives models capabilities this app does not ship with: filesystem access, a browser, or your own internal APIs.": "Ein MCP-Server verleiht Modellen Fähigkeiten, die diese App nicht mitbringt: Dateisystemzugriff, einen Browser oder eigene interne APIs.",
   "An optional backdrop behind the whole interface while this model is selected.": "Ein optionaler Hintergrund hinter der gesamten Oberfläche, solange dieses Modell ausgewählt ist.",
   "Animation": "Animation",
-  "Anthropic": "Anthropic",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Anthropic und OpenAI werden als bearbeitbare Vorlagen ausgeliefert. Duplizieren Sie eine, um Ihre eigene zu erstellen; jedes Theme nutzt denselben Builder.",
   "Any OpenAI-compatible transcription endpoint works: whisper.cpp server, faster-whisper-server, Speaches, or OpenAI itself.": "Jeder OpenAI-kompatible Transkriptions-Endpunkt funktioniert: whisper.cpp-Server, faster-whisper-server, Speaches oder OpenAI selbst.",
   "Any action": "Beliebige Aktion",
   "Anything that belongs under the comparison. Markdown headings, lists, and tables all render.": "Alles, was unter den Vergleich gehört. Markdown-Überschriften, Listen und Tabellen werden dargestellt.",
@@ -1076,7 +1074,6 @@
   "Open project {name}": "Projekt {name} öffnen",
   "Open settings": "Einstellungen öffnen",
   "Open sidebar": "Seitenleiste öffnen",
-  "OpenAI": "OpenAI",
   "Opening tag": "Öffnendes Tag",
   "Opens the account menu at the foot of the sidebar.": "Öffnet das Kontomenü am Fuß der Seitenleiste.",
   "Opens the model picker in the composer.": "Öffnet die Modellauswahl im Eingabefeld.",
@@ -3952,5 +3949,8 @@
   "Interface font": "Oberflächenschrift",
   "Response font": "Antwortschrift",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Menüs, Schaltflächen und Beschriftungen. Überschreibt die Standardschrift des Themes, nur auf diesem Gerät.",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "Antworten des Modells. Überschreibt die Standardschrift des Themes, nur auf diesem Gerät."
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Antworten des Modells. Überschreibt die Standardschrift des Themes, nur auf diesem Gerät.",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill und Ink werden als bearbeitbare Vorlagen ausgeliefert. Duplizieren Sie eine, um Ihre eigene zu erstellen; alle Themes verwenden denselben Builder.",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }

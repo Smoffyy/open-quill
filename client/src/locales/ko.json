@@ -116,8 +116,6 @@
   "An MCP server gives models capabilities this app does not ship with: filesystem access, a browser, or your own internal APIs.": "MCP 서버는 파일 시스템 접근, 브라우저, 사내 내부 API 등 이 앱에 기본으로 포함되지 않은 기능을 모델에 제공합니다.",
   "An optional backdrop behind the whole interface while this model is selected.": "이 모델이 선택된 동안 인터페이스 전체 뒤에 표시되는 선택적 배경입니다.",
   "Animation": "애니메이션",
-  "Anthropic": "Anthropic",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Anthropic과 OpenAI는 수정 가능한 프리셋으로 제공됩니다. 하나를 복제해 나만의 테마를 시작하세요. 모든 테마는 동일한 빌더를 사용합니다.",
   "Any OpenAI-compatible transcription endpoint works: whisper.cpp server, faster-whisper-server, Speaches, or OpenAI itself.": "whisper.cpp 서버, faster-whisper-server, Speaches, OpenAI 등 OpenAI 호환 전사 엔드포인트라면 모두 사용할 수 있습니다.",
   "Any action": "모든 작업",
   "Anything that belongs under the comparison. Markdown headings, lists, and tables all render.": "비교표 아래에 들어갈 만한 모든 내용입니다. 마크다운 제목, 목록, 표가 모두 렌더링됩니다.",
@@ -1076,7 +1074,6 @@
   "Open project {name}": "{name} 프로젝트 열기",
   "Open settings": "설정 열기",
   "Open sidebar": "사이드바 열기",
-  "OpenAI": "OpenAI",
   "Opening tag": "여는 태그",
   "Opens the account menu at the foot of the sidebar.": "사이드바 하단의 계정 메뉴를 엽니다.",
   "Opens the model picker in the composer.": "입력창의 모델 선택기를 엽니다.",
@@ -3951,5 +3948,8 @@
   "Interface font": "인터페이스 글꼴",
   "Response font": "응답 글꼴",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "메뉴, 버튼, 라벨. 테마의 기본 글꼴을 이 기기에서만 덮어씁니다.",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "모델의 응답. 테마의 기본 글꼴을 이 기기에서만 덮어씁니다."
+  "Replies from the model. Overrides the theme's default font, on this device only.": "모델의 응답. 테마의 기본 글꼴을 이 기기에서만 덮어씁니다.",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill과 Ink는 수정 가능한 프리셋으로 제공됩니다. 하나를 복제해 나만의 테마를 만들 수 있으며, 모든 테마는 같은 빌더를 사용합니다.",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }

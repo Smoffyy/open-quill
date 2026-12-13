@@ -43,7 +43,6 @@
   "Also answer with": "Responder también con",
   "Also bound to": "También asignado a",
   "Always uses deep reasoning": "Siempre usa razonamiento profundo",
-  "Anthropic": "Anthropic",
   "Appearance": "Apariencia",
   "Applied to the reply in progress, without losing what is already written.": "Se aplica a la respuesta en curso, sin perder lo ya escrito.",
   "Approaching your monthly budget.": "Te acercas a tu presupuesto mensual.",
@@ -465,7 +464,6 @@
   "Open original ↗": "Abrir el original ↗",
   "Open playground": "Abrir la zona de pruebas",
   "Open settings": "Abrir ajustes",
-  "OpenAI": "OpenAI",
   "Option": "Opción",
   "Optional, one Name: value pair per line.": "Opcional, un par Nombre: valor por línea.",
   "Options": "Opciones",
@@ -1011,7 +1009,6 @@
   "An MCP server gives models capabilities this app does not ship with: filesystem access, a browser, or your own internal APIs.": "Un servidor MCP les da a los modelos capacidades que esta aplicación no incluye de fábrica: acceso al sistema de archivos, un navegador o tus propias APIs internas.",
   "An optional backdrop behind the whole interface while this model is selected.": "Un fondo opcional detrás de toda la interfaz mientras este modelo esté seleccionado.",
   "Animation": "Animación",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Anthropic y OpenAI vienen como preajustes editables. Duplica uno para crear el tuyo; todos los temas usan el mismo constructor.",
   "Any OpenAI-compatible transcription endpoint works: whisper.cpp server, faster-whisper-server, Speaches, or OpenAI itself.": "Funciona cualquier endpoint de transcripción compatible con OpenAI: servidor whisper.cpp, faster-whisper-server, Speaches, o el propio OpenAI.",
   "Any action": "Cualquier acción",
   "Anything that belongs under the comparison. Markdown headings, lists, and tables all render.": "Cualquier cosa que vaya debajo de la comparación. Se muestran encabezados, listas y tablas en Markdown.",
@@ -3952,5 +3949,8 @@
   "Interface font": "Fuente de la interfaz",
   "Response font": "Fuente de las respuestas",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Menús, botones y etiquetas. Sustituye la fuente predeterminada del tema, solo en este dispositivo.",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "Respuestas del modelo. Sustituye la fuente predeterminada del tema, solo en este dispositivo."
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Respuestas del modelo. Sustituye la fuente predeterminada del tema, solo en este dispositivo.",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill e Ink vienen como preajustes editables. Duplica uno para crear el tuyo; todos los temas usan el mismo constructor.",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }

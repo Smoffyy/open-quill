@@ -10,7 +10,7 @@ From left to right: the **+** menu, the message field, the model picker and the 
 - **Start a voice call** (a waveform), when the field is empty and calls are on
 - **Stop**, while a reply is being written. If you type something, the button becomes **Queue** or **Steer**. See [Chatting](chatting.md#sending-and-streaming)
 
-In the OpenAI layout, the model picker sits at the top left of the chat.
+In the Ink layout, the model picker sits at the top left of the chat.
 
 ## Attachments
 

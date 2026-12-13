@@ -2,7 +2,7 @@
 
 ## Picking a model
 
-The model picker sits at the bottom right of the composer, or at the top left of the chat in the OpenAI layout. It lists every model an admin has published, with its logo, name and a short description. Models grouped by an admin appear in submenus, such as **More models**. The info button on an entry opens that model's page in the model reference.
+The model picker sits at the bottom right of the composer, or at the top left of the chat in the Ink layout. It lists every model an admin has published, with its logo, name and a short description. Models grouped by an admin appear in submenus, such as **More models**. The info button on an entry opens that model's page in the model reference.
 
 Changing the model affects the chat from your next message. Earlier replies keep the model that wrote them. To redo a reply with a different model, pick that model and press **Retry** on the reply.
 
