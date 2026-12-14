@@ -195,14 +195,14 @@ function VectorCrop({ file, onDone, onCancel }) {
       {error
         ? <Note tone="bad">{error}</Note>
         : <Note>{t('Only the viewBox changes, so the result stays vector and keeps its edges at any size.')}</Note>}
-      <div style={{ marginTop: 14 }}>
+      <Fields>
+        <Field label={t('Shape')}><Seg value={shape} options={shapes()} onChange={setShape} label={t('Shape')} /></Field>
+        <Slider label={t('Zoom')} min={1} max={3} step={0.02} value={zoom} onChange={setZoom} />
         <Fields cols={2}>
-          <Field label={t('Shape')}><Seg value={shape} options={shapes()} onChange={setShape} label={t('Shape')} /></Field>
-          <Slider label={t('Zoom')} min={1} max={3} step={0.02} value={zoom} onChange={setZoom} />
           <Slider label={t('Horizontal')} min={-1} max={1} step={0.02} value={offX} onChange={setOffX} />
           <Slider label={t('Vertical')} min={-1} max={1} step={0.02} value={offY} onChange={setOffY} />
         </Fields>
-      </div>
+      </Fields>
     </Dialog>
   );
 }

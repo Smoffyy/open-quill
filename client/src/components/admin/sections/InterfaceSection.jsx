@@ -65,7 +65,7 @@ export default function InterfaceSection() {
         </Rows>
       </Card>
 
-      <Card title={t('Themes')} sub={t('Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.')}>
+      <Card title={t('Themes')} sub={t('Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.')}>
         <div className="cp-theme-rows">
           {themes.themes.map(th => (
             <div key={th.id} className={'cp-theme-row' + (th.id === themes.activeId ? ' on' : '')}>

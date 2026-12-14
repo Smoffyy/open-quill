@@ -111,4 +111,4 @@ open-quill does not bundle these, but it is built to talk to them and would not 
 Cloud providers ship as optional presets (Anthropic, OpenAI, OpenRouter, Mistral, Moonshot, Meta), but nothing contacts them unless an admin configures a provider.
 
 ## Acknowledgements
-open-quill ships two interface presets that take visual cues from Anthropic's Claude web client and OpenAI's ChatGPT web client. It is an independent project, not affiliated with, endorsed by, or sponsored by either company. All product names, logos and trademarks are the property of their respective owners.
+open-quill ships two interface presets, Quill and Ink, that take visual cues from Anthropic's Claude web client and OpenAI's ChatGPT web client. It is an independent project, not affiliated with, endorsed by, or sponsored by either company. All product names, logos and trademarks are the property of their respective owners.

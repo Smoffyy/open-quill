@@ -76,7 +76,7 @@ a.cx-hbtn { text-decoration: none; }
 .cx-from svg { width: 12px; height: 12px; flex-shrink: 0; }
 .cx-from span { overflow: hidden; text-overflow: ellipsis; }
 
-.cx-scroll { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable both-edges; }
+.cx-scroll { flex: 1; min-height: 0; overflow: hidden auto; overflow-anchor: none; scrollbar-gutter: stable both-edges; }
 .cx-thread.thread {
   max-width: 840px; padding: 0 40px 0 32px; margin: 0 auto; min-height: 100%;
   font-size: 14px; line-height: 20px; color: var(--text);

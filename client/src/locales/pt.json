@@ -43,7 +43,6 @@
   "Also answer with": "Responder também com",
   "Also bound to": "Também associado a",
   "Always uses deep reasoning": "Sempre usa raciocínio profundo",
-  "Anthropic": "Anthropic",
   "Appearance": "Aparência",
   "Applied to the reply in progress, without losing what is already written.": "Aplicado à resposta em andamento, sem perder o que já foi escrito.",
   "Approaching your monthly budget.": "Você está se aproximando do seu orçamento mensal.",
@@ -465,7 +464,6 @@
   "Open original ↗": "Abrir o original ↗",
   "Open playground": "Abrir o playground",
   "Open settings": "Abrir configurações",
-  "OpenAI": "OpenAI",
   "Option": "Opção",
   "Optional, one Name: value pair per line.": "Opcional, um par Nome: valor por linha.",
   "Options": "Opções",
@@ -1360,7 +1358,6 @@
   "Published": "Publicado",
   "Last edited": "Última edição",
   "Based on the {preset} layout.": "Baseado no layout {preset}.",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Anthropic e OpenAI vêm como predefinições editáveis. Duplique uma para criar a sua; todos os temas usam o mesmo construtor.",
   "{preset} base": "Base {preset}",
   "{n} customisations": "{n} personalizações",
   "Now editing “{name}”.": "Editando agora “{name}”.",
@@ -3952,5 +3949,8 @@
   "Interface font": "Fonte da interface",
   "Response font": "Fonte das respostas",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Menus, botões e rótulos. Substitui a fonte padrão do tema, apenas neste dispositivo.",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "Respostas do modelo. Substitui a fonte padrão do tema, apenas neste dispositivo."
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Respostas do modelo. Substitui a fonte padrão do tema, apenas neste dispositivo.",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill e Ink vêm como predefinições editáveis. Duplique uma para criar a sua; todos os temas usam o mesmo construtor.",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }

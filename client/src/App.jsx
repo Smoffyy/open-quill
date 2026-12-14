@@ -678,7 +678,8 @@ export default function App() {
     if (!el || !stick.current || gliding()) return;
     // Mid-send the reserved room is deliberately not there yet: the message
     // lands where it was written and the glide that follows carries it up.
-    if (!smoothPending() && syncPad(true)) return;
+    if (smoothPending()) return;
+    if (syncPad(true)) return;
     el.scrollTop = el.scrollHeight;
   }, [activeId, messages, syncPad, smoothPending, gliding]);
   useEffect(() => {

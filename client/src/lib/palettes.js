@@ -1,13 +1,13 @@
 import { presetById, presetId } from './presets.js';
 
 export const PALETTES = [
-  { id: 'anthropic-light', preset: 'anthropic', mode: 'light', label: 'Anthropic Light', bg: '#f4f3ee' },
-  { id: 'anthropic-legacy', preset: 'anthropic', mode: 'dark', base: 'anthropic-2025q2', label: 'Anthropic Legacy', bg: '#1f1f1e' },
-  { id: 'anthropic-2025q2', preset: 'anthropic', mode: 'dark', label: 'Anthropic Dark 2025 Q2', bg: '#1a1a19' },
-  { id: 'anthropic-2026q3', preset: 'anthropic', mode: 'dark', base: 'anthropic-2025q2', label: 'Anthropic Dark 2026 Q3', bg: '#151515' },
-  { id: 'openai-light', preset: 'openai', mode: 'light', label: 'OpenAI Light', bg: '#fcfcfc' },
-  { id: 'openai-2024q1', preset: 'openai', mode: 'dark', label: 'OpenAI Dark 2024 Q1', bg: '#000000' },
-  { id: 'openai-2025', preset: 'openai', mode: 'dark', base: 'openai-2024q1', label: 'OpenAI Dark 2025', bg: '#000000' }
+  { id: 'anthropic-light', preset: 'anthropic', mode: 'light', label: 'Quill Light', bg: '#f4f3ee' },
+  { id: 'anthropic-legacy', preset: 'anthropic', mode: 'dark', base: 'anthropic-2025q2', label: 'Quill Legacy', bg: '#1f1f1e' },
+  { id: 'anthropic-2025q2', preset: 'anthropic', mode: 'dark', label: 'Quill Graphite', bg: '#1a1a19' },
+  { id: 'anthropic-2026q3', preset: 'anthropic', mode: 'dark', base: 'anthropic-2025q2', label: 'Quill Dark', bg: '#151515' },
+  { id: 'openai-light', preset: 'openai', mode: 'light', label: 'Ink Light', bg: '#fcfcfc' },
+  { id: 'openai-2024q1', preset: 'openai', mode: 'dark', label: 'Ink Black', bg: '#000000' },
+  { id: 'openai-2025', preset: 'openai', mode: 'dark', base: 'openai-2024q1', label: 'Ink Dark', bg: '#000000' }
 ];
 
 const LEGACY_DARK = ['dark', 'oled', 'anthropic', 'openai'];

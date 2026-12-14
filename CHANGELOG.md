@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [28.3.1] - TBD
+### Changed
+- **Theme names** - the two built-in layouts are now called Quill and Ink instead of Anthropic and OpenAI, and their palettes are Quill Light, Quill Dark, Quill Graphite, Quill Legacy, Ink Light, Ink Dark and Ink Black. Only the names changed: colours, layouts, saved preferences and existing themes are untouched, and a built-in theme still saved under its old name is shown under the new one.
+### Fixed
+- **Send scroll** - sending a message in a chat that already had replies first jumped the thread down about 100px and then glided up to the new message. The thread now stays put and glides in one continuous motion, and the browser's own scroll anchoring no longer adds its own corrections mid-glide, in chats and Code sessions.
+- **Mobile web app warning** - Chrome logged a deprecation warning for the Apple-only web app meta tag. The page now also declares `mobile-web-app-capable`, and the Apple tag stays for older iOS versions.
+- **Cropping an SVG icon** - in the Crop vector dialog, the Shape control was cut off on the right, hiding part of the Circle option. Shape and Zoom now each take a full row.
 
 ---
 

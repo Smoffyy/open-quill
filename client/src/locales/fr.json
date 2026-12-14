@@ -43,7 +43,6 @@
   "Also answer with": "Répondre aussi avec",
   "Also bound to": "Également associé à",
   "Always uses deep reasoning": "Utilise toujours le raisonnement approfondi",
-  "Anthropic": "Anthropic",
   "Appearance": "Apparence",
   "Applied to the reply in progress, without losing what is already written.": "Appliqué à la réponse en cours, sans perdre ce qui est déjà écrit.",
   "Approaching your monthly budget.": "Vous approchez de votre budget mensuel.",
@@ -465,7 +464,6 @@
   "Open original ↗": "Ouvrir l'original ↗",
   "Open playground": "Ouvrir le laboratoire",
   "Open settings": "Ouvrir les réglages",
-  "OpenAI": "OpenAI",
   "Option": "Option",
   "Optional, one Name: value pair per line.": "Facultatif, une paire Nom : valeur par ligne.",
   "Options": "Options",
@@ -1360,7 +1358,6 @@
   "Published": "Publié",
   "Last edited": "Dernière modification",
   "Based on the {preset} layout.": "Basé sur la mise en page {preset}.",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Anthropic et OpenAI sont fournis comme préréglages modifiables. Dupliquez-en un pour créer le vôtre ; tous les thèmes utilisent le même créateur.",
   "{preset} base": "Base {preset}",
   "{n} customisations": "{n} personnalisations",
   "Now editing “{name}”.": "Modification en cours de « {name} ».",
@@ -3952,5 +3949,8 @@
   "Interface font": "Police de l'interface",
   "Response font": "Police des réponses",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Menus, boutons et libellés. Remplace la police par défaut du thème, sur cet appareil uniquement.",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "Réponses du modèle. Remplace la police par défaut du thème, sur cet appareil uniquement."
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Réponses du modèle. Remplace la police par défaut du thème, sur cet appareil uniquement.",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill et Ink sont fournis comme préréglages modifiables. Dupliquez-en un pour créer le vôtre ; tous les thèmes utilisent le même éditeur.",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }

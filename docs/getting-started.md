@@ -13,7 +13,7 @@ If an account has two-factor authentication on, signing in asks for a 6-digit co
 The owner sees a short setup guide the first time they sign in. Every step can be skipped and finished later in the Admin Panel.
 
 1. **Basics**: name the workspace and choose who can create an account.
-2. **Look**: pick a starting layout, Anthropic-style or OpenAI-style. You can change it later under **Admin Panel → Interface**.
+2. **Look**: pick a starting layout, Quill or Ink. You can change it later under **Admin Panel → Interface**.
 3. **Connection**: use a model on this machine, which keeps everything local, or a paid service that needs an API key. Enter the address and press **Check the connection**.
 4. **Choose your models**: tick the models you want from the list the backend reports.
 5. **What does it cost?**: optional prices per model, used for usage and spend numbers. Leave them empty for local models.
@@ -36,6 +36,6 @@ See [Models and reasoning](models.md) for what members see, and the [Admin guide
 - The home screen shows a greeting, the composer and any starter prompts. Click one or start typing.
 - **Enter** sends. **Shift+Enter** starts a new line.
 - The reply streams in as it is written. The chat gets a title after the first reply.
-- The model picker sits at the bottom right of the composer, or at the top left of the chat in the OpenAI layout.
+- The model picker sits at the bottom right of the composer, or at the top left of the chat in the Ink layout.
 
 Next, read [Chatting](chatting.md) and [The composer](composer.md).

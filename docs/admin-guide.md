@@ -89,7 +89,7 @@ A tool also has to be allowed for each model under that model's **Tools** tab.
 The look every member gets once it is published.
 
 - **Identity**: the app name and icon, the display font, the footer line under the composer, a support contact, and model reference settings.
-- **Themes**: the theme library. Each theme is based on the Anthropic or OpenAI layout. **Use this** makes a theme active. Themes can be duplicated, renamed, imported, exported or deleted.
+- **Themes**: the theme library. Each theme is based on the Quill or Ink layout. **Use this** makes a theme active. Themes can be duplicated, renamed, imported, exported or deleted.
 - **Theme builder**: **Enter build mode** opens the live app with the builder around it. Select an element to change its style, position, size or order, add elements, preview at desktop, tablet and mobile sizes, and undo. Versions are saved before every publish, and build changes join the draft like everything else.
 
 ### New chat screen

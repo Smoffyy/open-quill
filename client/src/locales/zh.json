@@ -43,7 +43,6 @@
   "Also answer with": "同时使用以下模型回答",
   "Also bound to": "同时绑定到",
   "Always uses deep reasoning": "始终使用深度推理",
-  "Anthropic": "Anthropic",
   "Appearance": "外观",
   "Applied to the reply in progress, without losing what is already written.": "应用到正在生成的回复上，且不会丢失已写出的内容。",
   "Approaching your monthly budget.": "即将达到本月预算。",
@@ -465,7 +464,6 @@
   "Open original ↗": "打开原文 ↗",
   "Open playground": "打开演练场",
   "Open settings": "打开设置",
-  "OpenAI": "OpenAI",
   "Option": "选项",
   "Optional, one Name: value pair per line.": "可选，每行一个「名称: 值」。",
   "Options": "选项",
@@ -1360,7 +1358,6 @@
   "Published": "已发布",
   "Last edited": "上次编辑",
   "Based on the {preset} layout.": "基于 {preset} 布局。",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Anthropic 和 OpenAI 作为可编辑的预设提供。复制其中一个即可开始创建你自己的；所有主题都使用同一个构建器。",
   "{preset} base": "{preset} 基础",
   "{n} customisations": "{n} 处自定义",
   "Now editing “{name}”.": "正在编辑“{name}”。",
@@ -3951,5 +3948,8 @@
   "Interface font": "界面字体",
   "Response font": "回复字体",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "菜单、按钮和标签。仅在此设备上覆盖主题的默认字体。",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "模型的回复。仅在此设备上覆盖主题的默认字体。"
+  "Replies from the model. Overrides the theme's default font, on this device only.": "模型的回复。仅在此设备上覆盖主题的默认字体。",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill 和 Ink 作为可编辑的预设提供。复制其中一个即可开始创建你自己的；所有主题都使用同一个构建器。",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }
