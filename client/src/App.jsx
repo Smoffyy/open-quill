@@ -80,7 +80,8 @@ import { dispatchWs } from './lib/wsmessages.js';
 import { createLru } from './lib/lru.js';
 import { useTurnMeta } from './lib/turnmeta.js';
 import { useTurnStream } from './lib/turnstream.js';
-import { parseRoute, shouldResetPath, pathForChat, pathForCode, pathForProject, pathForLibrary, isCodeView, LIBRARY_PAGES } from './lib/route.js';
+import { useOverlays, usePopstate } from './lib/useroute.js';
+import { parseRoute, shouldResetPath, pathForChat, pathForCode, pathForProject, pathForLibrary, HOME_PATH, CODE_HOME_PATH, homePath, isCodeView, LIBRARY_PAGES } from './lib/route.js';
 import { hasMath, katexPlugin, ensureKatex } from './lib/mathjs.js';
 import { docsConfig, docsTree, docsPath, parseDocsPath } from './lib/modeldocs.js';
 import { useDocsEdit } from './lib/docsedit.js';
@@ -121,7 +122,7 @@ export default function App() {
     const linked = q.get('sso') === 'linked';
     const code = q.get('sso_error');
     if (!linked && !code) return;
-    history.replaceState({}, '', location.pathname);
+    history.replaceState({}, '', location.pathname + location.hash);
     if (linked) notify(t('Sign-in method linked'), { kind: 'success' });
     else notify(ssoMessage(code), { kind: 'error' });
   }, [user?.id]);
@@ -190,7 +191,7 @@ export default function App() {
     if (library) {
       if (location.pathname !== pathForLibrary(to)) history.pushState({}, '', pathForLibrary(to));
     } else if (to !== 'projects' && to !== 'docs' && ['projects', 'docs', ...LIBRARY_PAGES].some(v => shouldResetPath(v, location.pathname))) {
-      history.pushState({}, '', '/');
+      history.pushState({}, '', HOME_PATH);
     }
   }, []);
   const sbProjects = useCallback(() => { navTo('projects'); sidebarFns.current.openProjects(null); }, [navTo]);
@@ -203,24 +204,31 @@ export default function App() {
   const onSettingsCb = useCallback(() => openSettings('general'), [openSettings]);
   const onSkillsCb = useCallback(() => openSettings('skills'), [openSettings]);
   const onVersionCb = useCallback(() => openSettings('version'), [openSettings]);
+  const rememberPage = useCallback((chatOnly) => {
+    if (['admin', 'playground', 'docs'].some(v => shouldResetPath(v, location.pathname))) return;
+    const here = location.pathname + location.search;
+    const view = parseRoute(location.pathname).view;
+    screenReturn.current = !chatOnly || view === 'home' || view === 'chat' || view === 'code' ? here : HOME_PATH;
+  }, []);
   const onDocsCb = useCallback(() => {
+    rememberPage(true);
     navTo('docs');
     history.pushState({}, '', '/docs');
-  }, [navTo]);
+  }, [navTo, rememberPage]);
   const onDocsNav = useCallback((target) => {
     history.pushState({}, '', docsPath(target));
     setDocsTarget(target);
   }, []);
   const onDocsExit = useCallback(() => {
     setDocsTarget(null);
-    if (shouldResetPath('docs', location.pathname)) history.pushState({}, '', '/');
+    if (shouldResetPath('docs', location.pathname)) history.pushState({}, '', screenReturn.current);
   }, []);
-  const onAdminCb = useCallback(() => { setMobileDrawer(false); history.pushState({}, '', '/admin'); setShowAdmin(true); }, []);
-  const onPlaygroundCb = useCallback(() => { setMobileDrawer(false); history.pushState({}, '', '/playground'); setShowPlayground(true); }, []);
-  const onCreditsCb = useCallback(() => { setMobileDrawer(false); setShowCredits(true); }, []);
-  const onChangelogCb = useCallback(() => { setMobileDrawer(false); setShowChangelog(true); }, []);
-  const onLicenseCb = useCallback(() => { setMobileDrawer(false); setShowLicense(true); }, []);
-  const onPrivacyCb = useCallback(() => { setMobileDrawer(false); setShowPrivacy(true); }, []);
+  const onAdminCb = useCallback(() => { setMobileDrawer(false); rememberPage(); history.pushState({}, '', '/admin'); setShowAdmin(true); }, [rememberPage]);
+  const onPlaygroundCb = useCallback(() => { setMobileDrawer(false); rememberPage(); history.pushState({}, '', '/playground'); setShowPlayground(true); }, [rememberPage]);
+  const onCreditsCb = useCallback(() => { setMobileDrawer(false); setDocModal('credits'); }, []);
+  const onChangelogCb = useCallback(() => { setMobileDrawer(false); setDocModal('changelog'); }, []);
+  const onLicenseCb = useCallback(() => { setMobileDrawer(false); setDocModal('license'); }, []);
+  const onPrivacyCb = useCallback(() => { setMobileDrawer(false); setDocModal('privacy'); }, []);
   const onChatsOverviewCb = useCallback(() => navTo(codeModeRef.current ? 'sessions' : 'chats'), [navTo]);
   const onArtifactsCb = useCallback(() => navTo('artifacts'), [navTo]);
   const onScheduledCb = useCallback(() => navTo('scheduled'), [navTo]);
@@ -279,7 +287,8 @@ export default function App() {
   };
   const [collapsed, setCollapsed] = useState(false);
   const [mobileDrawer, setMobileDrawer] = useState(false);
-  const [settings, setSettings] = useState(null);
+  const { settings, setSettings, docModal, setDocModal, settingsOpen, applyHash } = useOverlays();
+  const screenReturn = useRef(HOME_PATH);
   const kbHandlers = useRef({});
   const [chordHint, setChordHint] = useState(null);
   const turnMeta = useTurnMeta();
@@ -305,10 +314,6 @@ export default function App() {
   useEffect(() => onFrame('mcp_status', (f) => setConnectors(list => list.map(c => (c.id === f.id ? { ...c, status: f.status, tools: f.toolCount } : c)))), []);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showPlayground, setShowPlayground] = useState(false);
-  const [showCredits, setShowCredits] = useState(false);
-  const [showChangelog, setShowChangelog] = useState(false);
-  const [showLicense, setShowLicense] = useState(false);
-  const [showPrivacy, setShowPrivacy] = useState(false);
   const [notFound, setNotFound] = useState(() => parseRoute(location.pathname).view === 'notfound');
   const [focusTick, setFocusTick] = useState(0);
   const [cfg, setCfg] = useState(DEFAULT_CFG);
@@ -399,7 +404,7 @@ export default function App() {
     try {
       const r = await api.post('/api/tasks/' + task.id + '/run', {});
       setLibPage(null);
-      await openChat(r.chatId);
+      await sidebarFns.current.openChat(r.chatId);
     } catch (e) { notify(e?.message ? t(e.message) : t('Could not run the task.'), { kind: 'warn' }); }
   }, []);
   const sidebarCombo = React.useMemo(() => {
@@ -662,11 +667,7 @@ export default function App() {
   async function loadProjects() { try { setProjects(await api.get('/api/projects')); } catch {} finally { setProjectsReady(true); } }
   async function loadFolders() { try { setFolders(await api.get('/api/folders')); } catch {} }
 
-  useEffect(() => {
-    const onPop = () => openFromUrl();
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  usePopstate(openFromUrl);
   useEffect(() => { syncView(); }, [activeId, incognito]);
   // The streamed text lands here, before the browser paints it, so the thread
   // follows the content in the frame it arrives rather than the frame after.
@@ -678,7 +679,8 @@ export default function App() {
     if (!el || !stick.current || gliding()) return;
     // Mid-send the reserved room is deliberately not there yet: the message
     // lands where it was written and the glide that follows carries it up.
-    if (!smoothPending() && syncPad(true)) return;
+    if (smoothPending()) return;
+    if (syncPad(true)) return;
     el.scrollTop = el.scrollHeight;
   }, [activeId, messages, syncPad, smoothPending, gliding]);
   useEffect(() => {
@@ -727,6 +729,8 @@ export default function App() {
     bootView.current = 'home';
     const r = parseRoute(location.pathname, { admin: can(user, 'admin.panel'), playground: can(user, 'admin.models') });
     if (r.replace) history.replaceState({}, '', r.replace);
+    if (r.view === 'home' && location.pathname !== HOME_PATH) history.replaceState({}, '', HOME_PATH + location.hash);
+    if (r.view === 'code' && !r.id && location.pathname !== CODE_HOME_PATH) history.replaceState({}, '', CODE_HOME_PATH + location.hash);
     const onProjects = r.view === 'project' || r.view === 'projects';
     const library = LIBRARY_PAGES.includes(r.view);
     if (library || onProjects) alignMode(isCodeView(r.view));
@@ -734,6 +738,8 @@ export default function App() {
     // return early, so going Back into a project from another view left the
     // projects panel mounted underneath it.
     setNotFound(r.view === 'notfound');
+    const overlay = applyHash();
+    if (settingsOpen.current && !overlay?.settings) onSettingsClosed();
     setShowAdmin(r.view === 'admin');
     setShowPlayground(r.view === 'playground');
     setDocsTarget(r.view === 'docs' ? parseDocsPath(location.pathname) : null);
@@ -744,9 +750,11 @@ export default function App() {
     if (onProjects) { setProjectOpenId(r.id ?? null); return; }
     if (r.view !== 'home' && r.view !== 'chat' && r.view !== 'code') return;
     const code = r.view === 'code';
+    const modeChanged = codeModeRef.current !== code;
     setCodeMode(code);
     codeModeRef.current = code;
     if (r.id) { openChat(r.id, false); return; }
+    if (!activeIdRef.current && !modeChanged) return;
     flushDraft();
     setActiveId(null); setMessages([]); resetChatView();
     if (!incognitoRef.current) setInput(loadDraft(code ? 'code' : null));
@@ -804,10 +812,15 @@ export default function App() {
     loadModels();
   }, []);
   useEffect(() => {
+    if (showAdmin) return;
     const appName = cfg.appName || 'open-quill';
     const head = (
       notFound ? t('Page not found')
-      : showAdmin ? t('Admin')
+      : settings ? t('Settings')
+      : docModal === 'credits' ? t('Credits')
+      : docModal === 'license' ? t('Licensing')
+      : docModal === 'privacy' ? t('Privacy & security')
+      : docModal === 'changelog' ? t('Changelog')
       : showPlayground ? t('Playground')
       : docsTarget ? t('Docs')
       : showProjects ? (projects.find(p => p.id === projectOpenId)?.name || t('Projects'))
@@ -821,7 +834,7 @@ export default function App() {
       : t('New chat')
     );
     document.title = titleWithUnread(codeMode ? `${head} - ${appName} ${t('Code')}` : `${head} - ${appName}`, unreadChats.length);
-  }, [activeId, chats, cfg.appName, incognito, notFound, showAdmin, showPlayground, docsTarget, showProjects, projectOpenId, projects, libPage, codeMode, unreadChats.length, chatShared]);
+  }, [activeId, chats, cfg.appName, incognito, notFound, settings, docModal, showAdmin, showPlayground, docsTarget, showProjects, projectOpenId, projects, libPage, codeMode, unreadChats.length, chatShared]);
   function exportAllChats() { window.open('/api/chats/export-all', '_blank'); }
   async function importChatsFile(file) {
     const job = notify(t('Importing chats'), { icon: 'upload', progress: true });
@@ -1268,7 +1281,7 @@ export default function App() {
       if (!cached) pinToBottom(false, 30);
       try { const f = await api.get('/api/chats/' + id + (isCode ? '/files' : '/artifacts')); if (seq !== openSeq.current || activeIdRef.current !== id) { cacheChat(id, { files: f.files || [] }); return; } setFiles(f.files || []); cacheChat(id, { files: f.files || [] }); }
       catch { if (seq === openSeq.current && activeIdRef.current === id && !cached) setFiles([]); }
-    } catch { if (seq === openSeq.current) { armSkeleton(false); releaseThread(); if (!cached) { setActiveId(null); setMessages([]); history.replaceState({}, '', codeModeRef.current ? '/code' : '/'); } } }
+    } catch { if (seq === openSeq.current) { armSkeleton(false); releaseThread(); if (!cached) { setActiveId(null); setMessages([]); history.replaceState({}, '', homePath(codeModeRef.current)); } } }
   }
   function newChat(fromPop, folderId) {
     const open = chats.find(c => c.id === activeIdRef.current);
@@ -1299,7 +1312,7 @@ export default function App() {
     const m = models.find(m => m.id === targetId);
     setWebSearch(!!cfg.webSearchAvailable && m?.webSearchAllowed !== false && (!!m?.webSearchAuto || user?.prefs?.webSearchDefault === true));
     setFocusTick(t => t + 1);
-    if (fromPop !== true) history.pushState({}, '', codeModeRef.current ? '/code' : '/');
+    if (fromPop !== true) history.pushState({}, '', homePath(codeModeRef.current));
   }
   function alignMode(code) {
     if (code === codeModeRef.current) return;
@@ -1319,9 +1332,9 @@ export default function App() {
     setCtlOpen(false);
     setCallOpen(false);
     const view = modeViews.current[mode];
-    const home = !view || view.path === '/' || view.path === '/code';
+    const home = !view || view.path === HOME_PATH || view.path === CODE_HOME_PATH;
     newChat(true);
-    if (home) history.pushState({}, '', code ? '/code' : '/');
+    if (home) history.pushState({}, '', homePath(code));
     else { history.pushState({}, '', view.path); openFromUrl(); }
   }
   function toggleIncognito() {
@@ -1340,7 +1353,7 @@ export default function App() {
       setIncognitoGreeting(gs[Math.floor(Math.random() * gs.length)]);
       setIncognito(true);
       setFocusTick(t => t + 1);
-      if (location.pathname !== '/') history.pushState({}, '', '/');
+      if (location.pathname !== HOME_PATH) history.pushState({}, '', HOME_PATH);
     }
   }
   async function deleteChat(id) {
@@ -1812,13 +1825,13 @@ export default function App() {
     { id: 'settings', label: t('Open settings'), shortcut: comboLabel(kb.openSettings), keywords: 'preferences account theme', action: () => openSettings('general') },
     { id: 'promptledger', label: t('What gets sent'), shortcut: comboLabel(kb.promptLedger), keywords: 'prompt inspect context debug tokens', action: () => { if (activeId) setLedgerPrompt(true); } },
     { id: 'keybinds', label: t('Customize shortcuts'), keywords: 'keybinds hotkeys keys remap', action: () => openSettings('keybinds') },
-    ...(can(user, 'admin.panel') ? [{ id: 'admin', label: t('Open admin panel'), keywords: 'models users connection providers', action: () => { history.pushState({}, '', '/admin'); setShowAdmin(true); } }] : []),
+    ...(can(user, 'admin.panel') ? [{ id: 'admin', label: t('Open admin panel'), keywords: 'models users connection providers', action: onAdminCb }] : []),
     ...(can(user, 'admin.interface') ? [{ id: 'build', label: t('Enter build mode'), keywords: 'theme builder design layout customise interface', action: () => { try { localStorage.setItem('oq-build-mode', '1'); } catch {} window.location.reload(); } }] : []),
-    ...(can(user, 'admin.models') ? [{ id: 'playground', label: t('Open playground'), keywords: 'test model tune sampling kwargs prompt', action: () => { history.pushState({}, '', '/playground'); setShowPlayground(true); } }] : []),
-    { id: 'changelog', label: t('View changelog'), keywords: 'updates version', action: () => setShowChangelog(true) },
-    { id: 'credits', label: t('View credits'), keywords: 'about', action: () => setShowCredits(true) },
-    { id: 'license', label: t('View licensing'), keywords: 'legal', action: () => setShowLicense(true) },
-    { id: 'privacy', label: t('View privacy & security'), keywords: 'legal data incognito gdpr cookies', action: () => setShowPrivacy(true) },
+    ...(can(user, 'admin.models') ? [{ id: 'playground', label: t('Open playground'), keywords: 'test model tune sampling kwargs prompt', action: onPlaygroundCb }] : []),
+    { id: 'changelog', label: t('View changelog'), keywords: 'updates version', action: () => setDocModal('changelog') },
+    { id: 'credits', label: t('View credits'), keywords: 'about', action: () => setDocModal('credits') },
+    { id: 'license', label: t('View licensing'), keywords: 'legal', action: () => setDocModal('license') },
+    { id: 'privacy', label: t('View privacy & security'), keywords: 'legal data incognito gdpr cookies', action: () => setDocModal('privacy') },
     { id: 'logout', label: t('Log out'), keywords: 'sign out exit', action: () => logout() }
   ];
 
@@ -2099,8 +2112,8 @@ export default function App() {
       )}
 
 
-      {settings && <SettingsModal user={user} cfg={cfg} initialTab={settings.tab} browseSkills={!!settings.browse} onClose={onSettingsClosed} onUpdated={setUser} onDeleted={() => { clearPrivateStorage(); location.href = '/'; }} onExportChats={exportAllChats} onImportChats={importChatsFile}
-        onChangelog={() => { setSettings(null); setShowChangelog(true); }}
+      {settings && <SettingsModal user={user} cfg={cfg} tab={settings.tab} onTab={(tab) => setSettings(s => ({ ...s, tab }))} browseSkills={!!settings.browse} onClose={onSettingsClosed} onUpdated={setUser} onDeleted={() => { clearPrivateStorage(); location.href = '/'; }} onExportChats={exportAllChats} onImportChats={importChatsFile}
+        onChangelog={() => { setSettings(null); setDocModal('changelog'); }}
         onTrySkill={(sk) => { newChat(); setInput('/' + sk.name + ' '); setFocusTick(n => n + 1); }} />}
       {can(user, 'admin.panel') && cfg.setupComplete === false && !setupDone && (
         <Suspense fallback={null}><SetupGuide appName={cfg.appName || 'open-quill'} onDone={onSetupDone} /></Suspense>
@@ -2115,13 +2128,13 @@ export default function App() {
       <Lightbox />
       <FilePreview />
       <Suspense fallback={null}>
-        {showAdmin && can(user, 'admin.panel') && <AdminPanel user={user} onClose={() => { setShowAdmin(false); if (shouldResetPath('admin', location.pathname)) history.pushState({}, '', '/'); }} />}
-        {showPlayground && can(user, 'admin.models') && <Playground user={user} onClose={() => { setShowPlayground(false); if (shouldResetPath('playground', location.pathname)) history.pushState({}, '', '/'); }} />}
+        {showAdmin && can(user, 'admin.panel') && <AdminPanel user={user} onClose={() => { setShowAdmin(false); if (shouldResetPath('admin', location.pathname)) history.pushState({}, '', screenReturn.current); }} />}
+        {showPlayground && can(user, 'admin.models') && <Playground user={user} onClose={() => { setShowPlayground(false); if (shouldResetPath('playground', location.pathname)) history.pushState({}, '', screenReturn.current); }} />}
       </Suspense>
-      {showCredits && <DocModal title={t("Credits")} name="credits" serif onClose={() => setShowCredits(false)} />}
-      {showLicense && <DocModal title={t("Licensing")} name="license" onClose={() => setShowLicense(false)} />}
-      {showPrivacy && <DocModal title={t("Privacy & security")} name="privacy" onClose={() => setShowPrivacy(false)} />}
-      {showChangelog && <DocModal title={t("Changelog")} name="changelog" onClose={() => setShowChangelog(false)} />}
+      {docModal === 'credits' && <DocModal title={t("Credits")} name="credits" serif onClose={() => setDocModal(null)} />}
+      {docModal === 'license' && <DocModal title={t("Licensing")} name="license" onClose={() => setDocModal(null)} />}
+      {docModal === 'privacy' && <DocModal title={t("Privacy & security")} name="privacy" onClose={() => setDocModal(null)} />}
+      {docModal === 'changelog' && <DocModal title={t("Changelog")} name="changelog" onClose={() => setDocModal(null)} />}
       {cmdkOpen && <CommandPalette commands={commands} ready={modelsReady && chatsLoaded} onClose={() => setCmdkOpen(false)} />}
     </div>
     {can(user, 'admin.interface') && <Suspense fallback={null}><BuildMode user={user} /></Suspense>}

@@ -1,6 +1,6 @@
 {
   "name": "open-quill-server",
-  "version": "28.3.0",
+  "version": "28.3.1",
   "private": true,
   "type": "module",
   "main": "index.js",

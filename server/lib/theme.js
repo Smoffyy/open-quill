@@ -277,7 +277,7 @@ function normalizeStore(raw) {
     if (!id) continue;
     themes.push({
       id,
-      name: str(th.name, 80).trim() || 'Untitled theme',
+      name: (th.builtin && str(th.name, 80) === RETIRED_NAMES[id] ? SEED_BY_ID[id].name : str(th.name, 80).trim()) || 'Untitled theme',
       basePreset: presetId(th.basePreset),
       // A builtin's blurb is shipped metadata, so it always comes from the seed
       // list rather than from whatever an older store happened to save.
@@ -312,6 +312,8 @@ const SEEDS = [
 ];
 
 const SEED_BY_ID = Object.fromEntries(SEEDS.map(s => [s.id, s]));
+
+const RETIRED_NAMES = { __proto__: null, anthropic: 'Anthropic', openai: 'OpenAI' };
 
 function seedTheme(seed) {
   const now = Date.now();

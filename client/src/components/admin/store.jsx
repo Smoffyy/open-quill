@@ -1,10 +1,12 @@
 import { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
-import { resolveSection, DEFAULT_SECTION, SECTIONS } from './nav.jsx';
+import { resolveSection, sectionMeta, DEFAULT_SECTION, SECTIONS } from './nav.jsx';
 import { useCatalog } from './state/useCatalog.js';
 import { useWorkspace, promptFeaturesOf } from './state/useWorkspace.js';
 import { useUsers } from './state/useUsers.js';
 import { can, canSeeSection } from '../../lib/permissions.js';
 import { createHistory, historyKey } from './state/history.js';
+import { parseRoute, pathForAdmin, shouldResetPath } from '../../lib/route.js';
+import { usePopstate } from '../../lib/useroute.js';
 import { isMacPlatform } from '../../lib/keybinds.js';
 import { isTypingTarget } from '../../lib/keyboard.js';
 import { usePresence } from './state/usePresence.js';
@@ -36,7 +38,13 @@ export function useUndoKeys(rootRef) {
   }, [undo, redo, rootRef]);
 }
 
+function urlTarget() {
+  return parseRoute(globalThis.location?.pathname, { admin: true });
+}
+
 function firstSection() {
+  const fromUrl = urlTarget().section;
+  if (fromUrl) return resolveSection(fromUrl);
   try {
     const raw = localStorage.getItem(TAB_KEY);
     if (raw) return resolveSection(raw);
@@ -48,8 +56,13 @@ export function AdminProvider({ user, onClose, fixedSection, children }) {
   const [section, setSectionRaw] = useState(() => fixedSection || firstSection());
   const [ask, setAsk] = useState(null);
   const scrollMem = useRef(new Map());
+  const pendingModel = useRef(fixedSection ? '' : urlTarget().id || '');
 
-  const setSection = useCallback((id) => setSectionRaw(resolveSection(id)), []);
+  const setSection = useCallback((id) => {
+    const next = resolveSection(id);
+    setSectionRaw(next);
+    if (!fixedSection && location.pathname !== pathForAdmin(next)) window.history.pushState({}, '', pathForAdmin(next));
+  }, [fixedSection]);
   const visible = canSeeSection(user, section) ? section : (SECTIONS.find(s => canSeeSection(user, s.id))?.id || section);
   useEffect(() => { if (!fixedSection) try { localStorage.setItem(TAB_KEY, section); } catch {} }, [section, fixedSection]);
 
@@ -80,6 +93,41 @@ export function AdminProvider({ user, onClose, fixedSection, children }) {
   }, [catalogUnsaved, workspaceUnsaved]);
   const focusModel = visible === 'models' && selection.length === 1 ? selection[0] : '';
   const present = usePresence(user?.id, visible, focusModel);
+
+  const wanted = pathForAdmin(visible, visible === 'models' ? focusModel : '');
+  useEffect(() => {
+    if (fixedSection || !shouldResetPath('admin', location.pathname)) return;
+    if (pendingModel.current) {
+      if (focusModel !== pendingModel.current) return;
+      pendingModel.current = '';
+    }
+    if (location.pathname !== wanted) window.history.replaceState({}, '', wanted);
+  }, [wanted, fixedSection, focusModel]);
+  useEffect(() => {
+    const id = pendingModel.current;
+    if (!id || !catalog.ready) return;
+    if (catalog.models.some(m => m.id === id)) {
+      setSelection([id]);
+    } else {
+      pendingModel.current = '';
+      window.history.replaceState({}, '', pathForAdmin('models'));
+    }
+  }, [catalog.ready, catalog.models, setSelection]);
+  usePopstate(() => {
+    if (fixedSection) return;
+    const { section: next, id } = urlTarget();
+    if (!next) {
+      if (shouldResetPath('admin', location.pathname)) window.history.replaceState({}, '', wanted);
+      return;
+    }
+    const target = resolveSection(next);
+    setSectionRaw(target);
+    if (target === 'models') setSelection(id && catalog.models.some(m => m.id === id) ? [id] : []);
+  });
+  const appName = workspace.config.appName || 'open-quill';
+  useEffect(() => {
+    if (!fixedSection) document.title = t(sectionMeta(visible).title) + ' - ' + t('Admin') + ' - ' + appName;
+  }, [visible, fixedSection, appName]);
 
   const undo = useCallback(() => {
     if (history.current.undo()) notify(t('Change undone'));

@@ -178,7 +178,7 @@ function SignInMethods({ user }) {
   async function link(p) {
     setErr('');
     try {
-      const { url } = await api.post(`/api/auth/sso/${p.id}/start`, { intent: 'link', returnTo: '/' });
+      const { url } = await api.post(`/api/auth/sso/${p.id}/start`, { intent: 'link', returnTo: window.location.pathname + '#settings/security' });
       window.location.href = url;
     } catch (e) {
       setErr(e?.message || t('Could not start linking.'));

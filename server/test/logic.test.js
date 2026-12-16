@@ -2366,6 +2366,15 @@ test('an existing workspace picks up a builtin layout it predates', () => {
     'a builtin blurb comes from the seed list, not from whatever an older store saved');
 });
 
+test('a builtin theme saved under a retired name takes the current one, a renamed one keeps its own', () => {
+  const store = normalizeStoreForTest({ v: 1, activeId: 'anthropic', themes: [
+    { id: 'anthropic', name: 'Anthropic', basePreset: 'anthropic', builtin: true, doc: {} },
+    { id: 'openai', name: 'My dark one', basePreset: 'openai', builtin: true, doc: {} }
+  ] });
+  assert.equal(store.themes.find(t => t.id === 'anthropic').name, 'Quill');
+  assert.equal(store.themes.find(t => t.id === 'openai').name, 'My dark one');
+});
+
 test('extractZip: the entry cap counts dependency files too', async () => {
   // The regression: files under node_modules/dist/.git are hidden from listings,
   // so the counter that enforced the 5000-entry cap never grew for them. A zip of

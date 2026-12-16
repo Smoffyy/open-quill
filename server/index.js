@@ -135,7 +135,7 @@ app.use((err, req, res, _next) => {
   res.status(err?.status || 500).json({ error: 'Something went wrong on the server.' });
 });
 
-try { setCustomPresets(getSetting('custom_presets', [])); } catch {}
+try { setCustomPresets(getSetting('custom_presets', [])); } catch (e) { console.error('[presets] could not load custom presets', e.message); }
 
 const server = http.createServer(app);
 initWs(server);

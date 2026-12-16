@@ -116,8 +116,6 @@
   "An MCP server gives models capabilities this app does not ship with: filesystem access, a browser, or your own internal APIs.": "MCPサーバーは、ファイルシステムへのアクセス、ブラウザ、独自の社内APIなど、このアプリ自体には備わっていない機能をモデルに与えます。",
   "An optional backdrop behind the whole interface while this model is selected.": "このモデルが選択されている間、インターフェース全体の背後に表示する任意の背景です。",
   "Animation": "アニメーション",
-  "Anthropic": "Anthropic",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "AnthropicとOpenAIは編集可能なプリセットとして提供されています。複製すれば独自のテーマを作成でき、どのテーマも同じビルダーを使用します。",
   "Any OpenAI-compatible transcription endpoint works: whisper.cpp server, faster-whisper-server, Speaches, or OpenAI itself.": "whisper.cppサーバー、faster-whisper-server、Speaches、OpenAI自体など、OpenAI互換の書き起こしエンドポイントであれば使用できます。",
   "Any action": "すべてのアクション",
   "Anything that belongs under the comparison. Markdown headings, lists, and tables all render.": "比較欄に含めたい内容を自由に記述できます。Markdownの見出し、リスト、表はすべて表示されます。",
@@ -1076,7 +1074,6 @@
   "Open project {name}": "プロジェクト{name}を開く",
   "Open settings": "設定を開く",
   "Open sidebar": "サイドバーを開く",
-  "OpenAI": "OpenAI",
   "Opening tag": "開始タグ",
   "Opens the account menu at the foot of the sidebar.": "サイドバー下部のアカウントメニューを開きます。",
   "Opens the model picker in the composer.": "入力欄内でモデル選択を開きます。",
@@ -3951,5 +3948,8 @@
   "Interface font": "インターフェースのフォント",
   "Response font": "回答のフォント",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "メニュー、ボタン、ラベル。テーマの既定のフォントを、このデバイスでのみ上書きします。",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "モデルの回答。テーマの既定のフォントを、このデバイスでのみ上書きします。"
+  "Replies from the model. Overrides the theme's default font, on this device only.": "モデルの回答。テーマの既定のフォントを、このデバイスでのみ上書きします。",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "QuillとInkは編集可能なプリセットとして提供されています。複製すれば独自のテーマを作成でき、すべてのテーマが同じビルダーを使います。",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }

@@ -24,8 +24,7 @@ function findRow(body, text) {
   return rows.find(el => said(el) === want) || rows.find(el => said(el).startsWith(want)) || null;
 }
 
-export default function SettingsModal({ user, cfg, initialTab, browseSkills = false, onClose, onUpdated, onDeleted, onExportChats, onImportChats, onTrySkill, onChangelog }) {
-  const [tab, setTab] = useState(initialTab || 'general');
+export default function SettingsModal({ user, cfg, tab, onTab, browseSkills = false, onClose, onUpdated, onDeleted, onExportChats, onImportChats, onTrySkill, onChangelog }) {
   const [reveal, setReveal] = useState(null);
   const [browse, setBrowse] = useState(browseSkills);
   const bodyRef = useRef(null);
@@ -34,7 +33,7 @@ export default function SettingsModal({ user, cfg, initialTab, browseSkills = fa
 
   const pick = (id, hit) => {
     setBrowse(false);
-    setTab(id);
+    onTab(id);
     setReveal(hit ? { text: hit, at: Date.now() } : null);
   };
 

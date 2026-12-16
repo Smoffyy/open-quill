@@ -116,8 +116,6 @@
   "An MCP server gives models capabilities this app does not ship with: filesystem access, a browser, or your own internal APIs.": "MCP-сервер даёт моделям возможности, которых нет в приложении из коробки: доступ к файловой системе, браузер или ваши собственные внутренние API.",
   "An optional backdrop behind the whole interface while this model is selected.": "Необязательный фон за всем интерфейсом, пока выбрана эта модель.",
   "Animation": "Анимация",
-  "Anthropic": "Anthropic",
-  "Anthropic and OpenAI ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Anthropic и OpenAI поставляются как редактируемые пресеты. Продублируйте один из них, чтобы создать свой; все темы используют один и тот же конструктор.",
   "Any OpenAI-compatible transcription endpoint works: whisper.cpp server, faster-whisper-server, Speaches, or OpenAI itself.": "Подойдёт любой совместимый с OpenAI эндпоинт распознавания речи: сервер whisper.cpp, faster-whisper-server, Speaches или сам OpenAI.",
   "Any action": "Любое действие",
   "Anything that belongs under the comparison. Markdown headings, lists, and tables all render.": "Всё, что относится к сравнению. Отображаются заголовки, списки и таблицы Markdown.",
@@ -1076,7 +1074,6 @@
   "Open project {name}": "Открыть проект {name}",
   "Open settings": "Открыть настройки",
   "Open sidebar": "Открыть боковую панель",
-  "OpenAI": "OpenAI",
   "Opening tag": "Открывающий тег",
   "Opens the account menu at the foot of the sidebar.": "Открывает меню аккаунта внизу боковой панели.",
   "Opens the model picker in the composer.": "Открывает выбор модели в поле ввода.",
@@ -3984,5 +3981,8 @@
   "Interface font": "Шрифт интерфейса",
   "Response font": "Шрифт ответов",
   "Menus, buttons and labels. Overrides the theme's default font, on this device only.": "Меню, кнопки и подписи. Заменяет шрифт темы по умолчанию только на этом устройстве.",
-  "Replies from the model. Overrides the theme's default font, on this device only.": "Ответы модели. Заменяет шрифт темы по умолчанию только на этом устройстве."
+  "Replies from the model. Overrides the theme's default font, on this device only.": "Ответы модели. Заменяет шрифт темы по умолчанию только на этом устройстве.",
+  "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill и Ink поставляются как редактируемые пресеты. Продублируйте один, чтобы создать свой; все темы используют один и тот же конструктор.",
+  "Quill": "Quill",
+  "Ink": "Ink"
 }

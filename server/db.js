@@ -177,7 +177,7 @@ usageCol.report = (since) => {
 };
 usageCol.spendSinceByUser = (since) => {
   const out = new Map();
-  try { for (const r of usageSpendAllStmt.all(since)) out.set(r.user_id, Number(r.cost) || 0); } catch {}
+  try { for (const r of usageSpendAllStmt.all(since)) out.set(r.user_id, Number(r.cost) || 0); } catch (e) { console.error('[db] could not total spend', e.message); }
   return out;
 };
 
@@ -432,7 +432,7 @@ export function settingKeysWithPrefix(prefix) {
   return sKeys.all(prefix + '%').map(r => r.key);
 }
 
-function checkpoint() { try { sdb.pragma('wal_checkpoint(TRUNCATE)'); } catch {} }
+function checkpoint() { try { sdb.pragma('wal_checkpoint(TRUNCATE)'); } catch (e) { console.error('[db] checkpoint failed', e.message); } }
 
 export function closeDb() {
   if (!sdb.open) return;
@@ -445,7 +445,7 @@ const shutdownHooks = [];
 export function onShutdown(fn) { shutdownHooks.push(fn); }
 
 process.on('exit', () => {
-  for (const fn of shutdownHooks) { try { fn(); } catch {} }
+  for (const fn of shutdownHooks) { try { fn(); } catch (e) { console.error('[db] shutdown hook failed', e.message); } }
   checkpoint();
 });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) {

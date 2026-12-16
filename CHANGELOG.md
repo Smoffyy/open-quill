@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [28.3.1] - TBD
+### Added
+- **An address for every screen** - each admin section has its own address (`/admin/models`, `/admin/usage` and so on). Settings and the Credits, Licensing, Privacy & security and Changelog dialogs add to the address of the page under them (`/chat/abc#settings/security`, `#changelog`), so a reload or a shared link opens the same page with the dialog on top. Back and Forward move between them, and closing a dialog leaves the page where it was.
+- **New chat address** - the empty new chat screen now sits at `/new` instead of `/`, and the empty Code session at `/code/new` instead of `/code`. The old addresses are replaced by them.
+- **Model address** - the model open in Admin, Models has its own address (`/admin/models/<id>`), so a reload or a shared link opens the same model.
+- **Tab titles in the admin panel** - the tab title names the section you are on, such as "Models - Admin".
+### Changed
+- **Safety check status** - with prompt screening and Show progress on, a faint shimmering "Safety check…" line now fades in above the message box while the check runs and fades out just after, in chats and on the new chat screen, instead of a line inside the box.
+- **Banner animation** - the banners above the message box (model unavailable, model removed, model going away, budget, flagged message and ended conversation) now pop up when they appear and pop down when they go away, instead of snapping in and out.
+- **Theme names** - the two built-in layouts are now called Quill and Ink instead of Anthropic and OpenAI, and their palettes are Quill Light, Quill Dark, Quill Graphite, Quill Legacy, Ink Light, Ink Dark and Ink Black. Only the names changed: colours, layouts, saved preferences and existing themes are untouched, and a built-in theme still saved under its old name is shown under the new one.
+### Fixed
+- **Send scroll** - sending a message in a chat that already had replies first jumped the thread down about 100px and then glided up to the new message. The thread now stays put and glides in one continuous motion, and the browser's own scroll anchoring no longer adds its own corrections mid-glide, in chats and Code sessions.
+- **Mobile web app warning** - Chrome logged a deprecation warning for the Apple-only web app meta tag. The page now also declares `mobile-web-app-capable`, and the Apple tag stays for older iOS versions.
+- **Cropping an SVG icon** - in the Crop vector dialog, the Shape control was cut off on the right, hiding part of the Circle option. Shape and Zoom now each take a full row.
+- **Closing the admin panel, playground and docs** - closing one set the address to the new chat screen even when a chat was still on screen. It now returns to the page you came from.
+- **Sign-in with SSO** - signing in with single sign-on always landed on the home screen. It now returns to the page you started from, including after a failed attempt or a two-factor step, and linking a sign-in method from Settings returns to Settings, Security.
+- **Scheduled tasks** - running a task from the Scheduled tasks page opened its chat using the chat list and models from when the app first loaded, so it could pick the wrong mode or model.
+- **404 page icon** - the logo on the page-not-found screen sat to the left of the text. It is now centred above it.
+- **Silent failures** - a failed audit write, spend total, database checkpoint, shutdown hook, custom preset load or image description save is now logged instead of ignored.
+- **Reading documents** - the Credits, Licensing, Privacy and Changelog pages are read without blocking the server.
+- **Unused styles** - the leftover artifact folder row, context-window row and note styles are removed.
+- **Back button on the admin panel** - going Back onto an admin address sent a signed-in admin to the home screen, because the Back handler kept the user from the first render. It now reads the current one.
+
+---
+
 ## [28.3.0] - 2026-12-11
 ### Added
 - **Folders** - file chats into folders from the sidebar, separate from projects. Create a folder with the plus on the Folders heading, rename it, and drag chats onto it, or use Add to folder in a chat's menu. Drag folders to reorder them, or use Move up and Move down in the folder's menu. A chat in a folder is listed there instead of under Recents, and dropping it back on Recents takes it out. Pressing New while you are in a folder starts the next chat in the same folder, shown by a chip above the composer that you can clear. Deleting a folder keeps its chats.

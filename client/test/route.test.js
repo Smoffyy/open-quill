@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoute, shouldResetPath, pathForChat, pathForProject, pathForLibrary, pathForCode, isCodeView, LIBRARY_PAGES } from '../src/lib/route.js';
+import { parseRoute, shouldResetPath, pathForChat, pathForProject, pathForLibrary, pathForCode, pathForAdmin, parseOverlay, hashForSettings, hashForDoc, hashForOverlay, isCodeView, LIBRARY_PAGES, SETTINGS_TABS, DOC_PAGES, HOME_PATH, CODE_HOME_PATH, homePath } from '../src/lib/route.js';
 
 test('parseRoute reads each screen off the path', () => {
   assert.deepEqual(parseRoute('/'), { view: 'home' });
@@ -73,9 +73,65 @@ test('all chats and all sessions have their own addresses', () => {
 
 test('the code screens have their own addresses', () => {
   assert.deepEqual(parseRoute('/code'), { view: 'code', id: null });
+  assert.deepEqual(parseRoute('/code/new'), { view: 'code', id: null });
   assert.deepEqual(parseRoute('/code/'), { view: 'code', id: null });
   assert.deepEqual(parseRoute('/code/abc'), { view: 'code', id: 'abc' });
   assert.equal(pathForCode('abc'), '/code/abc');
-  assert.equal(pathForCode(null), '/code');
+  assert.equal(pathForCode(null), '/code/new');
+  assert.equal(homePath(true), CODE_HOME_PATH);
+  assert.equal(homePath(false), HOME_PATH);
   assert.deepEqual(parseRoute('/codes'), { view: 'notfound' });
+});
+
+test('each admin section has its own address', () => {
+  assert.deepEqual(parseRoute('/admin/models', { admin: true }), { view: 'admin', section: 'models' });
+  assert.deepEqual(parseRoute('/admin/models/', { admin: true }), { view: 'admin', section: 'models' });
+  assert.deepEqual(parseRoute('/admin/models'), { view: 'home', replace: '/' }, 'a member is still sent home');
+  assert.equal(pathForAdmin('usage'), '/admin/usage');
+  assert.equal(pathForAdmin(), '/admin');
+  assert.equal(shouldResetPath('admin', '/admin/usage'), true);
+});
+
+test('every settings tab has its own hash', () => {
+  for (const tab of SETTINGS_TABS) assert.deepEqual(parseOverlay(hashForSettings(tab)), { settings: tab });
+  assert.deepEqual(parseOverlay('#settings'), { settings: 'general' });
+  assert.equal(parseOverlay('#settings/nope'), null);
+  assert.equal(parseOverlay('#settings/general/x'), null);
+});
+
+test('the credits, licence, privacy and changelog dialogs have their own hash', () => {
+  for (const name of DOC_PAGES) assert.deepEqual(parseOverlay(hashForDoc(name)), { doc: name });
+  assert.equal(hashForDoc('elsewhere'), '');
+  assert.equal(parseOverlay('#elsewhere'), null);
+  assert.equal(parseOverlay(''), null);
+});
+
+test('hashForOverlay is the inverse of parseOverlay', () => {
+  assert.equal(hashForOverlay({ settings: 'security' }), '#settings/security');
+  assert.equal(hashForOverlay({ doc: 'changelog' }), '#changelog');
+  assert.equal(hashForOverlay({}), '');
+  assert.deepEqual(parseOverlay(hashForOverlay({ settings: 'mcp' })), { settings: 'mcp' });
+});
+
+test('the old settings and document paths redirect onto the hash', () => {
+  assert.deepEqual(parseRoute('/settings/security'), { view: 'home', replace: '/new#settings/security' });
+  assert.deepEqual(parseRoute('/settings'), { view: 'home', replace: '/new#settings/general' });
+  assert.deepEqual(parseRoute('/changelog'), { view: 'home', replace: '/new#changelog' });
+  assert.deepEqual(parseRoute('/settings/nope'), { view: 'notfound' });
+  assert.deepEqual(parseRoute('/credits/x'), { view: 'notfound' });
+});
+
+test('a new chat lives at /new', () => {
+  assert.deepEqual(parseRoute('/new'), { view: 'home' });
+  assert.deepEqual(parseRoute('/new/'), { view: 'home' });
+  assert.deepEqual(parseRoute(HOME_PATH), { view: 'home' });
+  assert.deepEqual(parseRoute('/newer'), { view: 'notfound' });
+});
+
+test('an admin model has its own address', () => {
+  assert.deepEqual(parseRoute('/admin/models/gpt%204', { admin: true }), { view: 'admin', section: 'models', id: 'gpt 4' });
+  assert.deepEqual(parseRoute('/admin/models', { admin: true }), { view: 'admin', section: 'models' });
+  assert.equal(pathForAdmin('models', 'a b'), '/admin/models/a%20b');
+  assert.equal(pathForAdmin('models'), '/admin/models');
+  assert.deepEqual(parseRoute(pathForAdmin('models', 'x/y'), { admin: true }), { view: 'admin', section: 'models', id: 'x/y' });
 });

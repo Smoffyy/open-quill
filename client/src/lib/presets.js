@@ -1,7 +1,7 @@
 export const PRESETS = Object.freeze([
   Object.freeze({
     id: 'anthropic',
-    label: 'Anthropic',
+    label: 'Quill',
     layout: 'card',
     font: 'literata',
     palettes: Object.freeze({ dark: 'anthropic-2026q3', light: 'anthropic-light' }),
@@ -12,7 +12,7 @@ export const PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'openai',
-    label: 'OpenAI',
+    label: 'Ink',
     layout: 'pill',
     font: 'sans',
     palettes: Object.freeze({ dark: 'openai-2025', light: 'openai-light' }),

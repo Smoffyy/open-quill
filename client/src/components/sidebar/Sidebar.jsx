@@ -15,7 +15,7 @@ import { resolveKeybinds, comboKeys } from '../../lib/keybinds.js';
 import { parseVersion } from '../../lib/appversion.js';
 import { nextFitSize, FIT_PASSES } from '../../lib/fittext.js';
 import { useDismiss } from '../../lib/dismiss.js';
-import { pathForChat, pathForCode, pathForProject } from '../../lib/route.js';
+import { pathForChat, pathForCode, pathForProject, HOME_PATH, CODE_HOME_PATH } from '../../lib/route.js';
 import { collectTags, hasTag } from '../../lib/chattags.js';
 import { CHAT_DRAG, chatsByFolder, dragKind } from '../../lib/folders.js';
 import { can } from '../../lib/permissions.js';
@@ -323,7 +323,7 @@ function Sidebar({
       <ThemeSlot name="sidebar.top" />
       <div className="nav">
         <div className="new-row">
-        <a className={'nav-item new-chat' + (!activeId && !dest ? ' on' : '')} href={code ? '/code' : '/'} data-tip={navNew}
+        <a className={'nav-item new-chat' + (!activeId && !dest ? ' on' : '')} href={code ? CODE_HOME_PATH : HOME_PATH} data-tip={navNew}
           aria-current={!activeId && !dest ? 'page' : undefined}
           onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); onNew(); }}><span className="nav-ic new-chat-plus"><Plus /></span> <span className="nav-label">{navNew}</span>
           {newChatCombo && <span className="nav-shortcut">{newChatCombo}</span>}</a>

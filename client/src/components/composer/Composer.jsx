@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import ModelDropdown from './ModelDropdown.jsx';
+import PopBanner, { usePresence } from './PopBanner.jsx';
 import ModelPickerSlot from './ModelPickerSlot.jsx';
 import Tip from '../ui/Tip.jsx';
 import { api } from '../../lib/api.js';
@@ -52,6 +53,8 @@ function ActiveChip({ icon, label, onRemove }) {
   );
 }
 
+const SAFETY_HOLD_MS = 700;
+
 export default function Composer({
   value, onChange, onSend, onStop, streaming, stopping = false, models, modelsReady = true,
   currentId, onSelect, extended, onToggleExtended, autoFocus, placeholder, modelUp, focusKey, visionSupported, canUseUnavailable, advanced, budget, webSearch, webSearchAvailable, onToggleWebSearch, modelHasBg, bgInChat, onToggleBgInChat, project, onClearProject, onOpenProject, folder, onClearFolder, projects = [], onSetProject, onNewChat, onShortcuts,
@@ -67,6 +70,12 @@ export default function Composer({
 }) {
   const composerPlaceholder = useThemeText('composer.placeholder', t('How can I help you today?'));
   const layout = useLayout();
+  const [safetyShown, setSafetyShown] = useState(false);
+  useEffect(() => {
+    if (safetyChecking && safetyVerbose) { setSafetyShown(true); return undefined; }
+    const id = setTimeout(() => setSafetyShown(false), SAFETY_HOLD_MS);
+    return () => clearTimeout(id);
+  }, [safetyChecking, safetyVerbose]);
   const chipsBelow = layout.toolChips === 'below';
   const enterSend = thread && layout.sendIcon === 'enter';
   const ta = useRef(null);
@@ -326,25 +335,28 @@ export default function Composer({
       mix: Math.round(t * 62)
     };
   })();
-  const [bannerMounted, setBannerMounted] = useState(unavailable);
-  const [bannerOut, setBannerOut] = useState(false);
   const bannerInfo = useRef(null);
   if (unavailable && activeModel) bannerInfo.current = { name: activeModel.displayName, reason: (activeModel.unavailableReason || '').trim() };
   useEffect(() => {
-    if (unavailable) { setBannerMounted(true); setBannerOut(false); return; }
-    if (!bannerMounted) return;
-    setBannerOut(true);
-    const t = setTimeout(() => { setBannerMounted(false); setShowReason(false); }, 300);
-    return () => clearTimeout(t);
+    if (unavailable) return undefined;
+    const id = setTimeout(() => setShowReason(false), 300);
+    return () => clearTimeout(id);
   }, [unavailable]);
   const hasImage = files.some(f => f.preview);
   const budgetState = budget && budget.cap ? budget.state : 'none';
   const budgetBlock = budgetState === 'over' && budget?.enforce;
   const showBudgetBanner = budgetState === 'warn' || budgetState === 'over';
   const otherBanner = showBudgetBanner || safetyFlagged || conversationEnded || removedModel || panel;
-  const anyBanner = bannerMounted || otherBanner || sunsetInfo;
-  const onlyUnavailable = !otherBanner && !sunsetInfo;
-  const sunsetOnly = !!sunsetInfo && !bannerMounted && !otherBanner;
+  const bannerNow = !!(unavailable || otherBanner || sunsetInfo);
+  const sunsetOnly = !!sunsetInfo && !unavailable && !otherBanner;
+  const backdrop = usePresence(bannerNow);
+  const backdropStyle = useRef(undefined);
+  if (bannerNow) {
+    backdropStyle.current = sunsetOnly ? {
+      background: `color-mix(in srgb, #e5484d ${sunsetInfo.mix}%, var(--bg))`,
+      borderColor: `color-mix(in srgb, #e5484d ${Math.min(70, sunsetInfo.mix + 12)}%, var(--border-soft))`
+    } : undefined;
+  }
   const activeTools = [];
   if (webSearchAvailable && webSearch) activeTools.push({ id: 'websearch', icon: <Globe />, label: t("Web search"), off: () => onToggleWebSearch && onToggleWebSearch() });
   for (const sk of skills) if (sk.enabled) activeTools.push({ id: 'skill:' + sk.id, icon: <SkillIcon />, label: sk.name, off: () => onToggleSkill && onToggleSkill(sk) });
@@ -357,72 +369,74 @@ export default function Composer({
   const fmtUsd = (n) => '$' + (Number(n || 0) > 0 && Number(n || 0) < 0.01 ? Number(n).toFixed(4) : Number(n || 0).toFixed(2));
 
   return (
-    <div className={'composer-stack' + (anyBanner ? ' has-banner' : '')}>
+    <div className={'composer-stack' + (backdrop.mounted ? ' has-banner' : '')}>
     {dragActive && <DropOverlay />}
     {jump}
-    {anyBanner && (
-      <div className={'unavail-bg' + (bannerOut && onlyUnavailable ? ' out' : '')}
-        style={sunsetOnly ? {
-          background: `color-mix(in srgb, #e5484d ${sunsetInfo.mix}%, var(--bg))`,
-          borderColor: `color-mix(in srgb, #e5484d ${Math.min(70, sunsetInfo.mix + 12)}%, var(--border-soft))`,
-          transition: 'background .4s ease, border-color .4s ease'
-        } : undefined} />
-    )}
-    {removedModel && (
-      <div className="unavail-banner removed-banner">
-        <div className="unavail-row">
-          <span className="unavail-msg"><strong>{removedModel.name}</strong> {t('has been removed, try using a different model to continue this chat.')}</span>
+    {safetyVerbose && <div className={'safety-status shimmer' + (safetyShown ? ' on' : '')} role="status" aria-hidden={!safetyShown}>{t("Safety check…")}</div>}
+    {backdrop.mounted && <div className={'unavail-bg' + (backdrop.open ? ' open' : '')} style={backdropStyle.current} />}
+    <PopBanner show={!!removedModel}>
+      {removedModel && (
+        <div className="unavail-banner removed-banner">
+          <div className="unavail-row">
+            <span className="unavail-msg"><strong>{removedModel.name}</strong> {t('has been removed, try using a different model to continue this chat.')}</span>
+          </div>
         </div>
-      </div>
-    )}
-    {sunsetInfo && (
-      <div className={'unavail-banner sunset-banner' + (sunsetOnly ? '' : ' pill')} style={sunsetOnly ? undefined : { background: `color-mix(in srgb, #e5484d ${sunsetInfo.mix}%, transparent)` }}>
-        <div className="unavail-row">
-          <span className="unavail-msg sunset-msg">
-            <Calendar />
-            <span><strong>{sunsetInfo.name}</strong> {t('is going away {date}.', { date: sunsetInfo.date })}</span>
-          </span>
+      )}
+    </PopBanner>
+    <PopBanner show={!!sunsetInfo}>
+      {sunsetInfo && (
+        <div className={'unavail-banner sunset-banner' + (sunsetOnly ? '' : ' pill')} style={sunsetOnly ? undefined : { background: `color-mix(in srgb, #e5484d ${sunsetInfo.mix}%, transparent)` }}>
+          <div className="unavail-row">
+            <span className="unavail-msg sunset-msg">
+              <Calendar />
+              <span><strong>{sunsetInfo.name}</strong> {t('is going away {date}.', { date: sunsetInfo.date })}</span>
+            </span>
+          </div>
         </div>
-      </div>
-    )}
-    {conversationEnded && (
+      )}
+    </PopBanner>
+    <PopBanner show={conversationEnded}>
       <div className="unavail-banner ended-banner">
         <div className="unavail-row">
           <span className="unavail-msg"><strong>{t("The assistant ended this conversation.")}</strong> {endedReason ? endedReason : t('It can no longer be continued, edited, or branched.')}</span>
         </div>
       </div>
-    )}
-    {safetyFlagged && (
+    </PopBanner>
+    <PopBanner show={safetyFlagged}>
       <div className="unavail-banner safety-banner">
         <div className="unavail-row">
           <span className="unavail-msg"><strong>{t("Message flagged.")}</strong> {safetyReason && safetyReason.trim() ? safetyReason.trim() : t('This prompt was blocked by the safety check, please revise it and try again.')}</span>
         </div>
       </div>
-    )}
-    {showBudgetBanner && (
-      <div className={'unavail-banner budget-banner ' + budgetState}>
-        <div className="unavail-row">
-          <span className="unavail-msg">
-            {budgetState === 'over'
-              ? <><strong>{t("Monthly budget reached.")}</strong> {t('{spent} of {cap} used.', { spent: fmtUsd(budget.spent), cap: fmtUsd(budget.cap) })}{budget.enforce ? ' ' + t('New messages are paused until next month.') : ''}</>
-              : <><strong>{t("Approaching your monthly budget.")}</strong> {t('{spent} of {cap} used.', { spent: fmtUsd(budget.spent), cap: fmtUsd(budget.cap) })}</>}
-          </span>
+    </PopBanner>
+    <PopBanner show={showBudgetBanner}>
+      {showBudgetBanner && (
+        <div className={'unavail-banner budget-banner ' + budgetState}>
+          <div className="unavail-row">
+            <span className="unavail-msg">
+              {budgetState === 'over'
+                ? <><strong>{t("Monthly budget reached.")}</strong> {t('{spent} of {cap} used.', { spent: fmtUsd(budget.spent), cap: fmtUsd(budget.cap) })}{budget.enforce ? ' ' + t('New messages are paused until next month.') : ''}</>
+                : <><strong>{t("Approaching your monthly budget.")}</strong> {t('{spent} of {cap} used.', { spent: fmtUsd(budget.spent), cap: fmtUsd(budget.cap) })}</>}
+            </span>
+          </div>
         </div>
-      </div>
-    )}
-    {bannerMounted && bannerInfo.current && (
-      <div className={'unavail-banner' + (bannerOut ? ' out' : '') + (showReason ? ' open' : '')}>
-        <div className="unavail-row">
-          <span className="unavail-msg">{t("{name} is currently unavailable.", { name: bannerInfo.current.name })}</span>
-          {bannerInfo.current.reason && (
-            <button className="unavail-learn" onClick={() => setShowReason(s => !s)}>{showReason ? t('Hide') : t('Learn more')}</button>
+      )}
+    </PopBanner>
+    <PopBanner show={unavailable && !!bannerInfo.current}>
+      {bannerInfo.current && (
+        <div className={'unavail-banner' + (showReason ? ' open' : '')}>
+          <div className="unavail-row">
+            <span className="unavail-msg">{t("{name} is currently unavailable.", { name: bannerInfo.current.name })}</span>
+            {bannerInfo.current.reason && (
+              <button className="unavail-learn" onClick={() => setShowReason(s => !s)}>{showReason ? t('Hide') : t('Learn more')}</button>
+            )}
+          </div>
+          {showReason && bannerInfo.current.reason && (
+            <div className="unavail-reason">{bannerInfo.current.reason}</div>
           )}
         </div>
-        {showReason && bannerInfo.current.reason && (
-          <div className="unavail-reason">{bannerInfo.current.reason}</div>
-        )}
-      </div>
-    )}
+      )}
+    </PopBanner>
     {panel}
     <div className={cls} style={{ '--glow': glow }} ref={rootRef}>
       {files.length > 0 && (
@@ -479,7 +493,6 @@ export default function Composer({
         onChange={(e) => onChange(e.target.value)} onKeyDown={key} onPaste={onPaste} />
       <input ref={fileInput} type="file" multiple hidden onChange={pickFiles}
         {...(FILE_ACCEPT ? { accept: (visionSupported ? 'image/*,' : '') + FILE_ACCEPT } : {})} />
-      {safetyChecking && safetyVerbose && <div className="safety-checking shimmer">{t("Safety check…")}</div>}
       {compareIds.length > 0 && (
         <div className="queued-chip compare-chip">
           <span className="queued-label">{t("Compare:")}</span>

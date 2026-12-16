@@ -26,9 +26,9 @@ export function logAudit(req, action, target = {}) {
       target_type: target.type || null, target_id: target.id || null,
       meta: target.meta || null, ip: clientIp(req)
     });
-  } catch {}
+  } catch (e) { console.error('[audit] could not record', action, e.message); }
 }
 
 export function pruneAudit() {
-  try { db.audit.prune(now() - AUDIT_RETENTION_MS); } catch {}
+  try { db.audit.prune(now() - AUDIT_RETENTION_MS); } catch (e) { console.error('[audit] could not prune', e.message); }
 }

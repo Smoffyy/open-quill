@@ -133,7 +133,7 @@ async function enrichForSummary(model, rows) {
       if (detail) images.push({ url: a.url, name, detail });
       notes.push(detail ? `[Attached image "${name}": ${detail}]` : `[Attached image: ${name}]`);
     }
-    if (changed) { try { db.messages.update(m.id, { attachments: atts }); } catch {} }
+    if (changed) { try { db.messages.update(m.id, { attachments: atts }); } catch (e) { console.error('[convo] could not save image descriptions', e.message); } }
     if (notes.length) text = (text ? text + '\n\n' : '') + notes.join('\n');
     out.push({ role: m.role, content: text, images });
   }
