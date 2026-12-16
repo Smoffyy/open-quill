@@ -513,6 +513,12 @@ test('return paths stay on this origin and provider settings are validated', asy
   const { newProvider, updateProvider, cleanPublicUrl } = await import('../lib/identity/providers.js');
   for (const bad of ['//evil.test', '/\\evil.test', 'https://evil.test', 'javascript:alert(1)', '', '/a b']) assert.equal(safeReturn(bad), '/', bad);
   assert.equal(safeReturn('/project/abc?x=1'), '/project/abc?x=1');
+  assert.equal(safeReturn('/chat/abc#settings/security'), '/chat/abc#settings/security');
+  const { withQuery } = await import('../lib/identity/sso.js');
+  assert.equal(withQuery('/', 'sso=linked'), '/?sso=linked');
+  assert.equal(withQuery('/chat/a?x=1', 'mfa=1'), '/chat/a?x=1&mfa=1');
+  assert.equal(withQuery('/chat/a#settings/security', 'sso=linked'), '/chat/a?sso=linked#settings/security');
+  assert.equal(withQuery('/chat/a?x=1#changelog', 'mfa=1'), '/chat/a?x=1&mfa=1#changelog');
   assert.equal(cleanPublicUrl('https://chat.example.com/'), 'https://chat.example.com');
   assert.equal(cleanPublicUrl('https://chat.example.com/sub'), '');
   assert.equal(cleanPublicUrl('ftp://chat.example.com'), '');

@@ -32,14 +32,14 @@ export default function Login({ onLogin, cfg }) {
     if (token) setSetupToken(token);
     if (q.get('mfa') === '1') setTwofa(true);
     if (q.get('sso_error')) { setBad('credentials'); setErr(ssoMessage(q.get('sso_error'))); }
-    if (q.has('mfa') || q.has('sso_error')) history.replaceState({}, '', window.location.pathname);
+    if (q.has('mfa') || q.has('sso_error')) history.replaceState({}, '', window.location.pathname + window.location.hash);
   }, []);
 
   async function continueWith(p) {
     setErr(''); setBad('');
     setBusy(true);
     try {
-      const { url } = await api.post(`/api/auth/sso/${p.id}/start`, { returnTo: '/' });
+      const { url } = await api.post(`/api/auth/sso/${p.id}/start`, { returnTo: window.location.pathname + window.location.hash });
       window.location.href = url;
     } catch (e) {
       setErr(String(e?.message || ''));
@@ -96,7 +96,7 @@ export default function Login({ onLogin, cfg }) {
     setBusy(true);
     try {
       const { user } = await api.post('/api/auth/register', { email: email.trim(), password: pw, ...(firstRun ? { setupToken: setupToken.trim() } : {}) });
-      if (firstRun) history.replaceState({}, '', window.location.pathname);
+      if (firstRun) history.replaceState({}, '', window.location.pathname + window.location.hash);
       onLogin(user);
     } catch (e) { setBad(e?.body?.setup ? 'setup' : 'email'); setErr(String(e?.message || '')); }
     setBusy(false);

@@ -63,7 +63,7 @@
 
 .notfound { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text); overflow: hidden auto; padding: 24px; }
 .nf-card { width: 100%; max-width: 460px; text-align: center; }
-.nf-mark { width: 34px; height: 34px; opacity: .65; }
+.nf-mark { display: block; width: 34px; height: 34px; margin: 0 auto; opacity: .65; }
 .nf-code { margin-top: 18px; font-family: var(--font-sans); font-size: 13px; letter-spacing: 2px; font-weight: 600; color: var(--text-faint); }
 .nf-title { margin: 10px 0 0; font-family: var(--font-serif); font-size: 30px; line-height: 1.2; font-weight: 500; color: var(--text); }
 .nf-sub { margin: 12px 0 0; font-size: 15px; line-height: 22px; color: var(--text-muted); }

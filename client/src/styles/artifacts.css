@@ -86,20 +86,6 @@ body.resizing-x .art-preview-frame { pointer-events: none; }
 .art-tree { display: flex; flex-direction: column; gap: 8px; }
 .art-tree-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .art-tree-kids { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-left: 9px; padding-left: 13px; border-left: 1px solid var(--border-soft); }
-.art-folder {
-  display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; padding: 5px 8px 5px 2px;
-  background: none; border: 0; border-radius: 8px; cursor: pointer; text-align: left;
-  font-family: var(--font-sans); font-size: 13px; line-height: 18px; color: var(--text-muted);
-  transition: background var(--fx-t, .12s), color var(--fx-t, .12s);
-}
-.art-folder:hover { background: var(--hover-soft); color: var(--text); }
-.af-chev { flex-shrink: 0; color: var(--text-faint); transition: transform var(--fx-t, .16s) var(--ease-out, ease); transform: rotate(-90deg); }
-.af-chev.open { transform: none; }
-.af-icon { flex-shrink: 0; color: var(--text-faint); }
-.art-folder:hover .af-icon, .art-folder:hover .af-chev { color: var(--text-muted); }
-.af-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.af-count { margin-left: auto; flex-shrink: 0; font-size: 11px; color: var(--text-faint); background: var(--surface-2); border-radius: 10px; padding: 1px 7px; }
-@media (prefers-reduced-motion: reduce) { .af-chev { transition: none; } }
 
 /* The paper thumbnail keeps its shape and picks up the file type: the icon takes
    the extension's colour and the extension itself sits under it, so a folder of
@@ -374,11 +360,6 @@ body.resizing-x .art-preview-frame { pointer-events: none; }
 .compacting-bar { flex: 1; height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .compacting-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--text), color-mix(in srgb, var(--text) 60%, #fff)); transition: width var(--fx-t, .25s) ease; }
 .compacting-pct { font-size: 12.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
-
-/* admin context-window row */
-.ctx-row { display: flex; gap: 8px; align-items: center; }
-.ctx-row input { flex: 1; }
-.ctx-row .btn { white-space: nowrap; }
 
 /* message editing + branch navigation */
 .edit-box {

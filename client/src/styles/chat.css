@@ -51,7 +51,9 @@
 .send.checking { animation: sendChecking 1.1s ease-in-out infinite; }
 .send.quiet:disabled { opacity: 1; }
 @keyframes sendChecking { 0%, 100% { opacity: .4; } 50% { opacity: .85; } }
-.safety-checking { display: flex; align-items: center; gap: 7px; padding: 2px 4px 8px; font-size: 12.5px; font-weight: 600; }
+.safety-status { --shimmer-from: var(--text-faint); --shimmer-to: var(--text-muted); position: absolute; left: 0; right: 0; bottom: 100%; padding-bottom: 6px; text-align: center; font-size: 12px; opacity: 0; transition: opacity .45s ease; pointer-events: none; }
+.safety-status.on { opacity: 1; transition-duration: .2s; }
+@media (prefers-reduced-motion: reduce) { .safety-status, .safety-status.shimmer { transition: none; color: var(--text-faint); } }
 .unavail-banner.safety-banner .unavail-msg strong { color: var(--danger); }
 .unavail-banner.ended-banner .unavail-msg strong { color: var(--text); }
 .action-btn.fb.on { color: var(--pop-blue); }

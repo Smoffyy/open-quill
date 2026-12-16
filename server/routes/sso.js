@@ -3,7 +3,7 @@ import { sign, sessionFromRequest, createSession, sessionMaxAgeSeconds } from '.
 import { isActive } from '../lib/authz/effective.js';
 import { logAudit, actingAs, clientIp } from '../lib/audit.js';
 import { enabledProviders, publicBase } from '../lib/identity/providers.js';
-import { startFlow, readFlow, finishFlow, resolveAccount, FLOW_SECONDS } from '../lib/identity/sso.js';
+import { startFlow, readFlow, finishFlow, resolveAccount, withQuery, FLOW_SECONDS } from '../lib/identity/sso.js';
 import { hasTotp, issueChallenge, CHALLENGE_SECONDS } from '../lib/identity/mfa.js';
 import { sessionCookie, challengeCookie, flowCookie, FLOW_COOKIE } from '../lib/identity/cookies.js';
 import { syncExternalGroups } from '../lib/authz/groups.js';
@@ -32,10 +32,12 @@ export default function registerSsoRoutes(app) {
 
   app.get('/api/auth/sso/:id/callback', async (req, res) => {
     const leave = (path) => { flowCookie(req, res, ''); res.redirect(302, path); };
-    const fail = (code) => leave('/?sso_error=' + code);
+    let back = '/';
+    const fail = (code) => leave(withQuery(back, 'sso_error=' + code));
     const p = enabledById(req.params.id);
     const flow = p ? readFlow(req.cookies?.[FLOW_COOKIE], p.id) : null;
     if (!p || !flow) return fail('expired');
+    back = flow.ret;
     let identity;
     try {
       identity = await finishFlow(p, flow, new URL(req.originalUrl, publicBase()));
@@ -61,12 +63,12 @@ export default function registerSsoRoutes(app) {
       broadcastAll({ type: 'account' });
     }
     if (r.linked) logAudit(req, 'account.identity_link', { type: 'user', id: u.id, meta: { provider: p.id } });
-    if (flow.intent === 'link') return leave(flow.ret + (flow.ret.includes('?') ? '&' : '?') + 'sso=linked');
+    if (flow.intent === 'link') return leave(withQuery(flow.ret, 'sso=linked'));
     if (!isActive(u)) return fail('disabled');
     if (p.sync_groups) syncExternalGroups(u.id, 'sso:' + p.id, identity.groups);
     if (p.require_mfa && hasTotp(u.id)) {
       challengeCookie(req, res, issueChallenge(u, 'sso:' + p.id), CHALLENGE_SECONDS);
-      return leave('/?mfa=1');
+      return leave(withQuery(flow.ret, 'mfa=1'));
     }
     const sid = createSession(u, req, 'sso:' + p.id, p.require_mfa ? null : 'idp');
     sessionCookie(req, res, sign(u, sid), sessionMaxAgeSeconds());

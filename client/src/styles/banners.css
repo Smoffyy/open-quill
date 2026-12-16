@@ -1,4 +1,9 @@
-.unavail-bg { position: absolute; inset: 0; background: var(--unavail-bg, var(--bg)); border: 1px solid var(--border-soft); border-radius: 20px; z-index: 0; }
+.unavail-bg { position: absolute; inset: 0; background: var(--unavail-bg, var(--bg)); border: 1px solid var(--border-soft); border-radius: 20px; z-index: 0; opacity: 0; transition: opacity .25s ease, background .4s ease, border-color .4s ease; }
+.unavail-bg.open { opacity: 1; }
+.banner-pop { display: grid; grid-template-rows: 0fr; opacity: 0; transform: translateY(10px) scale(.97); transform-origin: 50% 100%; transition: grid-template-rows .2s cubic-bezier(.4, 0, 1, 1), opacity .16s ease-in, transform .2s cubic-bezier(.4, 0, 1, 1); }
+.banner-pop.open { grid-template-rows: 1fr; opacity: 1; transform: none; transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1), opacity .22s ease-out, transform .34s cubic-bezier(.34, 1.45, .64, 1); }
+.banner-pop-in { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .banner-pop, .banner-pop.open, .unavail-bg { transition: none; } }
 .unavail-banner { position: relative; z-index: 1; padding: 12px 18px; font-size: 13.5px; }
 .unavail-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .unavail-msg { color: var(--text); }

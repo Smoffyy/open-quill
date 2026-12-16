@@ -15,6 +15,13 @@ export function safeReturn(path) {
   return /^\/(?![/\\])[\w\-./?=&%#]*$/.test(p) && p.length <= 300 ? p : '/';
 }
 
+export function withQuery(path, param) {
+  const at = path.indexOf('#');
+  const base = at === -1 ? path : path.slice(0, at);
+  const hash = at === -1 ? '' : path.slice(at);
+  return base + (base.includes('?') ? '&' : '?') + param + hash;
+}
+
 export async function startFlow(p, { intent, returnTo, sessionId }) {
   const config = await clientConfig(p);
   const verifier = oidc.randomPKCECodeVerifier();

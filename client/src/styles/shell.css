@@ -139,8 +139,6 @@ body:has(.app.has-bg) > .model-submenu.pinned {
 }
 .chat-rename input:focus { border-color: var(--text); }
 
-.cmp-note { font-size: 11.5px; color: var(--text-faint); line-height: 1.45; margin-top: 3px; }
-
 /* ---- pinned / collapse ---- */
 .msg.pinned .bubble-user, .msg.assistant.pinned .assistant-body { box-shadow: -2px 0 0 var(--text); padding-left: 12px; }
 .pin-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text); margin-bottom: 5px; font-family: var(--font-sans); }

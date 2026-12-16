@@ -92,11 +92,11 @@ export default function registerMiscRoutes(app) {
 
   app.get('/api/release', authMiddleware, (req, res) => res.json(releaseInfo()));
 
-  app.get('/api/docs/:name', authMiddleware, (req, res) => {
+  app.get('/api/docs/:name', authMiddleware, async (req, res) => {
     const file = DOCS[req.params.name];
     if (!file) return res.status(404).json({ error: 'not found' });
     let content;
-    try { content = fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8'); }
+    try { content = await fs.promises.readFile(path.join(__dirname, '..', '..', file), 'utf8'); }
     catch { content = `# ${req.params.name}\n\n_Create \`${file}\` in the project root to populate this._`; }
     res.json({ content });
   });

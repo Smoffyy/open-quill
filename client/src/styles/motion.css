@@ -208,7 +208,7 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .composer.blocked textarea { opacity: .6; }
 .composer-stack { position: relative; }
 .composer-stack.has-banner .composer { position: relative; z-index: 1; }
-.composer-stack.has-banner .budget-banner + .unavail-banner { border-top: 1px solid var(--border-soft); }
+.composer-stack.has-banner .banner-pop:has(.budget-banner) + .banner-pop .unavail-banner { border-top: 1px solid var(--border-soft); }
 
 /* unavailable model rows in the dropdown */
 .model-opt.unavail .mo-name,
@@ -217,4 +217,4 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .mo-unavail { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 11px; font-weight: 500; color: var(--text-faint); opacity: 1; vertical-align: 1px; }
 .mo-unavail-dot { font-size: 11px; opacity: .8; }
 
-.composer-stack.has-banner .sunset-banner.pill + .composer, .composer-stack.has-banner .sunset-banner.pill + .unavail-banner { border-top: 0; }
+.composer-stack.has-banner .banner-pop:has(.sunset-banner.pill) + .composer, .composer-stack.has-banner .banner-pop:has(.sunset-banner.pill) + .banner-pop .unavail-banner { border-top: 0; }
