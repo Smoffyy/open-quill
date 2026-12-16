@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [28.3.1] - TBD
+## [28.3.1] - 2026-12-16
 ### Added
 - **An address for every screen** - each admin section has its own address (`/admin/models`, `/admin/usage` and so on). Settings and the Credits, Licensing, Privacy & security and Changelog dialogs add to the address of the page under them (`/chat/abc#settings/security`, `#changelog`), so a reload or a shared link opens the same page with the dialog on top. Back and Forward move between them, and closing a dialog leaves the page where it was.
 - **New chat address** - the empty new chat screen now sits at `/new` instead of `/`, and the empty Code session at `/code/new` instead of `/code`. The old addresses are replaced by them.
