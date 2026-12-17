@@ -3952,5 +3952,6 @@
   "Replies from the model. Overrides the theme's default font, on this device only.": "Antworten des Modells. Überschreibt die Standardschrift des Themes, nur auf diesem Gerät.",
   "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill und Ink werden als bearbeitbare Vorlagen ausgeliefert. Duplizieren Sie eine, um Ihre eigene zu erstellen; alle Themes verwenden denselben Builder.",
   "Quill": "Quill",
-  "Ink": "Ink"
+  "Ink": "Ink",
+  "Drawing diagram…": "Diagramm wird gezeichnet…"
 }

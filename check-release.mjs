@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { releaseCandidates, parseManifest } from './server/lib/release.js';
 import { APP_VERSION } from './server/lib/appversion.js';
+import { latestEntry, entryFor } from './server/lib/changelog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RELEASE_DIR = path.join(__dirname, 'release');
@@ -22,23 +23,28 @@ if (version !== base) {
 
 notes.push(`version ${version}${final ? '' : ' (in development)'}`);
 
-const WORKSPACES = ['server', 'client'];
-for (const ws of WORKSPACES) {
+let changelog = '';
+try { changelog = fs.readFileSync(CHANGELOG, 'utf8'); } catch { errors.push('CHANGELOG.md could not be read.'); }
+
+const latest = latestEntry(changelog);
+if (changelog && !latest) errors.push('CHANGELOG.md has no "## [x.y.z]" heading to take the version from.');
+
+let drifted = false;
+for (const dir of ['', 'server', 'client']) {
   for (const file of ['package.json', 'package-lock.json']) {
-    const full = path.join(__dirname, ws, file);
+    const rel = dir ? `${dir}/${file}` : file;
     let json;
-    try { json = JSON.parse(fs.readFileSync(full, 'utf8')); }
-    catch { errors.push(`${ws}/${file} could not be read.`); continue; }
-    const seen = file === 'package.json'
-      ? [json.version]
-      : [json.version, json.packages?.['']?.version];
-    for (const v of seen) {
-      if (v !== undefined && v !== version) {
-        errors.push(`${ws}/${file} says ${v}, the root says ${version}. Run: cd ${ws} && npm version ${version} --no-git-tag-version --allow-same-version`);
+    try { json = JSON.parse(fs.readFileSync(path.join(__dirname, rel), 'utf8')); }
+    catch { errors.push(`${rel} could not be read.`); continue; }
+    for (const v of new Set([json.version, json.packages?.['']?.version])) {
+      if (v !== undefined && latest && v !== latest.version) {
+        errors.push(`${rel} says ${v}, the newest CHANGELOG.md heading says ${latest.version}.`);
+        drifted = true;
       }
     }
   }
 }
+if (drifted) errors.push('Run: npm run release:sync');
 
 const candidates = releaseCandidates(version);
 if (!candidates.length) {
@@ -68,11 +74,6 @@ if (found) {
   if (manifest) {
     if (manifest.codename) notes.push(`codename ${manifest.codename}`);
     else warnings.push(`release/${found.name}/release.json has no codename.`);
-
-    if (!manifest.released) {
-      if (final) errors.push(`release/${found.name}/release.json needs a "released" date before ${base} is published.`);
-      else warnings.push(`release/${found.name}/release.json has no "released" date yet. Set one before merging into main.`);
-    }
   }
 
   let body = '';
@@ -81,18 +82,14 @@ if (found) {
   else if (/^\s*#\s/.test(body)) warnings.push(`release/${found.name}/notes.md starts with a heading, which repeats the name and version already shown above it.`);
 }
 
-let changelog = '';
-try { changelog = fs.readFileSync(CHANGELOG, 'utf8'); } catch { errors.push('CHANGELOG.md could not be read.'); }
-
 if (changelog) {
-  const heading = new RegExp(`^## \\[${base.replace(/\./g, '\\.')}\\].*$`, 'm');
-  const hit = changelog.match(heading);
-  if (!hit) errors.push(`CHANGELOG.md has no "## [${base}]" section, and the version panel points users at it.`);
-  else if (/TBD/i.test(hit[0])) {
-    if (final) errors.push(`CHANGELOG.md still says "${hit[0].trim()}". Set the date before merging into main.`);
-    else warnings.push(`CHANGELOG.md still says "${hit[0].trim()}", which is fine while ${base} is in development.`);
+  const entry = entryFor(changelog, base);
+  if (!entry) errors.push(`CHANGELOG.md has no "## [${base}]" section, and the version panel points users at it.`);
+  else if (!entry.date) {
+    if (final) errors.push(`CHANGELOG.md still says "${entry.heading}". Set the date before merging into main.`);
+    else warnings.push(`CHANGELOG.md still says "${entry.heading}", which is fine while ${base} is in development.`);
   }
-  else notes.push(`changelog ${hit[0].trim().replace(/^##\s*/, '')}`);
+  else notes.push(`changelog ${entry.heading.replace(/^##\s*/, '')}`);
 }
 
 for (const w of warnings) console.log(`check-release: warning, ${w}`);

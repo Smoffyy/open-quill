@@ -123,10 +123,10 @@ npm start
 
 Work goes into `dev` through pull requests. A release is cut by merging `dev` into `main`.
 
-1. Bump the version to a bare number, such as `28.1.0`, in the root, `server/` and `client/` `package.json` files and their lockfiles.
-2. Add a `release/<major>/` folder with `release.json` and `notes.md`.
-3. Add a `## [28.1.0]` section to `CHANGELOG.md`.
-4. Run `npm run check:release`. Add `-- --final` before merging into `main`, which also requires dates.
+1. Add a `## [28.4.0] - TBD` section at the top of `CHANGELOG.md`, with a bare version number. This heading is the only place the version is written.
+2. Run `npm run release:sync`, which copies it into the root, `server/` and `client/` `package.json` files and their lockfiles.
+3. For a new major only, add a `release/<major>/` folder, such as `release/29/`, with `release.json` (`{ "codename": "..." }`) and `notes.md`. Minor and patch releases reuse the folder of their major.
+4. When it ships, replace `TBD` with the date (`2026-12-20`), which the Version panel shows as the Released date. Run `npm run check:release`, and add `-- --final` before merging into `main`, which also requires the date.
 5. Open a pull request into `main`. The version guard fails unless the version is newer than `main`.
 6. When it merges, the Release workflow drafts a GitHub release with the zipped app and the changelog section. Publish the draft, which creates the tag.
 

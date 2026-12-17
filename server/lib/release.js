@@ -2,13 +2,15 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { APP_VERSION } from './appversion.js';
+import { entryFor } from './changelog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RELEASE_DIR = path.join(__dirname, '..', '..', 'release');
+const CHANGELOG = path.join(__dirname, '..', '..', 'CHANGELOG.md');
 
 // Only these keys mean anything in release.json. Anything else is a typo the author
 // should hear about at boot rather than discover as a blank panel months later.
-const FIELDS = new Set(['codename', 'released']);
+const FIELDS = new Set(['codename']);
 
 const text = (v, cap) => String(v ?? '').slice(0, cap).trim();
 
@@ -31,15 +33,12 @@ export function parseManifest(raw, onWarn) {
   catch (e) { warn(`release.json is not valid JSON (${e.message})`); return null; }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { warn('release.json must contain a JSON object'); return null; }
 
-  for (const k of Object.keys(obj)) if (!FIELDS.has(k)) warn(`release.json: unknown field "${k}" (expected ${[...FIELDS].join(', ')})`);
+  for (const k of Object.keys(obj)) {
+    if (k === 'released') warn('release.json: "released" is no longer read, the date comes from the CHANGELOG.md heading');
+    else if (!FIELDS.has(k)) warn(`release.json: unknown field "${k}" (expected ${[...FIELDS].join(', ')})`);
+  }
 
-  const released = text(obj.released, 40);
-  if (released && !/^\d{4}-\d{2}-\d{2}$/.test(released)) { warn(`release.json: "released" must be YYYY-MM-DD, got "${released}"`); }
-
-  return {
-    codename: text(obj.codename, 80),
-    released: /^\d{4}-\d{2}-\d{2}$/.test(released) ? released : ''
-  };
+  return { codename: text(obj.codename, 80) };
 }
 
 function locate(version) {
@@ -56,32 +55,30 @@ let cache = null;
 
 // Re-read when a watched file changes. Release content is edited by hand while the server
 // is running, and needing a restart to see an edit is exactly the friction being removed here.
-function load() {
-  const found = locate(APP_VERSION);
-  if (!found) return { key: 'none', value: { line: '', codename: '', released: '', notes: '' } };
+function load(found) {
+  let changelog = '';
+  try { changelog = fs.readFileSync(CHANGELOG, 'utf8'); } catch { }
+  const released = entryFor(changelog, APP_VERSION.split('-')[0])?.date || '';
 
-  const manifestFile = path.join(found.dir, 'release.json');
-  const notesFile = path.join(found.dir, 'notes.md');
-  const key = `${found.name}:${stamp(manifestFile)}:${stamp(notesFile)}`;
+  if (!found) return { line: '', codename: '', released, notes: '' };
 
   let raw = '';
-  try { raw = fs.readFileSync(manifestFile, 'utf8'); } catch { }
+  try { raw = fs.readFileSync(path.join(found.dir, 'release.json'), 'utf8'); } catch { }
   const seen = [];
-  const parsed = parseManifest(raw, (m) => seen.push(m)) || { codename: '', released: '' };
+  const parsed = parseManifest(raw, (m) => seen.push(m)) || { codename: '' };
   for (const m of seen) console.warn(`[release] ${found.name}: ${m}`);
 
   let notes = '';
-  try { notes = fs.readFileSync(notesFile, 'utf8').trim(); } catch { }
+  try { notes = fs.readFileSync(path.join(found.dir, 'notes.md'), 'utf8').trim(); } catch { }
 
-  return { key, value: { line: found.name, ...parsed, notes } };
+  return { line: found.name, ...parsed, released, notes };
 }
 
 function current() {
   const found = locate(APP_VERSION);
-  const key = found
-    ? `${found.name}:${stamp(path.join(found.dir, 'release.json'))}:${stamp(path.join(found.dir, 'notes.md'))}`
-    : 'none';
-  if (!cache || cache.key !== key) cache = load();
+  const files = found ? [path.join(found.dir, 'release.json'), path.join(found.dir, 'notes.md')] : [];
+  const key = [found?.name || 'none', ...[...files, CHANGELOG].map(stamp)].join(':');
+  if (!cache || cache.key !== key) cache = { key, value: load(found) };
   return cache.value;
 }
 

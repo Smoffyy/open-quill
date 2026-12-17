@@ -3984,5 +3984,6 @@
   "Replies from the model. Overrides the theme's default font, on this device only.": "Ответы модели. Заменяет шрифт темы по умолчанию только на этом устройстве.",
   "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill и Ink поставляются как редактируемые пресеты. Продублируйте один, чтобы создать свой; все темы используют один и тот же конструктор.",
   "Quill": "Quill",
-  "Ink": "Ink"
+  "Ink": "Ink",
+  "Drawing diagram…": "Построение диаграммы…"
 }

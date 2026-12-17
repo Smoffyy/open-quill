@@ -1,6 +1,18 @@
 let loading = null;
 let seq = 0;
 
+const FENCE_OPEN = /^[\s>]*(`{3,}|~{3,})/;
+const FENCE_CLOSE = /^[\s>]*(`{3,}|~{3,})\s*$/;
+
+export function fenceOpen(source) {
+  const lines = String(source || '').trimEnd().split(/\r?\n/);
+  const open = FENCE_OPEN.exec(lines[0]);
+  if (!open) return false;
+  if (lines.length < 2) return true;
+  const close = FENCE_CLOSE.exec(lines[lines.length - 1]);
+  return !(close && close[1][0] === open[1][0] && close[1].length >= open[1].length);
+}
+
 export function isDarkMode() {
   return typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') !== 'light';
 }

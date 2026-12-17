@@ -1761,8 +1761,8 @@ test('releaseCandidates refuses anything that is not a dotted number', () => {
 
 test('parseManifest keeps the known fields and warns about the rest', () => {
   const warns = [];
-  const m = parseManifest('{"codename":"Cascade","released":"2026-08-16"}', (w) => warns.push(w));
-  assert.deepEqual(m, { codename: 'Cascade', released: '2026-08-16' });
+  const m = parseManifest('{"codename":"Cascade"}', (w) => warns.push(w));
+  assert.deepEqual(m, { codename: 'Cascade' });
   assert.deepEqual(warns, []);
 });
 
@@ -1773,11 +1773,12 @@ test('parseManifest names a misspelled field instead of rendering a blank panel'
   assert.match(warns[0], /codeName/);
 });
 
-test('parseManifest drops a malformed date rather than showing it raw', () => {
+test('parseManifest points a leftover released date at the changelog', () => {
   const warns = [];
-  const m = parseManifest('{"released":"16/08/2026"}', (w) => warns.push(w));
-  assert.equal(m.released, '');
-  assert.match(warns[0], /YYYY-MM-DD/);
+  const m = parseManifest('{"codename":"Cascade","released":"2026-08-16"}', (w) => warns.push(w));
+  assert.deepEqual(m, { codename: 'Cascade' });
+  assert.equal(warns.length, 1);
+  assert.match(warns[0], /CHANGELOG\.md/);
 });
 
 test('parseManifest survives a file that is not JSON at all', () => {

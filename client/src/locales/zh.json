@@ -3951,5 +3951,6 @@
   "Replies from the model. Overrides the theme's default font, on this device only.": "模型的回复。仅在此设备上覆盖主题的默认字体。",
   "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill 和 Ink 作为可编辑的预设提供。复制其中一个即可开始创建你自己的；所有主题都使用同一个构建器。",
   "Quill": "Quill",
-  "Ink": "Ink"
+  "Ink": "Ink",
+  "Drawing diagram…": "正在绘制图表…"
 }

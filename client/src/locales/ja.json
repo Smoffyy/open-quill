@@ -3951,5 +3951,6 @@
   "Replies from the model. Overrides the theme's default font, on this device only.": "モデルの回答。テーマの既定のフォントを、このデバイスでのみ上書きします。",
   "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "QuillとInkは編集可能なプリセットとして提供されています。複製すれば独自のテーマを作成でき、すべてのテーマが同じビルダーを使います。",
   "Quill": "Quill",
-  "Ink": "Ink"
+  "Ink": "Ink",
+  "Drawing diagram…": "図を描画中…"
 }

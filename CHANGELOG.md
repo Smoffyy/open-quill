@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [28.4.0] - TBD
+### Changed
+- **Diagrams while a reply is written** - a Mermaid diagram or chart in a reply shows a shimmering "Drawing diagram…" placeholder while the model is still writing it, and the diagram appears as soon as its code is complete, instead of the raw code flashing up first. A code block no longer flashes with a half-written language name either.
+- **Version panel** - the badge in Settings, Version shows the release line, such as 28, beside the full version, and the Released date is read from this changelog, so the two always agree.
+- **Setting the version** - the version is now written once, in the newest heading of this changelog. `npm run release:sync` copies it into every `package.json` and lockfile, release notes and the codename live in one folder per major line (`release/28/`) that no longer needs renaming, and `npm run check:release` names any file that has drifted.
+- **Dependencies** - every dependency is on its latest release. Mermaid moves to 13, a rewrite that downloads each diagram type only when a chat first shows one, and the rest are minor updates: the Anthropic SDK 1.22, argon2 0.45.3, fontkit 3.1, ws 8.23.3, highlight.js 11.13 and Vite 8.4.4.
+
+---
+
 ## [28.3.1] - 2026-12-16
 ### Added
 - **An address for every screen** - each admin section has its own address (`/admin/models`, `/admin/usage` and so on). Settings and the Credits, Licensing, Privacy & security and Changelog dialogs add to the address of the page under them (`/chat/abc#settings/security`, `#changelog`), so a reload or a shared link opens the same page with the dialog on top. Back and Forward move between them, and closing a dialog leaves the page where it was.

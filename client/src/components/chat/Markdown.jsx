@@ -5,6 +5,7 @@ import remarkMath from 'remark-math';
 import { BASE_MACROS, CODE_SPLIT, KATEX_OPTIONS, ensureKatex, guardBlock, hasMath, isolateDisplayMath, katexPlugin, katexVersion, normalizeMathDelims, subscribeKatex, wrapBarePowers, wrapMathEnvironments } from '../../lib/mathjs.js';
 import CodeBlock from './CodeBlock.jsx';
 import MermaidBlock from './MermaidBlock.jsx';
+import { fenceOpen } from '../../lib/mermaid.js';
 import { rehypeRevealWords } from '../../lib/revealwords.js';
 import ToolCard from './ToolCard.jsx';
 import { b64decode } from '../../lib/oqr.js';
@@ -14,6 +15,7 @@ import { foldInlineHtml, htmlBlockText } from '../../lib/rawhtml.js';
 import ReasoningBlock from './ReasoningBlock.jsx';
 
 export const ReasonSegs = React.createContext(null);
+const LiveSource = React.createContext(null);
 
 function isFenceLine(line) {
   return /^\s*(`{3,}|~{3,})/.test(line);
@@ -126,8 +128,17 @@ function ReasonSeg({ index }) {
   return <ReasoningBlock text={text} live={live} durationMs={(ctx.segMs && ctx.segMs[index]) || 0} collapsible={ctx.collapsible !== false} />;
 }
 
+function CodeFence({ lang, code, at }) {
+  const live = React.useContext(LiveSource);
+  const source = live && at ? live.slice(at.start.offset, at.end.offset) : '';
+  const writing = fenceOpen(source);
+  if (writing && !source.includes('\n')) return null;
+  if (lang.toLowerCase() === 'mermaid') return <MermaidBlock code={code} pending={writing} />;
+  return <CodeBlock lang={lang} code={code} />;
+}
+
 const mdComponents = {
-  pre({ children }) {
+  pre({ node, children }) {
     const el = Array.isArray(children) ? children[0] : children;
     const props = el?.props || {};
     const m = /language-(\w+)/.exec(props.className || '');
@@ -139,8 +150,7 @@ const mdComponents = {
       if (data && data.call) return <ToolCard call={data.call} result={data.result} />;
       return null;
     }
-    if (lang === 'mermaid') return <MermaidBlock code={raw} />;
-    return <CodeBlock lang={m ? m[1] : ''} code={raw} />;
+    return <CodeFence lang={m ? m[1] : ''} code={raw} at={node?.position} />;
   },
   code({ className, children }) {
     return <code className={className}>{children}</code>;
@@ -153,7 +163,7 @@ const mdComponents = {
   }
 };
 
-const MarkdownBlock = React.memo(function MarkdownBlock({ text, reveal }) {
+const MarkdownBlock = React.memo(function MarkdownBlock({ text, reveal, live }) {
   const prepared = React.useMemo(() => guardBlock(text), [text]);
   const needsMath = React.useMemo(() => hasMath(prepared), [prepared]);
   const mathReady = React.useSyncExternalStore(subscribeKatex, katexVersion, katexVersion);
@@ -166,11 +176,13 @@ const MarkdownBlock = React.memo(function MarkdownBlock({ text, reveal }) {
     return list;
   }, [needsMath, mathReady, reveal]);
   return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm, remarkMath, remarkBreaks]}
-      rehypePlugins={rehypePlugins}
-      components={mdComponents}
-    >{prepared}</ReactMarkdown>
+    <LiveSource.Provider value={live ? prepared : null}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath, remarkBreaks]}
+        rehypePlugins={rehypePlugins}
+        components={mdComponents}
+      >{prepared}</ReactMarkdown>
+    </LiveSource.Provider>
   );
 });
 
@@ -359,7 +371,7 @@ function Markdown({ children, streaming, reveal }) {
   if (!streaming && (text.length > PROGRESSIVE_SIZE_TRIGGER || blocks.length > PROGRESSIVE_BLOCK_TRIGGER)) {
     return <ProgressiveBlocks blocks={blocks} />;
   }
-  return blocks.map((b, i) => <MarkdownBlock key={i} text={b} reveal={reveal} />);
+  return blocks.map((b, i) => <MarkdownBlock key={i} text={b} reveal={reveal} live={streaming && i === blocks.length - 1} />);
 }
 
 export default React.memo(Markdown);
