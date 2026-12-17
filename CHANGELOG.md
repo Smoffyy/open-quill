@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [28.4.0] - TBD
+### Added
+- **Visuals in a reply** - a model can now draw charts, diagrams and small interactive explainers, such as a calculator with a slider, right inside its reply. A visual appears piece by piece while the reply is written: it grows into place, each shape of a diagram fades in as it arrives, and its scripts run once it is complete. Visuals follow the light or dark theme and the interface font, and change with them live. Each one runs in a sandbox with no network access, and charts use a copy of Chart.js that ships with Open Quill. In a chart, filled areas stay see-through beneath every line and point, axis and grid colors always follow the theme, hovering shows every series at that point, and a chart still draws when a small model calls Chart.js the wrong way or writes theme colors as CSS variables. Visuals are off by default: switch them on per model under Admin, Models, Tools.
 ### Changed
 - **Diagrams while a reply is written** - a Mermaid diagram or chart in a reply shows a shimmering "Drawing diagram…" placeholder while the model is still writing it, and the diagram appears as soon as its code is complete, instead of the raw code flashing up first. A code block no longer flashes with a half-written language name either.
 - **Version panel** - the badge in Settings, Version shows the release line, such as 28, beside the full version, and the Released date is read from this changelog, so the two always agree.

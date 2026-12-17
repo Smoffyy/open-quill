@@ -12,6 +12,16 @@ When you ask for something substantial that you will want to keep, such as a doc
 
 An admin can switch artifacts off for a model under **Admin Panel → Models → Tools**. A forked chat keeps a copy of its artifacts, and deleting a chat deletes them. Incognito chats never have artifacts.
 
+## Visuals in a reply
+
+When a picture explains better than words, the assistant can draw a **visual** right inside its reply: a chart, a diagram, or a small interactive explainer such as a calculator with a slider. It appears piece by piece while the reply is written, matches your light or dark theme, and stays part of the conversation like any other text.
+
+- A visual runs in a sandbox. It cannot read the page around it, your account or your other chats, and it has no network access, so it cannot load anything from the internet.
+- Charts use a copy of Chart.js that ships with Open Quill.
+- Links in a visual open in a new tab.
+
+Visuals are off until an admin switches them on for a model under **Admin Panel → Models → Tools**.
+
 ## Code mode
 
 The sidebar has a **Chat / Code** switch. Chats are ordinary conversations. A **Code session** is a chat that also gets a sandbox: a workspace with a file system and a shell. The assistant can create and edit files, install packages, run builds and fix what fails.

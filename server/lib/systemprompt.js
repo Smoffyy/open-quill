@@ -86,17 +86,18 @@ export function toolState(chat, model, { sandboxOn = false, webSearchOn = false,
   const projectOn = !!project;
   const projectNotesOn = projectOn && atLeast(project.level, 'edit');
   const artifactsOn = model.artifacts_allowed !== 0 && !!chat?.id;
+  const visualsOn = !!model.visuals_allowed;
   const toolsOn = sandboxOn || searchOn || membankOn || chatSearchOn || skillsOn || mcpOn || endChatOn || memoryOn
     || calculatorOn || todoOn || askUserOn || consultOn || projectOn || artifactsOn;
   return {
     sandboxOn, webSearchOn: searchOn, membankOn, chatSearchOn, skillsOn, userSkills, mcpSchemas, mcpOn, mcpUser: userId, mcpScope, mcpAsk: canAsk, recallOn: toolsOn && !!row?.summary,
-    endChatOn, memoryAllowed, memoryOn, calculatorOn, todoOn, askUserOn, consultOn, consultWith, projectOn, projectNotesOn, artifactsOn, toolsOn
+    endChatOn, memoryAllowed, memoryOn, calculatorOn, todoOn, askUserOn, consultOn, consultWith, projectOn, projectNotesOn, artifactsOn, visualsOn, toolsOn
   };
 }
 
 function activeBlocks(model, state) {
   const on = [
-    ['project', state.projectOn], ['artifacts', state.artifactsOn], ['web_search', state.webSearchOn], ['reference_files', state.membankOn],
+    ['project', state.projectOn], ['artifacts', state.artifactsOn], ['visuals', state.visualsOn], ['web_search', state.webSearchOn], ['reference_files', state.membankOn],
     ['chat_search', state.chatSearchOn], ['skills', state.skillsOn], ['mcp', state.mcpOn],
     ['memory', state.memoryAllowed], ['calculator', state.calculatorOn], ['todo', state.todoOn],
     ['ask_user', state.askUserOn], ['consult_model', state.consultOn], ['end_conversation', state.endChatOn]
@@ -187,14 +188,7 @@ function upgradeToV2(m, features) {
   return text === (m.system_prompt || '') ? m : { ...m, system_prompt: text };
 }
 
-export function migratePromptBlocks() {
-  const from = Number(getSetting(MIGRATION_KEY, 0));
-  if (from >= MIGRATION_VERSION) return 0;
-  const legacy = {
-    web: String(getSetting('web_search_prompt', '') || '').trim(),
-    files: String(getSetting('membank_prompt', '') || '').trim()
-  };
-  const upgrade = (m, features) => upgradeToV2(from < 1 ? upgradeModel(m, features, legacy) : m, features);
+function rewriteModels(upgrade) {
   const published = getSetting('published_models', null);
   if (Array.isArray(published)) {
     const live = promptFeatures(getSetting);
@@ -208,6 +202,17 @@ export function migratePromptBlocks() {
     db.models.update(m.id, { system_prompt: next.system_prompt });
     changed++;
   }
+  return changed;
+}
+
+export function migratePromptBlocks() {
+  const from = Number(getSetting(MIGRATION_KEY, 0));
+  if (from >= MIGRATION_VERSION) return 0;
+  const legacy = {
+    web: String(getSetting('web_search_prompt', '') || '').trim(),
+    files: String(getSetting('membank_prompt', '') || '').trim()
+  };
+  const changed = rewriteModels((m, features) => upgradeToV2(from < 1 ? upgradeModel(m, features, legacy) : m, features));
   setSetting(MIGRATION_KEY, MIGRATION_VERSION);
   return changed;
 }

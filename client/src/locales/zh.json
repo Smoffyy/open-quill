@@ -3952,5 +3952,8 @@
   "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill 和 Ink 作为可编辑的预设提供。复制其中一个即可开始创建你自己的；所有主题都使用同一个构建器。",
   "Quill": "Quill",
   "Ink": "Ink",
-  "Drawing diagram…": "正在绘制图表…"
+  "Drawing diagram…": "正在绘制图表…",
+  "Visuals": "可视化",
+  "Visual": "可视化",
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "允许模型在回复中直接绘制图表、示意图和小型交互式讲解。它们在无法访问网络的沙盒中运行。"
 }

@@ -54,6 +54,8 @@ Open Quill runs entirely on your own hardware. By default nothing is sent anywhe
 
 Requests to public internet addresses are blocked by default. An admin can see every outbound attempt, and allow specific hosts, under **Admin Panel → Network**.
 
+Visuals the assistant draws in a reply run in your browser in a sandbox with no network access, so they never reach the internet either. Their chart library ships with Open Quill.
+
 There is no telemetry, analytics or crash reporting. The usage numbers in Settings and the Admin Panel come from this server's own database and are never sent anywhere.
 
 ## Prompt screening

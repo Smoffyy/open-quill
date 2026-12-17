@@ -1307,7 +1307,7 @@ test('memories round-trip and reject bad input', async () => {
 
 test('the prompt a chat sends is the model prompt with its blocks filled in', async () => {
   const id = (await browser('POST', '/api/admin/models', { body: { display_name: 'Blocks', internal_name: 'blocks', system_prompt: 'Base for {{currentUser}}.' } })).json.id;
-  await browser('PATCH', '/api/admin/models', { body: { rows: [{ id, artifacts_allowed: false, memory_allowed: true, calculator_allowed: true }] } });
+  await browser('PATCH', '/api/admin/models', { body: { rows: [{ id, artifacts_allowed: false, visuals_allowed: false, memory_allowed: true, calculator_allowed: true }] } });
   await browser('PATCH', '/api/me', { body: { instructions: 'Answer tersely.', prefs: { memoryEnabled: true } } });
   await browser('POST', '/api/me/memories', { body: { text: 'Uses Rust' } });
   const chat = (await browser('POST', '/api/chats', { body: {} })).json;
@@ -1325,6 +1325,11 @@ test('the prompt a chat sends is the model prompt with its blocks filled in', as
   const off = (await browser('GET', `/api/chats/${chat.id}/prompt?modelId=${id}`)).json.raw.find(m => m.role === 'system').content;
   assert.match(off, /User Memory: False/);
   assert.doesNotMatch(off, /Uses Rust/, 'memories are not shown while memory is off');
+
+  await browser('PATCH', '/api/admin/models', { body: { rows: [{ id, visuals_allowed: true }] } });
+  const drawn = (await browser('GET', `/api/chats/${chat.id}/prompt?modelId=${id}`)).json;
+  assert.ok(drawn.sections.some(s => s.name === 'Tool: visuals'), 'turning visuals on adds its block to the prompt');
+  assert.match(drawn.raw.find(m => m.role === 'system').content, /<tool name="visuals">\nYou can draw visuals/);
 
   await browser('DELETE', '/api/me/memories');
   await browser('PATCH', '/api/me', { body: { instructions: '', prefs: {} } });

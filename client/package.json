@@ -15,6 +15,7 @@
     "smoke": "vite build --config vite.smoke.config.js --logLevel error && node node_modules/.smoke/smoke.js"
   },
   "dependencies": {
+    "chart.js": "^4.6.3",
     "highlight.js": "^11.13.0",
     "katex": "^0.19.1",
     "mermaid": "^13.0.0",

@@ -3953,5 +3953,8 @@
   "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill e Ink vienen como preajustes editables. Duplica uno para crear el tuyo; todos los temas usan el mismo constructor.",
   "Quill": "Quill",
   "Ink": "Ink",
-  "Drawing diagram…": "Dibujando el diagrama…"
+  "Drawing diagram…": "Dibujando el diagrama…",
+  "Visuals": "Visualizaciones",
+  "Visual": "Visualización",
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Permite que el modelo dibuje gráficas, diagramas y pequeñas explicaciones interactivas dentro de su respuesta. Se ejecutan en un entorno aislado sin acceso a la red."
 }

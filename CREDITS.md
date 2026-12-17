@@ -39,6 +39,7 @@ Licenses listed for bundled dependencies were read from the installed packages a
 - [rehype-katex](https://github.com/remarkjs/remark-math/tree/main/packages/rehype-katex) - MIT - renders parsed math with KaTeX
 - [KaTeX](https://katex.org) - MIT - math typesetting, fonts included
 - [highlight.js](https://highlightjs.org) - BSD-3-Clause - syntax highlighting
+- [Chart.js](https://www.chartjs.org) - MIT - charts inside the visuals a model draws in a reply, with its bundled dependency [@kurkle/color](https://github.com/kurkle/color) (MIT)
 
 ## Build tooling
 - [Vite](https://vite.dev) - MIT - build tooling and dev server

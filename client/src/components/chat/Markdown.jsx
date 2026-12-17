@@ -5,6 +5,8 @@ import remarkMath from 'remark-math';
 import { BASE_MACROS, CODE_SPLIT, KATEX_OPTIONS, ensureKatex, guardBlock, hasMath, isolateDisplayMath, katexPlugin, katexVersion, normalizeMathDelims, subscribeKatex, wrapBarePowers, wrapMathEnvironments } from '../../lib/mathjs.js';
 import CodeBlock from './CodeBlock.jsx';
 import MermaidBlock from './MermaidBlock.jsx';
+import VisualBlock from './VisualBlock.jsx';
+import { PROMOTABLE_LANGS, VISUAL_LANG, looksVisual } from '../../lib/visual.js';
 import { fenceOpen } from '../../lib/mermaid.js';
 import { rehypeRevealWords } from '../../lib/revealwords.js';
 import ToolCard from './ToolCard.jsx';
@@ -133,7 +135,9 @@ function CodeFence({ lang, code, at }) {
   const source = live && at ? live.slice(at.start.offset, at.end.offset) : '';
   const writing = fenceOpen(source);
   if (writing && !source.includes('\n')) return null;
-  if (lang.toLowerCase() === 'mermaid') return <MermaidBlock code={code} pending={writing} />;
+  const kind = lang.toLowerCase();
+  if (kind === 'mermaid') return <MermaidBlock code={code} pending={writing} />;
+  if (kind === VISUAL_LANG || (PROMOTABLE_LANGS.has(kind) && looksVisual(code))) return <VisualBlock code={code} pending={writing} />;
   return <CodeBlock lang={lang} code={code} />;
 }
 
@@ -362,13 +366,15 @@ function ProgressiveBlocks({ blocks }) {
 }
 
 function Markdown({ children, streaming, reveal }) {
+  const streamed = React.useRef(false);
+  if (streaming) streamed.current = true;
   if (typeof children !== 'string') {
     return <MarkdownBlock text={children} />;
   }
   let text = isolateDisplayMath(wrapMathEnvironments(wrapBareMathCommands(normalizeMathDelims(wrapBarePowers(repairTables(transformTools(children)))))));
   if (streaming) text = neutralizeOpenMath(text);
   const blocks = blockify(text);
-  if (!streaming && (text.length > PROGRESSIVE_SIZE_TRIGGER || blocks.length > PROGRESSIVE_BLOCK_TRIGGER)) {
+  if (!streamed.current && (text.length > PROGRESSIVE_SIZE_TRIGGER || blocks.length > PROGRESSIVE_BLOCK_TRIGGER)) {
     return <ProgressiveBlocks blocks={blocks} />;
   }
   return blocks.map((b, i) => <MarkdownBlock key={i} text={b} reveal={reveal} live={streaming && i === blocks.length - 1} />);

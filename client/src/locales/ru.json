@@ -3985,5 +3985,8 @@
   "Quill and Ink ship as editable presets. Duplicate one to start your own; every theme uses the same builder.": "Quill и Ink поставляются как редактируемые пресеты. Продублируйте один, чтобы создать свой; все темы используют один и тот же конструктор.",
   "Quill": "Quill",
   "Ink": "Ink",
-  "Drawing diagram…": "Построение диаграммы…"
+  "Drawing diagram…": "Построение диаграммы…",
+  "Visuals": "Визуализации",
+  "Visual": "Визуализация",
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Позволяет модели рисовать графики, диаграммы и небольшие интерактивные пояснения прямо в ответе. Они выполняются в песочнице без доступа к сети."
 }

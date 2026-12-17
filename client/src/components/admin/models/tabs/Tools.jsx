@@ -60,6 +60,7 @@ export default function Tools() {
   ];
   const extras = [
     ['artifacts_allowed', t('Artifacts'), t('Lets the model write documents, pages, diagrams and scripts that open in a panel beside the chat, with versions the member can edit and download.')],
+    ['visuals_allowed', t('Visuals'), t('Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.')],
     ['skills_allowed', t('Skills'), t('Offers the skills defined under Tools.')],
     ['mcp_allowed', t('MCP tools'), t('Exposes tools from the enabled MCP servers you choose below.')],
     ...(chatSearch ? [['chat_search_allowed', t('Past-chat search'), t('Lets the model search the member’s own earlier chats.')]] : []),

@@ -10,7 +10,7 @@ import { buildTools, SANDBOX_READONLY } from '../tools/index.js';
 const TOOL = (n) => blockId('tool', n);
 const SECTION = (n) => blockId('section', n);
 const names = (text) => parsePrompt(text).wrappers.flatMap(w => w.items.map(it => it.id)).filter(id => id !== TOOL('project'));
-const base = { system_prompt: 'You are helpful.', artifacts_allowed: 0, web_search_allowed: 0 };
+const base = { system_prompt: 'You are helpful.', artifacts_allowed: 0, visuals_allowed: 0, web_search_allowed: 0 };
 
 test('every block has a unique id and non-empty default text', () => {
   assert.equal(new Set(BLOCKS.map(b => b.id)).size, BLOCKS.length);
@@ -28,6 +28,8 @@ test('eligibility follows model flags and workspace features', () => {
   assert.ok(eligibleBlocks({ ...base, chat_search_allowed: 1 }, { chatSearch: true }).has(TOOL('chat_search')));
   assert.ok(!eligibleBlocks({}, {}).has(TOOL('sandbox')), 'the workspace block belongs to Code sessions, which render it themselves');
   assert.ok(eligibleBlocks({}, {}).has(TOOL('artifacts')), 'artifacts are allowed unless switched off');
+  assert.ok(!eligibleBlocks({}, {}).has(TOOL('visuals')), 'visuals are off until an admin switches them on');
+  assert.ok(eligibleBlocks({ visuals_allowed: 1 }, {}).has(TOOL('visuals')));
   assert.ok(eligibleBlocks(base, {}).has(TOOL('project')), 'every model can work inside a project');
   assert.ok(eligibleBlocks(base, {}).has(SECTION('project_notes')));
   assert.equal(eligibleBlocks({ kind: 'router', calculator_allowed: 1 }, {}).size, 0, 'routers carry no blocks');

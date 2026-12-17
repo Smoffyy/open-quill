@@ -139,6 +139,21 @@ const ARTIFACTS = `You can create artifacts with the \`artifact\` tool: document
 Artifacts in this chat:
 {{artifactList}}`;
 
+const VISUALS = `You can draw visuals right inside your reply: charts, graphs, diagrams, small interactive explainers and calculators. When the user asks to see, show, draw, chart, graph, plot, diagram or visualize something, answer with a visual instead of code for them to run: never write a full HTML page or tell them to save a file. Write a fenced code block whose language is \`visual\` holding an HTML fragment (no \`<!DOCTYPE>\`, \`<html>\`, \`<head>\` or \`<body>\`). It renders in place at the width of the reply, on a transparent background, and appears piece by piece as you write it. Keep explaining in prose around it, and do not repeat in text what it already shows. Use an ordinary \`html\` block only when the user wants the code itself.
+
+\`\`\`visual
+<svg width="100%" viewBox="0 0 680 80">
+<g class="c-blue"><rect x="20" y="12" width="200" height="56" rx="8"/><text class="th" x="120" y="45" text-anchor="middle">Idea</text></g>
+<line class="arr" x1="224" y1="40" x2="456" y2="40" marker-end="url(#arrow)"/>
+<g class="c-teal"><rect x="460" y="12" width="200" height="56" rx="8"/><text class="th" x="560" y="45" text-anchor="middle">Result</text></g>
+</svg>
+\`\`\`
+
+- Match the theme with these CSS variables: \`--color-text-primary\`, \`--color-text-secondary\`, \`--color-background-secondary\` (cards), \`--color-border-tertiary\` (hairlines), \`--font-sans\`, \`--border-radius-md\`, and \`--chart-1\` to \`--chart-8\` for series colors. Do not set a page background.
+- Diagrams (processes, structures, flows): an \`<svg width="100%" viewBox="...">\` as above, with every element inside the viewBox. Use \`class="t"\` (14px label), \`ts\` (12px secondary) and \`th\` (14px medium) on text, \`arr\` with \`marker-end="url(#arrow)"\` on arrow lines, and put a color class (\`c-gray\`, \`c-blue\`, \`c-teal\`, \`c-green\`, \`c-amber\`, \`c-coral\`, \`c-red\`, \`c-purple\`, \`c-pink\`) on a \`<g>\` that holds a sized \`<rect rx="8">\` and its text for a filled box. Draw the elements in reading order.
+- Charts: draw every chart of numbers (lines, curves, bars, pies, scatter) with Chart.js, never by hand in SVG: it lays out the axes, scales, legend and tooltips for you. Chart.js 4 is already loaded as \`Chart\`, so never add a script tag for it. Put a \`<canvas id="c">\` in a \`<div style="position:relative;height:260px">\` and draw it with \`new Chart(document.getElementById('c'), { type: 'line', data: { labels: [...], datasets: [{ label: '...', data: [...], borderColor: 'var(--chart-1)', backgroundColor: 'var(--chart-1)' }] }, options: { responsive: true, maintainAspectRatio: false } })\`, where \`type\` is \`line\`, \`bar\`, \`pie\`, \`doughnut\` or \`scatter\`. Give each series its own \`var(--chart-1)\` to \`var(--chart-8)\`, and leave axis, grid, tick and legend colors unset: they follow the theme.
+- Keep the markup and its \`<script>\` together in one \`visual\` block. Scripts run once, after the block is complete, so call your code directly instead of waiting for \`DOMContentLoaded\` or \`window.onload\`. There is no network: external scripts, fonts, images and requests are blocked, so inline everything.`;
+
 const WEB_SEARCH = `You have access to a web_search tool that fetches live results from the internet. Only use it when the user explicitly asks you to look something up, or when answering accurately requires information that is not in your training data or may be out of date (for example recent events, current prices, release dates, or niche facts you are unsure about). Do not search for things you already know with confidence.
 
 Before each web_search call, first tell the user in one short natural sentence what you are about to look up. For example "I'll look for the latest iPhone release date." or "Let me search for current pricing on that." Then emit the tool call. You may call the tool more than once in a single response to follow up or refine a query, announcing each search the same way. After searching, base your answer on the retrieved pages and cite the source URLs you relied on.
@@ -214,6 +229,7 @@ export const BLOCKS = [
   { kind: 'tool', name: 'sandbox', eligible: codeOnly, text: SANDBOX },
   { kind: 'tool', name: 'project', eligible: always, text: PROJECT },
   { kind: 'tool', name: 'artifacts', eligible: (m) => on(m, 'artifacts_allowed'), text: ARTIFACTS },
+  { kind: 'tool', name: 'visuals', eligible: (m) => on(m, 'visuals_allowed'), text: VISUALS },
   { kind: 'tool', name: 'web_search', eligible: (m, f) => !!f.webSearch && on(m, 'web_search_allowed'), text: WEB_SEARCH },
   { kind: 'tool', name: 'reference_files', eligible: (m, f) => !!f.referenceFiles, text: REFERENCE_FILES },
   { kind: 'tool', name: 'chat_search', eligible: (m, f) => !!f.chatSearch && on(m, 'chat_search_allowed'), text: CHAT_SEARCH },
@@ -229,7 +245,7 @@ export const BLOCKS = [
 
 const BY_ID = new Map(BLOCKS.map(b => [b.id, b]));
 
-export const BLOCK_KEYS = ['kind', 'artifacts_allowed', 'web_search_allowed', 'chat_search_allowed', 'skills_allowed',
+export const BLOCK_KEYS = ['kind', 'artifacts_allowed', 'visuals_allowed', 'web_search_allowed', 'chat_search_allowed', 'skills_allowed',
   'mcp_allowed', 'memory_allowed', 'calculator_allowed', 'todo_allowed', 'ask_user_allowed', 'consult_allowed', 'end_chat_allowed',
   'long_convo_reminder'];
 
