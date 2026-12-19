@@ -1031,7 +1031,6 @@
   "Now editing “{name}”.": "Сейчас редактируется «{name}».",
   "Nudge the selection": "Сдвинуть выделенное",
   "Nudged from its place": "Сдвинуто со своего места",
-  "Nudges the interface a few pixels and eases brightness to limit burn-in.": "Немного сдвигает интерфейс и плавно меняет яркость, чтобы ограничить выгорание экрана.",
   "Number": "Число",
   "OLED screen protection": "Защита OLED-экрана",
   "Off the record": "Не для протокола",
@@ -3988,5 +3987,10 @@
   "Drawing diagram…": "Построение диаграммы…",
   "Visuals": "Визуализации",
   "Visual": "Визуализация",
-  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Позволяет модели рисовать графики, диаграммы и небольшие интерактивные пояснения прямо в ответе. Они выполняются в песочнице без доступа к сети."
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Позволяет модели рисовать графики, диаграммы и небольшие интерактивные пояснения прямо в ответе. Они выполняются в песочнице без доступа к сети.",
+  "Keep the screen as it is.": "Оставляет экран без изменений.",
+  "Gentle": "Мягкая",
+  "After 2 minutes idle the sidebar and top bar fade, and after 10 the screen dims.": "Через 2 минуты бездействия боковая и верхняя панели тускнеют, а через 10 экран затемняется.",
+  "Strong": "Сильная",
+  "Gentle, plus the layout drifts a few pixels every minute and backgrounds fade to black after 10 minutes idle.": "Мягкая защита плюс смещение интерфейса на несколько пикселей каждую минуту и плавное затемнение фона до чёрного через 10 минут бездействия."
 }

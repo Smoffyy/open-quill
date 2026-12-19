@@ -47,7 +47,7 @@ This page controls how the app looks and behaves on this device. The layout itse
 - **Chat font**: Theme default, Literata, Newsreader or Open Sans. Applies to this device only.
 - **Message density**: Comfortable or Compact.
 - **Reading width**: Comfortable, or Wide for tables and code.
-- **OLED screen protection**: nudges the interface a few pixels and eases brightness to limit burn-in.
+- **OLED screen protection**: Off, Gentle or Strong. Gentle fades the sidebar and top bar after 2 minutes without input and dims the screen after 10. Strong adds a drift of a few pixels every minute and fades dark backgrounds to black after 10 minutes. Any input brings everything back.
 - **Speed on each reply**: shows tokens per second beside each reply. See [Models and reasoning](models.md#readouts).
 
 **Streaming text**

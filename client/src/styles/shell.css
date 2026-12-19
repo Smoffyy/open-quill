@@ -1,18 +1,4 @@
 
-/* ---------- OLED burn-in protection ---------- */
-:root[data-oled="on"] body { filter: brightness(.94); }
-:root[data-oled="on"] .app { animation: oledShift 210s linear infinite; }
-@keyframes oledShift {
-  0%   { transform: translate(0, 0); }
-  25%  { transform: translate(1px, 1px); }
-  50%  { transform: translate(0, 2px); }
-  75%  { transform: translate(-1px, 1px); }
-  100% { transform: translate(0, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  :root[data-oled="on"] .app { animation: none; }
-}
-
 /* ---------- user message timestamp ---------- */
 .msg-time { position: relative; font-size: 11px; line-height: 17px; color: var(--sidebar-label, var(--text-muted)); font-family: var(--font-sans); padding-left: 6px; margin-right: 4px; cursor: default; white-space: nowrap; }
 

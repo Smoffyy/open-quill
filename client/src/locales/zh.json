@@ -449,7 +449,6 @@
   "Not set": "未设置",
   "Nothing back yet after {n}s. A local server loading a model can take a while.": "已等待 {n} 秒仍无响应。本地服务器加载模型可能需要一些时间。",
   "Nothing here yet.": "这里还没有内容。",
-  "Nudges the interface a few pixels and eases brightness to limit burn-in.": "定期把界面挪动几个像素并降低峰值亮度，减少烧屏。",
   "Number": "数字",
   "OLED screen protection": "OLED 屏幕保护",
   "Off the record": "不作记录",
@@ -3955,5 +3954,10 @@
   "Drawing diagram…": "正在绘制图表…",
   "Visuals": "可视化",
   "Visual": "可视化",
-  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "允许模型在回复中直接绘制图表、示意图和小型交互式讲解。它们在无法访问网络的沙盒中运行。"
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "允许模型在回复中直接绘制图表、示意图和小型交互式讲解。它们在无法访问网络的沙盒中运行。",
+  "Keep the screen as it is.": "保持屏幕原样。",
+  "Gentle": "轻度",
+  "After 2 minutes idle the sidebar and top bar fade, and after 10 the screen dims.": "闲置 2 分钟后侧边栏和顶栏会淡出，10 分钟后屏幕会变暗。",
+  "Strong": "强力",
+  "Gentle, plus the layout drifts a few pixels every minute and backgrounds fade to black after 10 minutes idle.": "在轻度的基础上，界面每分钟会偏移几个像素，闲置 10 分钟后背景会渐变为黑色。"
 }

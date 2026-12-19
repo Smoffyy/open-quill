@@ -1031,7 +1031,6 @@
   "Now editing “{name}”.": "지금 “{name}”을(를) 편집하는 중입니다.",
   "Nudge the selection": "선택 항목 미세 조정",
   "Nudged from its place": "제자리에서 살짝 이동됨",
-  "Nudges the interface a few pixels and eases brightness to limit burn-in.": "인터페이스를 몇 픽셀씩 미세하게 움직이고 밝기를 부드럽게 조절해 번인을 줄입니다.",
   "Number": "숫자",
   "OLED screen protection": "OLED 화면 보호",
   "Off the record": "비공식으로",
@@ -3955,5 +3954,10 @@
   "Drawing diagram…": "다이어그램 그리는 중…",
   "Visuals": "시각 자료",
   "Visual": "시각 자료",
-  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "모델이 답변 안에 차트, 다이어그램, 작은 인터랙티브 설명을 바로 그릴 수 있게 합니다. 네트워크에 접근할 수 없는 샌드박스에서 실행됩니다."
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "모델이 답변 안에 차트, 다이어그램, 작은 인터랙티브 설명을 바로 그릴 수 있게 합니다. 네트워크에 접근할 수 없는 샌드박스에서 실행됩니다.",
+  "Keep the screen as it is.": "화면을 그대로 둡니다.",
+  "Gentle": "약하게",
+  "After 2 minutes idle the sidebar and top bar fade, and after 10 the screen dims.": "2분 동안 입력이 없으면 사이드바와 상단 바가 흐려지고, 10분 후에는 화면이 어두워집니다.",
+  "Strong": "강하게",
+  "Gentle, plus the layout drifts a few pixels every minute and backgrounds fade to black after 10 minutes idle.": "약하게 설정에 더해 레이아웃이 1분마다 몇 픽셀씩 움직이고, 10분 동안 입력이 없으면 배경이 검은색으로 서서히 바뀝니다."
 }

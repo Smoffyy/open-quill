@@ -1,0 +1,17 @@
+:root[data-oled="strong"] .app { translate: var(--oled-x, 0px) var(--oled-y, 0px); transition: translate 6s ease-in-out; }
+
+:root:is([data-oled="gentle"], [data-oled="strong"]) :is(.topbar, .rail-open) { transition: opacity .3s ease; }
+:root:is([data-oled="gentle"], [data-oled="strong"]) .sidebar { transition: width .22s cubic-bezier(.4, 0, .2, 1), opacity .3s ease; }
+:root:is([data-oled="gentle"], [data-oled="strong"]) body { transition: filter .35s ease; }
+
+:root:is([data-oled="gentle"], [data-oled="strong"]):is([data-idle="1"], [data-idle="2"]) :is(.topbar, .rail-open) { opacity: .45; transition: opacity 2.5s ease; }
+:root:is([data-oled="gentle"], [data-oled="strong"]):is([data-idle="1"], [data-idle="2"]) .sidebar { opacity: .45; transition: width .22s cubic-bezier(.4, 0, .2, 1), opacity 2.5s ease; }
+:root:is([data-oled="gentle"], [data-oled="strong"])[data-idle="2"] :is(.topbar, .rail-open, .sidebar) { opacity: .35; }
+
+:root[data-oled="gentle"][data-idle="2"] body { filter: brightness(.7); transition: filter 4s ease; }
+:root[data-oled="strong"][data-idle="2"] body { filter: brightness(.75); transition: filter 4s ease; }
+:root[data-oled="strong"][data-idle="2"][data-theme="dark"] body { filter: contrast(1.8) brightness(.75); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-oled="strong"] .app { translate: none; transition: none; }
+}

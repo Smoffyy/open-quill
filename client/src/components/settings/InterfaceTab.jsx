@@ -5,6 +5,7 @@ import { t, tk } from '../../i18n.jsx';
 import { SetRow, SwitchRow, SegSlide, SelectRow, RangeRow } from '../ui/controls.jsx';
 import { resolveReveal, revealSpeedMs } from '../../lib/reveal.js';
 import { useLayout } from '../../lib/uselayout.js';
+import { oledLevel } from '../../lib/oled.js';
 import { STATUS_DELAY_SECS } from '../../lib/status.js';
 import { notifySupported, notifyPermission, requestNotifyPermission } from '../../lib/notify.js';
 
@@ -23,6 +24,12 @@ const REVEAL_STYLE_OPTS = [
   { v: 'instant', label: tk('Instant'), note: tk('Text appears the moment it arrives.') },
   { v: 'modern', label: tk('Modern'), note: tk('Words fade in as they arrive.') },
   { v: 'legacy', label: tk('Legacy'), note: tk('Letters type out one after another.') },
+];
+
+const OLED_OPTS = [
+  { v: 'off', label: tk('Off'), note: tk('Keep the screen as it is.') },
+  { v: 'gentle', label: tk('Gentle'), note: tk('After 2 minutes idle the sidebar and top bar fade, and after 10 the screen dims.') },
+  { v: 'strong', label: tk('Strong'), note: tk('Gentle, plus the layout drifts a few pixels every minute and backgrounds fade to black after 10 minutes idle.') },
 ];
 
 const FONT_OPTIONS = [
@@ -47,6 +54,7 @@ export default function InterfaceTab({ prefs, setPref, cfg }) {
   const revealAvailable = !layout.instantReveal;
   const style = resolveReveal(prefs);
   const styleOpt = REVEAL_STYLE_OPTS.find(o => o.v === style) || REVEAL_STYLE_OPTS[0];
+  const oledOpt = OLED_OPTS.find(o => o.v === oledLevel(prefs));
   const cursorStyle = prefs.cursorStyle === 'circle' ? 'circle' : 'block';
   const knownStop = REVEAL_STOPS.some(o => o.v === rv);
   const [permission, setPermission] = useState(notifyPermission);
@@ -84,8 +92,10 @@ export default function InterfaceTab({ prefs, setPref, cfg }) {
         <SegSlide label={t("Reading width")} value={prefs.readWidth === 'wide' ? 'wide' : 'normal'} onPick={(v) => setPref('readWidth', v)}
           options={[{ v: 'normal', label: t('Comfortable') }, { v: 'wide', label: t('Wide') }]} />
       </SetRow>
-      <SwitchRow label={t("OLED screen protection")} desc={t("Nudges the interface a few pixels and eases brightness to limit burn-in.")}
-        on={prefs.oledShift} onToggle={() => setPref('oledShift', !prefs.oledShift)} />
+      <SetRow label={t("OLED screen protection")} desc={t(oledOpt.note)}>
+        <SegSlide label={t("OLED screen protection")} value={oledLevel(prefs)} onPick={(v) => setPref('oledLevel', v)}
+          options={OLED_OPTS.map(o => ({ v: o.v, label: t(o.label) }))} />
+      </SetRow>
       <SwitchRow label={t("Speed on each reply")} desc={t("Keep the tokens per second beside each reply, so models stay comparable.")}
         on={prefs.msgSpeed} onToggle={() => setPref('msgSpeed', !prefs.msgSpeed)} />
 

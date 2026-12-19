@@ -6,6 +6,7 @@ import { newerVersion, syncDelay, draftReloads, DRAFT_SETTLE_MS } from './lib/co
 import { setWsSender, publishPresence, publishFrame, onFrame } from './lib/wsbus.js';
 import { t, tk, getLang, fmtNumber } from './i18n.jsx';
 import { withClient } from './lib/clientctx.js';
+import { useOledGuard } from './lib/useoled.js';
 import { applyPrefs, prefersDark, appFontId, takeSettingsToReopen } from './lib/prefs.js';
 import { layoutOf } from './lib/layout.js';
 import { LayoutContext } from './lib/uselayout.js';
@@ -645,6 +646,7 @@ export default function App() {
     window.addEventListener(ACCOUNT_GATED, refresh);
     return () => window.removeEventListener(ACCOUNT_GATED, refresh);
   }, []);
+  useOledGuard(user?.prefs);
   useEffect(() => {
     if (!user) return;
     const preset = presetId(cfg?.uiPreset || authCtx?.uiPreset);

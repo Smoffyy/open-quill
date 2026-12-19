@@ -1031,7 +1031,6 @@
   "Now editing “{name}”.": "Bearbeitet jetzt „{name}“.",
   "Nudge the selection": "Auswahl schrittweise verschieben",
   "Nudged from its place": "Aus seiner Position verschoben",
-  "Nudges the interface a few pixels and eases brightness to limit burn-in.": "Verschiebt die Oberfläche um ein paar Pixel und dimmt die Helligkeit sanft, um Einbrennen zu begrenzen.",
   "Number": "Zahl",
   "OLED screen protection": "OLED-Bildschirmschutz",
   "Off the record": "Nicht protokolliert",
@@ -3956,5 +3955,10 @@
   "Drawing diagram…": "Diagramm wird gezeichnet…",
   "Visuals": "Visualisierungen",
   "Visual": "Visualisierung",
-  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Lässt das Modell Diagramme, Schaubilder und kleine interaktive Erklärungen direkt in seiner Antwort zeichnen. Sie laufen in einer Sandbox ohne Netzwerkzugriff."
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Lässt das Modell Diagramme, Schaubilder und kleine interaktive Erklärungen direkt in seiner Antwort zeichnen. Sie laufen in einer Sandbox ohne Netzwerkzugriff.",
+  "Keep the screen as it is.": "Den Bildschirm unverändert lassen.",
+  "Gentle": "Sanft",
+  "After 2 minutes idle the sidebar and top bar fade, and after 10 the screen dims.": "Nach 2 Minuten Inaktivität blenden Seitenleiste und Kopfzeile aus, nach 10 wird der Bildschirm abgedunkelt.",
+  "Strong": "Stark",
+  "Gentle, plus the layout drifts a few pixels every minute and backgrounds fade to black after 10 minutes idle.": "Sanft, dazu verschiebt sich das Layout jede Minute um einige Pixel und Hintergründe blenden nach 10 Minuten Inaktivität zu Schwarz aus."
 }

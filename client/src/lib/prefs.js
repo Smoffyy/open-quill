@@ -2,6 +2,7 @@ import { paletteFor, paletteChain } from './palettes.js';
 import { layoutOf } from './layout.js';
 import { DEFAULT_PRESET, isPreset } from './presets.js';
 import { syncFavicon } from './favicon.js';
+import { oledLevel } from './oled.js';
 
 export function prefersDark() {
   return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -28,7 +29,7 @@ export function applyPrefs(prefs, preset) {
   const cursorOn = prefs?.streamCursor == null ? layout.cursor.on : !!prefs.streamCursor;
   const cursorStyle = prefs?.cursorStyle || layout.cursor.style;
   root.setAttribute('data-cursor', cursorOn ? (cursorStyle === 'circle' ? 'circle' : 'block') : 'off');
-  root.setAttribute('data-oled', prefs?.oledShift ? 'on' : 'off');
+  root.setAttribute('data-oled', oledLevel(prefs));
   const blink = Math.max(150, Math.min(2000, parseInt(prefs?.cursorBlinkMs) || 500));
   const pulse = Math.max(300, Math.min(4000, parseInt(prefs?.cursorPulseMs) || 1000));
   root.style.setProperty('--caret-blink', blink + 'ms');

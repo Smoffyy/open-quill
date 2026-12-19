@@ -1031,7 +1031,6 @@
   "Now editing “{name}”.": "「{name}」を編集中です。",
   "Nudge the selection": "選択範囲を微調整",
   "Nudged from its place": "位置がずれました",
-  "Nudges the interface a few pixels and eases brightness to limit burn-in.": "焼き付きを抑えるため、インターフェースを数ピクセル動かし明るさを調整します。",
   "Number": "数値",
   "OLED screen protection": "OLED画面保護",
   "Off the record": "オフレコ",
@@ -3955,5 +3954,10 @@
   "Drawing diagram…": "図を描画中…",
   "Visuals": "ビジュアル",
   "Visual": "ビジュアル",
-  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "モデルが返信の中にグラフ、図、小さなインタラクティブな解説を直接描けるようにします。ネットワークにアクセスできないサンドボックスで実行されます。"
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "モデルが返信の中にグラフ、図、小さなインタラクティブな解説を直接描けるようにします。ネットワークにアクセスできないサンドボックスで実行されます。",
+  "Keep the screen as it is.": "画面をそのままにします。",
+  "Gentle": "弱",
+  "After 2 minutes idle the sidebar and top bar fade, and after 10 the screen dims.": "2分間操作がないとサイドバーと上部バーが薄くなり、10分後に画面が暗くなります。",
+  "Strong": "強",
+  "Gentle, plus the layout drifts a few pixels every minute and backgrounds fade to black after 10 minutes idle.": "「弱」に加えて、レイアウトが1分ごとに数ピクセルずれ、10分間操作がないと背景が黒にフェードします。"
 }

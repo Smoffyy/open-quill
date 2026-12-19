@@ -449,7 +449,6 @@
   "Not set": "Não definido",
   "Nothing back yet after {n}s. A local server loading a model can take a while.": "Ainda sem resposta após {n} s. Um servidor local carregando um modelo pode demorar um pouco.",
   "Nothing here yet.": "Ainda não há nada aqui.",
-  "Nudges the interface a few pixels and eases brightness to limit burn-in.": "Desloca a interface alguns pixels e suaviza o brilho para limitar o queimado.",
   "Number": "Número",
   "OLED screen protection": "Proteção para telas OLED",
   "Off the record": "Off the record",
@@ -3956,5 +3955,10 @@
   "Drawing diagram…": "Desenhando o diagrama…",
   "Visuals": "Visuais",
   "Visual": "Visual",
-  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Permite que o modelo desenhe gráficos, diagramas e pequenas explicações interativas dentro da própria resposta. Eles rodam em uma sandbox sem acesso à rede."
+  "Lets the model draw charts, diagrams and small interactive explainers right inside its reply. They run in a sandbox with no network access.": "Permite que o modelo desenhe gráficos, diagramas e pequenas explicações interativas dentro da própria resposta. Eles rodam em uma sandbox sem acesso à rede.",
+  "Keep the screen as it is.": "Mantém o ecrã como está.",
+  "Gentle": "Suave",
+  "After 2 minutes idle the sidebar and top bar fade, and after 10 the screen dims.": "Após 2 minutos de inatividade, a barra lateral e a barra superior desvanecem e, após 10, o ecrã escurece.",
+  "Strong": "Forte",
+  "Gentle, plus the layout drifts a few pixels every minute and backgrounds fade to black after 10 minutes idle.": "Suave e, além disso, o layout desloca-se alguns píxeis a cada minuto e os fundos desvanecem para preto após 10 minutos de inatividade."
 }
