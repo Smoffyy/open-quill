@@ -20,8 +20,6 @@ function MoreMenu({ btnRef, items, onClose }) {
     </div>, document.body);
 }
 
-// The topbar keeps one always-visible button (incognito) and folds the rest into a single
-// menu, so the greeting and a live chat show the same two controls at the same size.
 export default function TopbarActions({ leading, items, className }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);

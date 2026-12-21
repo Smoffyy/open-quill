@@ -1,8 +1,8 @@
 import { db, tx, uid, now, setSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
-import { logAudit } from '../lib/audit.js';
-import { purgeUser } from '../lib/purge.js';
-import { monthStartMs } from '../lib/budget.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { purgeUser } from '../lib/chats/purge.js';
+import { monthStartMs } from '../lib/members/budget.js';
 import { requirePermission, requireAnyPermission, requireOwner } from '../lib/authz/middleware.js';
 import { roleOf, isOwner, explain, ACTIVE, DISABLED } from '../lib/authz/effective.js';
 import { canActOn, canAssign, isLastOwner } from '../lib/authz/rules.js';

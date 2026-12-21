@@ -7,6 +7,7 @@ import { Plus, Sliders, Users, Clock } from '../../ui/icons.jsx';
 import { t } from '../../../i18n.jsx';
 import { Skel, SkelTable } from '../../ui/Skeleton.jsx';
 import { can } from '../../../lib/permissions.js';
+import HealthCard from './HealthCard.jsx';
 
 const RECENT_EVENTS = 8;
 const USAGE_DAYS = 30;
@@ -66,6 +67,8 @@ export default function OverviewSection() {
             : t('none set')]
         ]} />
       </Card>
+
+      <HealthCard />
 
       <Card title={t('Set up')} sub={t('The three things a workspace needs before members can chat.')}>
         <Acts>

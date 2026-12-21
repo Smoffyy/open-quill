@@ -1,6 +1,6 @@
 import path from 'path';
-import { dataPath } from '../lib/dataroot.js';
-import { normalizeRel } from '../lib/sandboxguard.js';
+import { dataPath } from '../lib/core/dataroot.js';
+import { normalizeRel } from './guard.js';
 
 export const SANDBOX_ROOT = dataPath('sandbox');
 export const META_DIR = path.join(SANDBOX_ROOT, '.meta');

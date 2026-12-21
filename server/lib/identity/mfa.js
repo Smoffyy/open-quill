@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import QRCode from 'qrcode';
 import { db, uid, now, tx, getSetting, setSetting } from '../../db.js';
 import { seal, unseal, keyedHash } from './seal.js';
-import { randomSecret, totpStep, otpauthUri, makeRecoveryCodes, hashRecovery } from '../totp.js';
+import { randomSecret, totpStep, otpauthUri, makeRecoveryCodes, hashRecovery } from './totp.js';
 
 export const MFA_POLICIES = ['optional', 'admins', 'everyone'];
 const ENROLL_TTL = 10 * 60 * 1000;

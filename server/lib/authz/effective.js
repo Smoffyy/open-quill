@@ -2,13 +2,14 @@ import { permissionsOfRole, rankOfRole, rolesKey, PENDING, ADMIN, OWNER } from '
 import { graph, groupsOfUser, pathTo } from './groups.js';
 import { MEMBER, ADMIN as ADMIN_TIER, tierOf } from './permissions.js';
 import { mfaPolicy, hasTotp } from '../identity/mfa.js';
+import { LruMap } from '../core/lru.js';
 
 export const ACTIVE = 'active';
 export const DISABLED = 'disabled';
 
 const EMPTY = new Set();
 const MEMO_MAX = 2000;
-const memo = new Map();
+const memo = new LruMap(MEMO_MAX);
 
 export const roleOf = (user) => (user && typeof user.role === 'string' && user.role ? user.role : PENDING);
 export const isActive = (user) => !!user && user.status !== DISABLED;
@@ -47,7 +48,6 @@ export function permissionsOf(user) {
   for (const id of groupsOfUser(user.id).keys()) {
     for (const p of groups.get(id)?.permissions || []) if (tierOf(p) === MEMBER) set.add(p);
   }
-  if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
   memo.set(user.id, { key, set });
   return set;
 }

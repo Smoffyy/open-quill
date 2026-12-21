@@ -5,9 +5,10 @@ import { dirFor, resolveSafe, relOf } from './paths.js';
 import { readMeta, versionOf, bumpVersion, bumpVersions, dropVersion, moveVersion, saveSnapshot, forgetMeta, histRoot, metaPath } from './meta.js';
 import { extOf, isText, isIgnoredDir, isIgnoredRel, globToRe, gitignoreCacheDrop } from './ignore.js';
 import { zipBuffer, unzipBuffer } from './zip.js';
-import { compileSearchPattern } from '../lib/sandboxguard.js';
+import { compileSearchPattern } from './guard.js';
 import { runRegexSearch } from './regexsearch.js';
-import { looksTextual, extractDocument } from '../lib/extract.js';
+import { looksTextual, extractDocument } from '../lib/files/extract.js';
+import { LruMap } from '../lib/core/lru.js';
 
 const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 
@@ -65,7 +66,7 @@ export function list(chatId, opts = {}) {
 
 const SIZE_TTL_MS = 30000;
 const SIZE_CACHE_MAX = 64;
-const sizeCache = new Map();
+const sizeCache = new LruMap(SIZE_CACHE_MAX);
 
 export function dirSize(chatId) {
   const key = String(chatId);
@@ -73,9 +74,7 @@ export function dirSize(chatId) {
   if (hit && Date.now() - hit.at < SIZE_TTL_MS) return hit.bytes;
   let total = 0;
   for (const abs of walkFiles(chatId, { includeIgnored: true }).files) { try { total += fs.statSync(abs).size; } catch {} }
-  sizeCache.delete(key);
   sizeCache.set(key, { bytes: total, at: Date.now() });
-  if (sizeCache.size > SIZE_CACHE_MAX) sizeCache.delete(sizeCache.keys().next().value);
   return total;
 }
 function adjustSize(chatId, delta) {
@@ -134,9 +133,6 @@ export function readHead(chatId, rel, bytes) {
   } finally { fs.closeSync(fd); }
 }
 
-// Can the viewer show this as text? True for anything the extension list knows,
-// and for anything else whose bytes read as text. Kept separate from `isText`
-// so sniffing never changes what gets versioned, snapshotted or diffed.
 const VIEW_SNIFF_MAX = 8 * 1024 * 1024;
 export function isViewableText(chatId, rel) {
   if (isText(rel)) return true;
@@ -144,8 +140,6 @@ export function isViewableText(chatId, rel) {
     const p = resolveSafe(chatId, rel);
     const st = fs.statSync(p);
     if (!st.isFile() || st.size > VIEW_SNIFF_MAX) return false;
-    // looksTextual answers "is there text in here", so it says no to an empty
-    // buffer. An empty file has nothing binary about it and should open.
     if (st.size === 0) return true;
     return looksTextual(fs.readFileSync(p));
   } catch { return false; }
@@ -355,7 +349,7 @@ export function view(chatId, rel, start, end) {
 }
 
 const DOC_MAX_BYTES = 64 * 1024 * 1024;
-const docCache = new Map();
+const docCache = new LruMap(32);
 
 export async function documentText(chatId, rel) {
   const p = resolveSafe(chatId, rel);
@@ -366,7 +360,6 @@ export async function documentText(chatId, rel) {
   let text = '';
   try { text = await extractDocument(fs.readFileSync(p), rel); } catch {}
   docCache.set(key, text);
-  if (docCache.size > 32) docCache.delete(docCache.keys().next().value);
   return text;
 }
 
@@ -435,8 +428,6 @@ export function copyFile(chatId, rel, newRel, maxBytes = 0) {
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.cpSync(src, dst, { recursive: true, force: true });
   forgetSize(chatId);
-  // Scoped to the copy: this used to walk and stat every file in the sandbox and
-  // then filter, which on a large workspace is the whole tree for one directory.
   const created = fs.statSync(dst).isDirectory() ? list(chatId, { all: true, under: newRel }).map(f => f.path) : [newRel];
   const versions = bumpVersions(chatId, created);
   for (const r of created) {
@@ -452,12 +443,8 @@ export function makeDir(chatId, rel) {
 
 const SEARCH_CAP = 100;
 const SEARCH_TIMEOUT_MS = 5000;
-// Backtracking cost grows with the length of the text, so a very long line — a minified
-// bundle, a base64 blob — is the worst thing to hand a regex. Matching is capped; a hit
-// past this point in a single line is not something a person is reading anyway.
 const SEARCH_LINE_MAX = 4000;
 
-// Which files a search would look at, after the ignore rules and the caller's filter.
 function searchCandidates(chatId, filter) {
   const fre = filter && (filter.includes('*') || filter.includes('/') || filter.includes('?')) ? globToRe(filter) : null;
   const needle = filter ? String(filter).toLowerCase() : '';
@@ -475,9 +462,6 @@ export async function search(chatId, query, filter, useRegex = false) {
   const files = searchCandidates(chatId, filter);
 
   if (useRegex) {
-    // Compile here first: a pattern that is malformed, absurdly long, or one of the
-    // known catastrophic shapes gets a specific error rather than a generic timeout,
-    // and we avoid paying for a worker to find that out.
     const compiled = compileSearchPattern(query);
     if (!compiled.ok) return { ok: false, error: compiled.error };
     const r = await runRegexSearch({ files, source: compiled.re.source, flags: compiled.re.flags, cap: SEARCH_CAP, lineMax: SEARCH_LINE_MAX, timeoutMs: SEARCH_TIMEOUT_MS });
@@ -485,7 +469,6 @@ export async function search(chatId, query, filter, useRegex = false) {
     return { ok: true, matches: r.matches, count: r.matches.length, truncated: r.truncated };
   }
 
-  // Plain substring: String.includes cannot backtrack, so this is safe in-process.
   const q = String(query).toLowerCase();
   const out = [];
   for (const f of files) {
@@ -542,11 +525,6 @@ export function extractZip(chatId, rel, dest, budget = 0) {
   let total = 0, skipped = 0, deps = 0;
   const base = String(dest || '').replace(/^\/+|\/+$/g, '');
   const created = [];
-  // Counts every entry written, not just the ones that end up listed. Files inside
-  // node_modules/dist/.git are hidden from listings, so `created` never grew for
-  // them and the entry cap did not apply: a zip of a project folder with its
-  // dependencies would write hundreds of thousands of files, bounded only by the
-  // byte cap.
   let written = 0;
   for (const e of entries) {
     if (written >= MAX_ENTRIES || total + e.data.length > MAX_TOTAL) { skipped++; continue; }
@@ -556,8 +534,6 @@ export function extractZip(chatId, rel, dest, budget = 0) {
       const outP = resolveSafe(chatId, rel2);
       fs.mkdirSync(path.dirname(outP), { recursive: true });
       fs.writeFileSync(outP, e.data);
-      // Only counted once the bytes are actually on disk, so an entry that failed
-      // to write does not eat the budget.
       total += e.data.length;
       written++;
       if (isDep) deps++;

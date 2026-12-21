@@ -66,10 +66,6 @@ function wire(lane, patch) {
   return out;
 }
 
-// A save is keyed off the *identity* of the state object rather than a "have we
-// loaded yet" flag. Loading replaces both objects, and a flag flipped in a
-// promise callback can lose the race with React's render, which used to fire a
-// PATCH of freshly-loaded values every single time the panel opened.
 export function useWorkspace({ history } = {}) {
   const [settings, setSettings] = useState(SETTINGS_DEFAULTS);
   const [config, setConfig] = useState(CONFIG_DEFAULTS);

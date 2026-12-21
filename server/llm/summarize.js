@@ -1,6 +1,7 @@
 import { db, getSetting } from '../db.js';
 import { oneShot, oneShotFull } from './oneshot.js';
 import { canPrefill } from './stream.js';
+import { stripRecords } from '../lib/context/records.js';
 
 export function resolveTitleModel(chattingModel) {
   if (getSetting('auto_title_model_mode', 'current') !== 'specific') return chattingModel;
@@ -55,7 +56,7 @@ export function summaryMessages(priorSummary, msgs, maxTokens = 0) {
     let text = '';
     if (typeof m.content === 'string') text = m.content;
     else if (Array.isArray(m.content)) text = m.content.map(p => p.type === 'text' ? p.text : '[image]').join(' ');
-    text = text.replace(/\[\[OQR:[A-Za-z0-9+/=]+\]\]/g, '');
+    text = stripRecords(text);
     return `${(m.role || 'user').toUpperCase()}: ${text}`;
   }).join('\n\n');
   const user = (priorSummary && priorSummary.trim())

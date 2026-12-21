@@ -5,12 +5,8 @@ const STALE_MS = 45 * 60 * 1000;
 const turns = new Map();
 export const aborts = new Map();
 export const steers = new Map();
-// A turn registers a fresh AbortController for every step, so aborting the one
-// that happens to be current only cancels that step — a stop that lands while a
-// tool is running hits an already-finished controller and the loop carries on to
-// the next step. This set is the durable answer to "the user asked me to stop",
-// and the agentic loop checks it at every point it could otherwise continue.
 export const stops = new Set();
+const stopControllers = new Map();
 const asks = new Map();
 export const ASK_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -57,8 +53,30 @@ export function beginTurn(userId, chatId, modelId) {
     seenAt: Date.now()
   };
   stops.delete(chatId);
+  stopControllers.delete(chatId);
   turns.set(chatId, rec);
   return rec;
+}
+
+export function stopSignal(chatId) {
+  let c = stopControllers.get(chatId);
+  if (!c) {
+    c = new AbortController();
+    stopControllers.set(chatId, c);
+  }
+  return c.signal;
+}
+
+export function requestStop(chatId) {
+  steers.delete(chatId);
+  stops.add(chatId);
+  aborts.get(chatId)?.abort();
+  aborts.delete(chatId);
+  stopControllers.get(chatId)?.abort();
+}
+
+export function turnCount() {
+  return turns.size;
 }
 
 export function onTurnFlush(chatId, fn) {
@@ -79,6 +97,7 @@ export function endTurn(chatId) {
   aborts.delete(chatId);
   steers.delete(chatId);
   stops.delete(chatId);
+  stopControllers.delete(chatId);
 }
 
 const isStale = (rec) => Date.now() - rec.seenAt > STALE_MS && !asks.has(rec.chatId);
@@ -174,10 +193,9 @@ export function record(m) {
   }
 }
 
-export function sendLive(userId, raw) {
-  let m;
-  try { m = JSON.parse(raw); } catch { m = null; }
-  if (m) record(m);
+export function sendLive(userId, frame) {
+  record(frame);
+  const raw = JSON.stringify(frame);
   for (const [sock, st] of clients.entries()) {
     if (sock.readyState !== 1 || st.userId !== userId) continue;
     try { sock.send(raw); } catch {}
@@ -185,9 +203,7 @@ export function sendLive(userId, raw) {
 }
 
 export function stopTurn(chatId) {
-  if (!turns.has(chatId)) return;
-  stops.add(chatId);
-  aborts.get(chatId)?.abort();
+  if (turns.has(chatId)) requestStop(chatId);
 }
 
 export function stopUserTurns(userId) {

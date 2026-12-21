@@ -1,6 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import { dirFor } from './paths.js';
+import { LruMap } from '../lib/core/lru.js';
 
 const TEXT_EXT = new Set(['txt', 'text', 'md', 'markdown', 'rst', 'csv', 'tsv', 'json', 'json5', 'jsonc', 'ndjson', 'js', 'cjs', 'mjs', 'jsx', 'ts', 'cts', 'mts', 'tsx', 'py', 'pyi', 'pyw', 'rb', 'lua', 'html', 'htm', 'xhtml', 'css', 'scss', 'sass', 'less', 'styl', 'xml', 'yml', 'yaml', 'sh', 'bash', 'zsh', 'fish', 'ps1', 'bat', 'cmd', 'c', 'cc', 'cpp', 'cxx', 'h', 'hpp', 'hh', 'java', 'kt', 'kts', 'go', 'rs', 'php', 'sql', 'ini', 'cfg', 'conf', 'toml', 'properties', 'log', 'glsl', 'vert', 'frag', 'comp', 'wgsl', 'svg', 'mmd', 'mermaid', 'gitignore', 'dockerignore', 'npmignore', 'editorconfig', 'env', 'swift', 'dart', 'r', 'jl', 'ex', 'exs', 'erl', 'hs', 'elm', 'clj', 'cljs', 'scala', 'groovy', 'gradle', 'vue', 'svelte', 'astro', 'graphql', 'gql', 'proto', 'tf', 'tfvars', 'hcl', 'ipynb', 'm', 'mm', 'nim', 'zig', 'v', 'sol', 'cmake', 'lock', 'diff', 'patch']);
 
@@ -32,7 +33,7 @@ export function isIgnoredDir(name) {
 }
 
 const GITIGNORE_CACHE_MAX = 32;
-const gitignoreCache = new Map();
+const gitignoreCache = new LruMap(GITIGNORE_CACHE_MAX);
 function gitignoreMatchers(chatId) {
   const gi = path.join(dirFor(chatId), '.gitignore');
   let mtime;
@@ -55,9 +56,7 @@ function gitignoreMatchers(chatId) {
       if (neg) m.negNames.add(line); else m.names.add(line);
     }
   }
-  gitignoreCache.delete(chatId);
   gitignoreCache.set(chatId, { mtime, m });
-  if (gitignoreCache.size > GITIGNORE_CACHE_MAX) gitignoreCache.delete(gitignoreCache.keys().next().value);
   return m;
 }
 

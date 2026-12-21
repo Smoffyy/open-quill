@@ -31,8 +31,6 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
-// Each entry brings the database up to the version of its own index + 2, because
-// SCHEMA itself is version 1. Append here; never edit an entry that has shipped.
 export const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS usage (id TEXT PRIMARY KEY, user_id TEXT, model_id TEXT, created_at INTEGER, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_usage_user ON usage(user_id, created_at);`,
@@ -66,7 +64,6 @@ CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id, next_run);`,
   `CREATE TABLE IF NOT EXISTS skills (id TEXT PRIMARY KEY, user_id TEXT, name TEXT, updated_at INTEGER, created_at INTEGER, data TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE);
 CREATE INDEX IF NOT EXISTS idx_skills_user ON skills(user_id, name);`,
 
-  // Spaces (shared multi-user chat rooms) was removed as a feature; drop the tables it left behind.
   `DROP TABLE IF EXISTS space_messages;
 DROP TABLE IF EXISTS spaces;`,
 

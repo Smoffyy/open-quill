@@ -107,7 +107,6 @@ function Finder() {
       if ([t(sec.title), t(sec.group), t(sec.find)].join(' ').toLowerCase().includes(needle)) {
         rows.push({ key: 's:' + sec.id, Icon: sec.Icon, label: t(sec.title), hint: t(sec.group), go: () => setSection(sec.id) });
       }
-      // A setting is findable by its own name, landing on the section that holds it.
       for (const entry of (sec.index || [])) {
         const label = t(entry);
         if (!label.toLowerCase().includes(needle)) continue;

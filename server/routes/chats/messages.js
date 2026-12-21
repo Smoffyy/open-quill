@@ -1,10 +1,10 @@
 import { db, uid, now, tx } from '../../db.js';
 import { authMiddleware } from '../../auth.js';
 import { requirePermission } from '../../lib/authz/middleware.js';
-import { stripToolSyntax } from '../../lib/history.js';
-import { ensureChain, childrenOf, activePath, leafUnder, sortedMsgs } from '../../lib/tree.js';
-import { copyArtifacts } from '../../lib/artifacts.js';
-import { copyUpload } from '../../lib/uploads.js';
+import { stripToolSyntax } from '../../lib/context/history.js';
+import { ensureChain, childrenOf, activePath, leafUnder, sortedMsgs } from '../../lib/chats/tree.js';
+import { copyArtifacts } from '../../lib/files/artifacts.js';
+import { copyUpload } from '../../lib/files/uploads.js';
 import { access } from '../../lib/authz/acl.js';
 
 const PREVIEW_MAX = 140;

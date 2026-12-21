@@ -6,9 +6,9 @@ import { requirePermission } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
 import { access, atLeast, sharedWith, forgetResource } from '../lib/authz/acl.js';
 import * as sandbox from '../sandbox.js';
-import * as projectfiles from '../lib/projectfiles.js';
-import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText, copyFiles } from '../lib/workspacefiles.js';
-import { NOTES_MAX } from '../lib/projecttools.js';
+import * as projectfiles from '../lib/projects/projectfiles.js';
+import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText, copyFiles } from '../lib/files/workspacefiles.js';
+import { NOTES_MAX } from '../lib/projects/projecttools.js';
 
 function projectAt(req, res, needed = 'view') {
   const r = access(req.user, 'project', req.params.id, needed);

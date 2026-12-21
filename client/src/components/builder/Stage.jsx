@@ -8,17 +8,6 @@ import { notify } from '../../lib/notify.js';
 import { MODEL_WEAVE } from '../../lib/brand.js';
 import { DotsV, Ghost, Info, Gauge, X } from '../ui/icons.jsx';
 
-/* Most of an interface only exists while something is happening. There are no
-   messages until someone sends one, no chats in a new workspace, no menu until
-   someone opens it, and no warning banner until something breaks. None of that
-   can be styled if it is never on screen.
-
-   So build mode fills the gaps. Regions that are empty get sample content, and
-   the picker in the top bar puts any one-off surface on the canvas on demand.
-   Nothing here is a mock-up: the sample conversation mounts the real Message
-   component, and every window and menu is the app's own, opened the way a
-   person would open it. What an admin styles is what ships. */
-
 const SAMPLE_USER = 'Can you summarise the release notes and show me the config?';
 
 const SAMPLE_ASSISTANT = `# Release 27.1
@@ -112,8 +101,6 @@ export const STAGES = [
 
 export const STAGE_BY_ID = STAGES.reduce((m, x) => { m[x.id] = x; return m; }, { __proto__: null });
 
-// Build mode swallows real clicks so that clicking the app selects rather than
-// activates. A stage opening a menu is not a real click, and says so.
 function passthroughClick(sel) {
   const el = document.querySelector(sel);
   if (!el) return false;
@@ -135,17 +122,11 @@ export function openStage(id) {
   return false;
 }
 
-/* Escape is what the app itself listens for, so one key closes whichever window
-   or menu the last stage opened without the builder tracking which it was. It
-   has to be aimed, though: a focus-trapped window listens on its own root, and
-   an event dispatched at the document never travels down into it. */
 export function closeStage() {
   const roots = new Set([document.activeElement, ...document.querySelectorAll(ESCAPABLE), document, window]);
   for (const root of roots) {
     root?.dispatchEvent?.(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   }
-  // Not every window listens for Escape; the ones that do not close when their
-  // scrim is pressed, which is the other thing a person would do.
   for (const scrim of document.querySelectorAll('.overlay')) {
     const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window });
     ev.oqPass = true;
@@ -155,10 +136,6 @@ export function closeStage() {
 
 const ESCAPABLE = '.overlay, .modal, .cmdk, .popover, .lightbox, [role="dialog"]';
 
-/* A portal host that waits for its element to exist, since the sidebar and the
-   canvas mount on their own schedule and a stage can be picked before either is
-   ready. With `before`, sample content lands where the real thing would sit
-   rather than at the end of its parent. */
 function useHost(sel, before) {
   const [host, setHost] = useState(null);
   useEffect(() => {
@@ -179,9 +156,6 @@ function useHost(sel, before) {
   return host;
 }
 
-/* Whether a region is still empty, watched rather than read once. Sample rows
-   are the same markup as real ones, so a plain query would see the sample and
-   conclude the region had filled up, then take it away again. */
 function useAbsent(parentSel, childSel) {
   const [absent, setAbsent] = useState(true);
   useEffect(() => {
@@ -254,8 +228,6 @@ function SampleThread() {
     </div>, host);
 }
 
-/* The one-off pieces, gathered where they can be reached. Each is the markup
-   the app itself renders, so styling one here styles it everywhere. */
 function SampleStates() {
   const host = useHost('.main');
   useEffect(() => {
@@ -299,8 +271,6 @@ function SampleStates() {
     </div>, host);
 }
 
-// The composer only grows an attachment row once a file is picked, so build
-// mode supplies one when there is none.
 function SampleAttachment() {
   const host = useHost('.composer', '.composer-bar');
   const empty = useAbsent('.composer', '.attach-row:not([data-oq-sample])');

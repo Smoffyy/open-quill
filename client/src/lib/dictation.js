@@ -13,9 +13,6 @@ export function useDictation({ sttEngine, valueRef, onChange }) {
   const streamRef = useRef(null);
   const disposedRef = useRef(false);
 
-  // The microphone is held by the MediaStream, not by the recorder, so every path out of
-  // dictation has to release the tracks. Leaving it to onstop alone kept the mic light on
-  // whenever the recorder failed to construct or the composer unmounted mid-getUserMedia.
   function releaseStream() {
     const s = streamRef.current;
     streamRef.current = null;
@@ -67,7 +64,6 @@ export function useDictation({ sttEngine, valueRef, onChange }) {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch { warn(t('Microphone access denied.')); return; }
     streamRef.current = stream;
-    // The await above can outlive the component; without this the mic stays open for good.
     if (disposedRef.current) { releaseStream(); return; }
     try {
       const mr = new MediaRecorder(stream);

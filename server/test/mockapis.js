@@ -122,9 +122,6 @@ export function validateAnthropic(body, issued) {
 const strip = (v) => JSON.stringify(v, (k, x) => (k === 'cache_control' ? undefined : x));
 const systemText = (s) => (Array.isArray(s) ? s.map(b => b.text).join('\n\n') : (s || ''));
 
-// Prompt caching as the API applies it: a prefix written by one request is read back by
-// a later request that starts with the same bytes. Segments are the tool list, the
-// system prompt and each message, in render order.
 export function simulateCache(body, store) {
   const segs = [strip(body.tools || []), systemText(body.system), ...body.messages.map(strip)];
   const keys = segs.map((_, i) => strip(segs.slice(0, i + 1)));

@@ -153,10 +153,6 @@ export function makeToolTextFilter(onText, onCalls, isAllowed) {
     }
   };
 
-  // While a call body is open and only its closing marker can change anything, new
-  // chunks are parked instead of appended. Growing one string and searching it on
-  // every token copies the whole body each time; a 200 KB file streamed as a text
-  // call cost about a second of blocked server per call.
   let parked = [];
   let tail = '';
   const unpark = () => { if (parked.length) { buf += parked.join(''); parked = []; } };
@@ -190,13 +186,6 @@ export function makeEmitter(model, onEvent, onCalls, isAllowed) {
     onEvent({ type: 'reasoning', text });
   }, onCalls, isAllowed);
 
-  // `inThink` only ever learns about thinking that arrived as content. A provider
-  // that streams the thought through reasoning_content and then closes it with a
-  // literal tag on the content channel leaves that tag with nothing to consume it,
-  // and it is printed as the first line of the answer. llama.cpp does exactly that
-  // when a thinking budget forces the thought shut. The tag is swallowed only at
-  // the very start of the answer and only once thinking has actually happened, so
-  // an answer that legitimately talks about a closing think tag is untouched.
   const orphanClose = () => sawReasoning && !contentStarted && !inThink;
 
   const emitContent = (raw) => {

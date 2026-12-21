@@ -3,9 +3,9 @@ import { authMiddleware } from '../auth.js';
 import { requirePermission, DENIED } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
 import { access, atLeast, sharedWith, forgetResource } from '../lib/authz/acl.js';
-import * as userskills from '../lib/userskills.js';
-import * as workspaceSkills from '../lib/workspaceskills.js';
-import { buildSkillFile, skillLines, CONTENT_MAX } from '../lib/skillfile.js';
+import * as userskills from '../lib/skills/userskills.js';
+import * as workspaceSkills from '../lib/skills/workspaceskills.js';
+import { buildSkillFile, skillLines, CONTENT_MAX } from '../lib/skills/skillfile.js';
 
 const WORKSPACE = 'Workspace';
 

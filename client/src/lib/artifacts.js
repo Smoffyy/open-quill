@@ -10,10 +10,6 @@ export const EXT_COLOR = { __proto__: null, py: '#4b8bf4', js: '#e6b73a', jsx: '
 
 export function baseName(p) { return String(p == null ? '' : p).split('/').pop(); }
 
-// A name with no dot has no extension. Splitting on '.' and taking the last part
-// turns `Makefile` into the extension "makefile", which then renders as a MAKE
-// file type and colours the icon by a language that does not exist. A leading
-// dot is part of the name too, so `.gitignore` has no extension either.
 export function extOf(p) {
   const b = baseName(p);
   const i = b.lastIndexOf('.');
@@ -27,14 +23,9 @@ export function fmtSize(n) {
   return (n / 1048576).toFixed(1) + ' MB';
 }
 
-// The one HTML escaper in the client. Everything that hands a string to
-// dangerouslySetInnerHTML goes through here, so there is a single place to audit.
-// Quotes are deliberately left alone: the output is only ever element text, never an
-// attribute value, and escaping them would show &quot; inside code blocks.
 const HTML_ESC = { __proto__: null, '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 export function escHtml(s) { return String(s).replace(/[&<>]/g, c => HTML_ESC[c]); }
 
-// rough line diff (LCS); bails out if the file is too big
 export function diffLines(a, b) {
   const n = a.length, m = b.length;
   if (n * m > 4000000) return null;
@@ -120,9 +111,6 @@ export function markLine(text, matches, activeGid) {
   return out;
 }
 
-// Folder nodes are keyed by a path segment that comes from the model, so the
-// children live in a Map rather than an object — a directory literally named
-// "constructor" or "__proto__" is a legal sandbox path.
 function dirNode(name, path) { return { name, path, dirs: new Map(), files: [] }; }
 
 function sortNode(node) {
@@ -132,9 +120,6 @@ function sortNode(node) {
   return node;
 }
 
-// A directory that only ever holds one directory is rendered as one row
-// ("src/utils/text") instead of three. Deep scaffolding is common in generated
-// projects and three chevrons to reach one file is all cost and no information.
 function compactNode(node) {
   for (const [key, child] of [...node.dirs.entries()]) {
     let merged = compactNode(child);
@@ -169,15 +154,11 @@ export function countFiles(node) {
   return n;
 }
 
-// Every folder path in a tree, so a caller can expand or collapse all of them
-// without walking the structure itself.
 export function allDirPaths(node, out = []) {
   for (const d of node.dirs.values()) { out.push(d.path); allDirPaths(d, out); }
   return out;
 }
 
-// The folder paths that must be open for `path` to be on screen. Used to reveal
-// the file the assistant is writing without disturbing the rest of the tree.
 export function ancestorDirs(path) {
   const parts = String(path || '').split('/').filter(Boolean);
   const out = [];

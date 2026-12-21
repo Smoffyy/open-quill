@@ -53,9 +53,6 @@ const BREAKPOINTS = [
   { id: 'mobile', label: t('Mobile'), hint: t('640px and below') }
 ];
 
-// The style keys each panel owns. States and breakpoints reuse the same panels
-// with a narrower set, which is what keeps five state tabs from feeling like
-// five separate inspectors.
 const STATE_PANELS = ['color', 'border', 'effects'];
 
 function findOrderItem(id) {
@@ -66,10 +63,6 @@ function findOrderItem(id) {
   return null;
 }
 
-/* What the element is actually rendering right now, read off the live DOM. It
-   is shown in the controls so an admin edits from the real numbers instead of
-   from an empty box, but it is never written to the document: an untouched
-   property has to stay untouched, or "reset" would mean nothing. */
 const COMPUTED_KEYS = [
   'display', 'position', 'top', 'left', 'flexDirection', 'justifyContent', 'alignItems', 'flexWrap', 'flexGrow', 'gap', 'gridTemplateColumns',
   'width', 'minWidth', 'maxWidth', 'height', 'minHeight',
@@ -82,7 +75,6 @@ const COMPUTED_KEYS = [
   'boxShadow', 'backdropFilter', 'filter', 'transform', 'transition', 'cursor'
 ];
 
-// Values a control is better off leaving blank than parroting back.
 const EMPTY_COMPUTED = new Set(['none', 'normal', 'auto', 'rgba(0, 0, 0, 0)', 'matrix(1, 0, 0, 1, 0, 0)', '0s', 'all 0s ease 0s']);
 
 function useComputed(selection, doc) {
@@ -100,7 +92,6 @@ function useComputed(selection, doc) {
       if (v == null || v === '' || EMPTY_COMPUTED.has(v)) continue;
       out[key] = String(v);
     }
-    // The inspector calls it textDecoration; the browser reports the long name.
     if (out.textDecorationLine) out.textDecoration = out.textDecorationLine;
     return out;
   }, [selection, doc]);
@@ -148,8 +139,6 @@ export default function Inspector({ selection, onSelect }) {
   const style = getPath(doc, path) || {};
   const scoped = (tab === 'states' && state) || (tab === 'responsive' && bp);
 
-  // Naming the property being written is what lets a slider drag collapse into a
-  // single undo step instead of one per pixel.
   const stroke = (key) => path.join('.') + '.' + key;
   const set = (key, value) => apply(d => setPath(d, [...path, key], value), { coalesce: stroke(key) });
   const setSides = (prefix) => (v) => apply(d => {
@@ -159,8 +148,6 @@ export default function Inspector({ selection, onSelect }) {
     return d;
   }, { coalesce: stroke(prefix) });
   const has = (key) => style[key] != null && style[key] !== '';
-  // Only the element's own tab shows live values; a hover or breakpoint override
-  // has no separate computed form to read.
   const base = (key) => (scoped ? '' : computed[key] || '');
   const baseSides = (prefix) => (scoped ? undefined : sidesOf(computed, prefix));
   const clear = (key) => () => set(key, '');
@@ -456,8 +443,6 @@ export default function Inspector({ selection, onSelect }) {
   );
 }
 
-/* ---------- content ---------- */
-
 function ContentPanel({ id, meta, cfg }) {
   const { apply } = useTheme();
   const keys = meta?.content || [];
@@ -503,8 +488,6 @@ export function PlaceholderChips({ onPick }) {
   );
 }
 
-/* ---------- advanced ---------- */
-
 function Advanced({ style, onSet }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState('');
@@ -534,8 +517,6 @@ function Advanced({ style, onSet }) {
     </Group>
   );
 }
-
-/* ---------- inserted nodes ---------- */
 
 function NodeInspector({ slot, node, onSelect }) {
   const { apply } = useTheme();

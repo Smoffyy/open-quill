@@ -4,11 +4,6 @@ import { useDismiss } from './dismiss.js';
 export const MENU_EDGE = 8;
 export const MENU_GAP = 6;
 
-// A scroll anywhere else means the anchor has moved, so the menu closes rather than trying
-// to follow it. A scroll *inside* the menu is the opposite: once the height is capped the
-// menu is its own scroll container, and closing on that made the cap unusable — the list
-// vanished the moment you tried to reach the items it had scrolled out of view. The scroll
-// listener is capture-phase on window, so it sees those inner scrolls too and must skip them.
 export function scrollInsideMenu(menu, target) {
   if (!menu || !target) return false;
   if (menu === target) return true;

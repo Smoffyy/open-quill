@@ -10,23 +10,9 @@ const NEAR_VIEWPORT = '900px';
 function CodeBlock({ lang, code }) {
   const [copied, setCopied] = useState(false);
   const hlVersion = useSyncExternalStore(subscribeHljs, hljsVersion, hljsVersion);
-  // Whether this block has been asked to highlight yet. A thread can hold
-  // hundreds of them and only the ones near the viewport are worth the work, so
-  // the first pass is still gated; after that the gate stays open.
   const [near, setNear] = useState(false);
   const preRef = useRef(null);
 
-  // Highlighted while rendering rather than afterwards. Held in state, the block
-  // was a flush behind its own text and grew in a later commit than the one that
-  // added the line, which moved everything under it. Computed in an effect
-  // instead, the line painted plain and was coloured on the next commit, so the
-  // highlighting flashed once per flush. Doing it here is one render, one paint,
-  // with the right height and the right colours in the same frame.
-  //
-  // The module's cache is skipped on purpose: a block that is still being
-  // written would otherwise leave one entry per flush behind it and evict every
-  // other block in the thread. This memo is the cache that matters, and it lasts
-  // as long as the block is mounted.
   const html = useMemo(
     () => (near ? highlight(code, lang, { cache: false }) : escHtml(code)),
     [near, code, lang, hlVersion]

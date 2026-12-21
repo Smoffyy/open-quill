@@ -3,9 +3,6 @@ import { createSocketClient, socketUrl } from './wsclient.js';
 
 export { retryDelay } from './wsclient.js';
 
-// Thin React binding over createSocketClient: the lifecycle lives there, this
-// only keeps one client per mount and reads the latest callbacks through refs so
-// the socket is never torn down just because a parent re-rendered.
 export function useSocket({ onMessage, shouldReconnect }) {
   const msgRef = useRef(onMessage);
   const liveRef = useRef(shouldReconnect);

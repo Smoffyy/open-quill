@@ -1,9 +1,6 @@
 import { useTheme } from '../../lib/theme/store.jsx';
 import { fillPlaceholders } from '../../lib/theme/schema.js';
 
-// The one place a builder-authored node reaches the running app. Every type is
-// rendered by this switch, so a document can only ever produce markup the app
-// already knows how to draw. Nothing here interprets HTML.
 function Node({ node, vars }) {
   const text = fillPlaceholders(node.props?.text || '', vars);
   const style = node.style || undefined;
@@ -26,7 +23,6 @@ function Node({ node, vars }) {
       return <div {...common}><div className="oq-node-note">{text}</div></div>;
     case 'image': {
       const src = node.props?.src || '';
-      // Only same-origin images: everything this app serves comes from here.
       if (!src || /^[a-z]+:/i.test(src)) return null;
       return <div {...common}><img className="oq-node-img" src={src} alt={node.props?.alt || ''} /></div>;
     }

@@ -91,8 +91,6 @@ export function nearestStep(steps, value) {
   return best;
 }
 
-// "300" reads as a number; "low" does not. Used by the editor to decide whether a
-// range slider is even offered for what the admin has typed.
 export const allNumeric = (values) =>
   values.length > 0 && values.every(v => v !== '' && Number.isFinite(Number(v)));
 
@@ -169,10 +167,6 @@ export function resolveKwargValues(defs, requested, advanced = false) {
   return out;
 }
 
-// A gate hides the control without taking its value away: unlike parentId, which
-// makes a kwarg fully derived, a gated kwarg keeps its own control and simply does
-// not appear while the gate is shut. Whether it is still sent is `sendWhenHidden`,
-// exactly as for an admin-hidden one.
 export function gateOpen(defs, values, def) {
   if (!def || !def.showIf || !def.showIf.id) return true;
   const src = (Array.isArray(defs) ? defs : []).find(d => d.id === def.showIf.id);

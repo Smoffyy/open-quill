@@ -164,7 +164,7 @@ function ModelIcon({ m, set }) {
     try {
       const { url } = await api.upload(file);
       set('docsIcon', url);
-    } catch { /* the button title reports the state */ }
+    } catch {  }
     finally { setBusy(false); }
   };
   return (

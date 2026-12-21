@@ -1,17 +1,3 @@
-// Integration tests: the real server, started the way it starts in production.
-//
-// These exist because of a regression that 128 unit tests could not see. The CSRF guard
-// compared the Origin header against the Host header, which is correct until something
-// proxies — and Vite's dev proxy rewrites Host while forwarding Origin untouched. Every
-// state-changing request from the real UI was refused, so under `npm run dev` nothing
-// could be sent, nothing could be logged out, and the websocket never opened. The app
-// rendered perfectly and every button did nothing.
-//
-// Nothing in a unit test starts a server, so nothing caught it. These do: the assertions
-// below use the exact header shapes a browser produces, direct and behind a dev proxy.
-//
-// The server runs as a child process against a throwaway database, so this exercises the
-// real entry point — middleware order, static mounting, websocket attach and all.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { presetById } from '../lib/presets.js';
+import { presetById } from '../lib/shared/presets.js';
 
 const SERVER_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DB_NAME = 'oqhttptest';
@@ -38,8 +24,6 @@ let PORT = 0;
 let ORIGIN = '';
 let cookie = '';
 
-// The shape Vite's dev proxy produces: it rewrites Host to the backend and forwards the
-// browser's Origin unchanged, so the two disagree. This is the regression.
 const DEV_PROXY_ORIGIN = 'http://localhost:5173';
 
 function freePort() {
@@ -64,8 +48,6 @@ function request(method, pathname, opts = {}) {
     payload = opts.raw;
     headers['Content-Length'] = payload.length;
   }
-  // Origin and Sec-Fetch-Site are forbidden header names in a browser, which is the point:
-  // only the browser may set them. node:http lets us reproduce exactly what it would send.
   if (opts.origin !== undefined) headers.Origin = opts.origin;
   if (opts.secFetchSite !== undefined) headers['Sec-Fetch-Site'] = opts.secFetchSite;
   if (opts.cookie) headers.Cookie = opts.cookie;
@@ -88,7 +70,6 @@ function request(method, pathname, opts = {}) {
   });
 }
 
-// A request shaped the way a browser on this origin would send it.
 const browser = (method, pathname, opts = {}) =>
   request(method, pathname, { origin: ORIGIN, secFetchSite: 'same-origin', cookie, ...opts });
 
@@ -103,7 +84,6 @@ function handshake(headers, pathname = '/ws') {
   });
 }
 
-// Opens a socket and resolves with the frames it receives after `send`.
 const SESSION_FRAMES = new Set(['hello', 'presence']);
 
 function exchange(headers, send, { frames = 1, timeoutMs = 8000 } = {}) {
@@ -147,15 +127,10 @@ function startServer() {
   });
 }
 
-// Windows keeps the database file locked until the child has actually gone, and kill() only
-// asks. Wait for the exit, then retry the removal rather than racing it.
 function removeDb() {
   fs.rmSync(DB_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }
 
-// Listening is not the same as answering: anything that blocks the event loop during
-// startup leaves the port open and every request queued behind it. Wait for a real
-// response, and remember how long it took so the test below can hold that line.
 async function waitForReady() {
   const started = Date.now();
   const deadline = started + START_TIMEOUT_MS;
@@ -176,8 +151,6 @@ before(async () => {
   child = await startServer();
   readyMs = await waitForReady();
 
-  // The first account created on a fresh database becomes the owner, and only with the
-  // setup token the server prints while no owner exists.
   const blind = await request('POST', '/api/auth/register', {
     origin: ORIGIN, secFetchSite: 'same-origin', body: { email: EMAIL, password: PASSWORD }
   });
@@ -200,10 +173,6 @@ after(async () => {
   removeDb();
 });
 
-// The regression this guards: host detection ran synchronously on the main thread right
-// after listen, so a machine with a full toolchain installed could not answer anything for
-// as long as it took to spawn every probe. CI has more runtimes than a laptop and blew past
-// the 15s request timeout. Detection now runs in a worker, so this should be immediate.
 test('the server answers as soon as it is listening', () => {
   assert.ok(readyMs < 10000, `server took ${readyMs}ms to answer its first request; startup must not block the event loop`);
 });
@@ -223,12 +192,10 @@ test('the app answers and serves its policy header', async () => {
   assert.equal(ctx.headers['content-security-policy'], undefined, 'the policy is for documents, not the JSON API');
   assert.equal(ctx.headers['cache-control'], 'no-store', 'authenticated JSON must not be cached');
   assert.equal(ctx.json.firstRun, false);
-  // deliberately limited to branding plus what the sign-in screen needs
   assert.deepEqual(Object.keys(ctx.json).sort(), ['appFont', 'appIcon', 'appName', 'firstRun', 'ldap', 'providers', 'signup', 'uiPreset']);
 });
 
 test('a browser on this origin can complete the whole sign-in loop', async () => {
-  // This is the loop that silently broke: every step here is a state-changing request.
   assert.equal((await request('GET', '/api/me')).status, 401, 'no cookie, no session');
   assert.equal((await browser('GET', '/api/me')).status, 200);
 
@@ -240,7 +207,6 @@ test('a browser on this origin can complete the whole sign-in loop', async () =>
   assert.equal(login.status, 200);
   const fresh = String(login.headers['set-cookie']?.[0] || '').split(';')[0];
 
-  // logout is the request the user reported as dead, and it must actually revoke
   assert.equal((await browser('POST', '/api/auth/logout', { cookie: fresh })).status, 200);
   assert.equal((await browser('GET', '/api/me', { cookie: fresh })).status, 401, 'the revoked session is gone');
   assert.equal((await browser('GET', '/api/me')).status, 200, 'other sessions survive');
@@ -254,14 +220,11 @@ test('signing in never creates an account', async () => {
 });
 
 test('writes behind a dev proxy are allowed', async () => {
-  // THE regression. The proxy rewrites Host to this server while forwarding the browser's
-  // Origin, so Origin and Host disagree and comparing them refuses the request.
   const viaProxy = await request('POST', '/api/chats', {
     origin: DEV_PROXY_ORIGIN, secFetchSite: 'same-origin', cookie, body: {}
   });
   assert.equal(viaProxy.status, 200, 'Sec-Fetch-Site is what makes this work');
 
-  // and the same shape from a browser too old to send that header, over loopback
   const oldBrowser = await request('POST', '/api/chats', { origin: DEV_PROXY_ORIGIN, cookie, body: {} });
   assert.equal(oldBrowser.status, 200, 'loopback-to-loopback fallback');
 });
@@ -279,12 +242,9 @@ test('writes from another site are refused', async () => {
       assert.equal(res.status, 403, `${method} ${label} must be refused`);
     }
   }
-  // the forged writes changed nothing
   assert.notEqual((await browser('GET', '/api/me')).json.user.displayName, 'pwned');
 
-  // reads are not state-changing and must keep working
   assert.equal((await request('GET', '/api/me', { origin: 'https://evil.example', cookie })).status, 200);
-  // and a non-browser caller, which cannot be driven by a hostile page, is unaffected
   assert.equal((await request('GET', '/api/auth/context')).status, 200);
 });
 
@@ -293,8 +253,6 @@ test('the websocket refuses connections it should', async () => {
   assert.equal((await handshake({ Cookie: cookie, Origin: DEV_PROXY_ORIGIN, 'Sec-Fetch-Site': 'same-origin' })).open, true, 'behind a dev proxy');
   assert.equal((await handshake({ Cookie: cookie, Origin: DEV_PROXY_ORIGIN })).open, true, 'dev proxy, no Sec-Fetch-Site');
 
-  // Cross-site websocket hijacking: SameSite does not reliably cover the handshake, so
-  // without the origin check a hostile page could open this and read the whole stream.
   assert.equal((await handshake({ Cookie: cookie, Origin: 'https://evil.example' })).status, 403);
   assert.equal((await handshake({ Cookie: cookie, Origin: 'null' })).status, 403);
   assert.equal((await handshake({ Origin: ORIGIN })).status, 401, 'no session');
@@ -302,12 +260,43 @@ test('the websocket refuses connections it should', async () => {
 });
 
 test('a message sent on the socket is answered', async () => {
-  // The user-visible symptom of the regression was a send button that did nothing, so
-  // assert the pipeline replies rather than just that the socket opened.
   const frames = await exchange({ Cookie: cookie, Origin: ORIGIN }, { type: 'chat', chatId: 'no-such-chat', modelId: 'no-such-model', content: 'hello' });
   assert.ok(frames.length, 'the server answered');
   assert.equal(frames[0].type, 'error');
   assert.match(frames[0].error, /Invalid chat or model/);
+});
+
+test('health answers without a session, names every check and gives no detail', async () => {
+  for (const route of ['/health', '/api/health']) {
+    const r = await request('GET', route);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers['cache-control'], 'no-store');
+    assert.equal(r.json.status, 'ok');
+    assert.deepEqual(Object.keys(r.json.checks).sort(), ['api', 'database', 'interface', 'storage', 'websocket']);
+    for (const state of Object.values(r.json.checks)) assert.ok(['ok', 'skipped'].includes(state), route + ' reports a bare status');
+  }
+  assert.equal((await request('GET', '/api/admin/health')).status, 401, 'the detailed report needs a session');
+  const detail = await browser('GET', '/api/admin/health');
+  assert.equal(detail.status, 200);
+  assert.equal(detail.json.checks.database.status, 'ok');
+  assert.ok(detail.json.version && detail.json.uptimeMs >= 0);
+  assert.ok(Array.isArray(detail.json.providers) && Array.isArray(detail.json.mcp));
+  assert.ok(detail.json.eventLoop.utilization >= 0 && detail.json.eventLoop.utilization <= 1);
+});
+
+test('a malformed request body is answered as the caller\'s mistake, not a server fault', async () => {
+  const bad = await browser('POST', '/api/chats', { raw: '{"title": ', headers: { 'Content-Type': 'application/json' } });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.error, 'The request body is not valid JSON.');
+  assert.equal((await request('GET', '/api/auth/context')).status, 200, 'and the server carries on');
+});
+
+test('every refusal on the socket names its chat and ends the turn', async () => {
+  const headers = { Cookie: cookie, Origin: ORIGIN };
+  const incognito = await exchange(headers, { type: 'incognito', modelId: 'no-such-model', messages: [] }, { frames: 2 });
+  assert.deepEqual(incognito.map(f => [f.type, f.chatId]), [['error', 'incognito'], ['done', 'incognito']]);
+  const chat = await exchange(headers, { type: 'chat', chatId: 'no-such-chat', modelId: 'no-such-model', content: 'hello' }, { frames: 2 });
+  assert.deepEqual(chat.map(f => [f.type, f.chatId]), [['error', 'no-such-chat'], ['done', 'no-such-chat']]);
 });
 
 test('malformed frames do not take the socket down', async () => {
@@ -315,7 +304,6 @@ test('malformed frames do not take the socket down', async () => {
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { Cookie: cookie, Origin: ORIGIN } });
   await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
   for (const j of junk) ws.send(j);
-  // a well-formed frame still gets a reply afterwards
   const reply = await new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), 6000);
     ws.on('message', (raw) => {
@@ -348,7 +336,6 @@ test('profile input is validated rather than stored as sent', async () => {
   assert.deepEqual(ok.json.user.prefs, { theme: 'dark' });
 });
 
-// Express 5 leaves req.body undefined when nothing parsed one, and handlers read it directly.
 test('an assistant message is edited in place; a user message is refused', async () => {
   const imported = await browser('POST', '/api/chats/import', {
     body: { title: 'edit target', messages: [{ role: 'user', content: 'the question' }, { role: 'assistant', content: 'the first answer' }] }
@@ -482,24 +469,18 @@ test('uploads need a session, except the icon the sign-in screen shows', async (
   const attachment = await uploadFile(browser, 'attachment.png', 'image/png', 'someone else’s file');
   const brand = await uploadFile(browser, 'brand.png', 'image/png', 'the app icon', '/api/admin/upload');
 
-  // Attachments are other people's conversations. Knowing the URL is not authorisation,
-  // and 404 rather than 401 so a signed-out caller cannot even confirm the file exists.
   const anon = await request('GET', attachment);
   assert.equal(anon.status, 404);
   assert.equal((await request('GET', attachment, { cookie })).status, 200, 'its owner still sees it');
 
-  // The sign-in screen shows the app icon to someone who by definition has no session.
   assert.equal((await request('GET', brand)).status, 404, 'not public until it is the icon');
   const set = await browser('PATCH', '/api/admin/app-config', { body: { appIcon: brand } });
   assert.equal(set.status, 200);
-  // An admin edit only stages the value, so the icon is not public on the strength
-  // of a draft: it has to be published first.
   assert.equal((await request('GET', brand)).status, 404, 'a staged icon is still private');
   assert.equal((await browser('POST', '/api/admin/changes/publish', { body: {} })).status, 200);
   assert.equal((await request('GET', brand)).status, 200, 'now the login screen can load it');
   assert.equal((await request('GET', attachment)).status, 404, 'and only that one file');
 
-  // the exemption follows the setting rather than being latched on first use
   await browser('PATCH', '/api/admin/app-config', { body: { appIcon: '' } });
   await browser('POST', '/api/admin/changes/publish', { body: {} });
   assert.equal((await request('GET', brand)).status, 404, 'unset the icon and it is private again');
@@ -550,7 +531,6 @@ test('reference files read any text extension, convert documents and accept dotf
 });
 
 test('admin edits stage until they are published', async () => {
-  // Staged: the panel reads its own draft back, but nothing live has moved yet.
   await browser('PATCH', '/api/admin/settings', { body: { voiceMicEnabled: true } });
   const staged = await browser('GET', '/api/admin/settings');
   assert.equal(staged.json.voiceMicEnabled, true, 'the panel sees its own draft');
@@ -561,8 +541,6 @@ test('admin edits stage until they are published', async () => {
   assert.equal(mic.after, '1');
   assert.deepEqual(mic.authors.map(a => a.id), [(await browser('GET', '/api/me')).json.user.id], 'and attributed to the admin who made it');
 
-  // The admin previews their own draft; the published value is what everyone else
-  // reads, which the public app-icon test above exercises from a signed-out caller.
   await browser('PATCH', '/api/admin/app-config', { body: { appName: 'Staged Name' } });
   assert.equal((await browser('GET', '/api/app-config')).json.appName, 'Staged Name', 'an admin previews the draft');
 
@@ -1082,7 +1060,6 @@ test('release metadata is served to members only', async () => {
   assert.ok(rel.json.version.startsWith(rel.json.line), 'and that folder is one this version resolves to');
   assert.equal(typeof rel.json.notes, 'string');
 
-  // the notes are the reason this moved off /api/app-config, which every page load fetches
   const cfg = await browser('GET', '/api/app-config');
   assert.equal(cfg.status, 200);
   assert.ok(!('uiVersionDesc' in cfg.json), 'release notes no longer ride along on every config fetch');
@@ -2094,7 +2071,7 @@ test('sharing hands out exactly the granted level, and nobody reaches what was n
 });
 
 test('two-factor sign-in is a sealed challenge that cannot be skipped, replayed or reused', async () => {
-  const { totpCode } = await import('../lib/totp.js');
+  const { totpCode } = await import('../lib/identity/totp.js');
   const cookieNamed = (res, name) => (res.headers['set-cookie'] || []).map(c => c.split(';')[0]).find(c => c.startsWith(name + '='));
   const sam = await joinAs('mfa-user@example.com');
   const S = as(sam);

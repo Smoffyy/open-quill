@@ -9,17 +9,12 @@ import { oledLevel } from '../../lib/oled.js';
 import { STATUS_DELAY_SECS } from '../../lib/status.js';
 import { notifySupported, notifyPermission, requestNotifyPermission } from '../../lib/notify.js';
 
-// No zero stop: "no reveal at all" is the Instant *style*, so offering it here
-// too would be the same state reachable two ways. A pref already stored as 0
-// still works and surfaces as its own chip below.
 const REVEAL_STOPS = [
   { v: 15, label: tk('Fast') },
   { v: 40, label: tk('Normal') },
   { v: 70, label: tk('Relaxed') },
 ];
 
-// Adding a style is one entry here plus one in REVEAL_STYLES; removing one is
-// safe on its own, since resolveReveal falls a retired value back to the default.
 const REVEAL_STYLE_OPTS = [
   { v: 'instant', label: tk('Instant'), note: tk('Text appears the moment it arrives.') },
   { v: 'modern', label: tk('Modern'), note: tk('Words fade in as they arrive.') },

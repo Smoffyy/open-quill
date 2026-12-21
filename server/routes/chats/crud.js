@@ -3,11 +3,11 @@ import { authMiddleware } from '../../auth.js';
 import { requirePermission, DENIED } from '../../lib/authz/middleware.js';
 import { can } from '../../lib/authz/effective.js';
 import * as sandbox from '../../sandbox.js';
-import { attachmentUrlsOf, purgeUnreferencedUploads } from '../../lib/uploads.js';
+import { attachmentUrlsOf, purgeUnreferencedUploads } from '../../lib/files/uploads.js';
 import { stopTurn } from '../../lib/ws/index.js';
-import { cleanTags } from '../../lib/chattags.js';
-import { removeArtifacts } from '../../lib/artifacts.js';
-import { forgetChats } from '../../lib/quality.js';
+import { cleanTags } from '../../lib/chats/chattags.js';
+import { removeArtifacts } from '../../lib/files/artifacts.js';
+import { forgetChats } from '../../lib/evals/quality.js';
 import { levelOf, ownsUpload, forgetResource } from '../../lib/authz/acl.js';
 
 const MAX_PINS = 40;

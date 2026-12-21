@@ -1,7 +1,3 @@
-// MCP connector tests against a real stdio pipe and a real HTTP socket, running the
-// shipped client. They hold two regressions: a mistyped stdio command used to wait out the
-// 15s initialize timeout and blame a "timeout", and `notifications/initialized` had no
-// timeout at all, so a silent HTTP server hung the connect request forever.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,8 +10,6 @@ import { fileURLToPath } from 'node:url';
 const SERVER_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DB_DIR = path.join(SERVER_ROOT, 'data', 'databases', 'oqmcptest');
 
-// Kept in a temp file, not under test/: `node --test` runs every script in a directory
-// named test, and this one blocks on stdin. MODE picks the failure to reproduce.
 const FIXTURE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'oq-mcp-')), 'stdio.mjs');
 fs.writeFileSync(FIXTURE, String.raw`
 const M = process.argv[2] || '', out = o => process.stdout.write(JSON.stringify(o) + '\n');
@@ -41,17 +35,15 @@ process.stdin.on('data', c => {
 });
 `);
 
-// Set before the graph that opens the database loads, so these never touch real data; each
 process.env.OPEN_QUILL_DB = 'oqmcptest';
 fs.rmSync(DB_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 const { db, uid, setSetting, closeDb } = await import('../db.js');
-const { installEgressGuard } = await import('../lib/egress.js');
-const mcp = await import('../lib/mcp.js');
+const { installEgressGuard } = await import('../lib/net/egress.js');
+const mcp = await import('../lib/mcp/index.js');
 
 const NODE = process.execPath;
 const TOKEN = 'Authorization: Bearer fixture-token';
 let httpServer, httpPort, seen = [];
-// Flipped on to swallow `notifications/initialized`, the shape that used to hang connect.
 let mute = false;
 
 function startHttp() {
@@ -96,8 +88,6 @@ const remote = (name, headers, userId) => mcp.create({ name, transport: 'http', 
 const user = (email) => { const id = uid(); db.users.insert({ id, email, created_at: Date.now() }); return id; };
 
 before(async () => {
-  // The guard the real entry point installs; without it the public-url test below would
-  // only be measuring whether DNS happened to resolve.
   installEgressGuard();
   await startHttp();
   setSetting('mcp_servers', []);
@@ -136,8 +126,6 @@ test('a stdio server connects, advertises its tools and runs them', async () => 
 
   const names = mcp.toolSchemas().map(s => s.function.name);
   assert.ok(names.includes(`mcp_${sv.slug}_echo`), names.join(','));
-  // Advertised names are capped at 64 characters, so a long one must still resolve back
-  // or the model is handed a name it cannot call.
   assert.ok(names.every(n => n.length <= 64));
   for (const n of names) assert.equal(mcp.isMcpTool(n), true, `${n} is advertised but does not resolve`);
   const echo = mcp.toolSchemas().find(s => s.function.name === `mcp_${sv.slug}_echo`);
@@ -147,7 +135,6 @@ test('a stdio server connects, advertises its tools and runs them', async () => 
 
   const ok = await mcp.execTool({ tool: `mcp_${sv.slug}_echo`, text: 'hi' });
   assert.equal(ok.ok, true, ok.error);
-  // `tool` is this app's routing key, not one of the server's arguments.
   assert.equal(ok.content, 'echo:{"text":"hi"}');
   assert.deepEqual(Object.keys(mcp.resultPayload({}, ok)).sort(), ['chars', 'ok', 'server']);
 
@@ -169,8 +156,6 @@ test('a stdio server connects, advertises its tools and runs them', async () => 
 });
 
 test('a stdio server that cannot start or dies says so, fast', async () => {
-  // spawn reports ENOENT through 'error' and never emits 'exit'. Swallowing that left
-  // every request to wait out the 15s initialize timeout for what is really a typo.
   const missing = mcp.create({ name: 'Missing', transport: 'stdio', command: 'oq-not-a-real-binary-xyz' }).server;
   let started = Date.now();
   assert.match((await mcp.refreshTools(missing.id)).server.error, /was not found/);
@@ -206,8 +191,6 @@ test('an http server connects with its configured headers and reuses the session
   assert.equal((await mcp.execTool({ tool: `mcp_${sv.slug}_ping` })).ok, true, 'a tool error does not cost the session');
   assert.equal(seen.filter(r => r.method === 'initialize').length, 1, 'initialize runs once, not per call');
   assert.ok(seen.every(r => r.auth === 'Bearer fixture-token'), 'every request carries the configured header');
-  // Required from revision 2025-06-18 on, and it must be the version the server
-  // negotiated rather than the one this client asked for.
   assert.equal(seen[0].protocol, null, 'initialize has nothing to echo yet');
   assert.ok(seen.slice(1).every(r => r.protocol === '2025-06-18' && r.session), JSON.stringify(seen));
   const session = seen[1].session;
@@ -242,8 +225,6 @@ test('a server that never answers the initialized notification still connects', 
   }
 });
 
-// A user's own connectors sit beside the workspace ones in one tool namespace, but a user
-// may only point at an HTTP endpoint: stdio would let anyone run a command on the host.
 test('a user may only add an http server', () => {
   const u = user('stdio@test.local');
   assert.match(mcp.create({ name: 'Sneaky', transport: 'stdio', command: NODE, args: FIXTURE }, u).error, /only add HTTP servers/);
@@ -494,7 +475,7 @@ test('a legacy SSE server is found from its bare address and works', async () =>
 });
 
 test('member servers cannot reach link-local, metadata or this server, and never see response bodies', async () => {
-  const { screenAddress } = await import('../lib/mcpnet.js');
+  const { screenAddress } = await import('../lib/mcp/net.js');
   assert.match(screenAddress('169.254.169.254', 80), /link-local/);
   assert.match(screenAddress('::ffff:169.254.169.254', 80), /link-local/);
   assert.match(screenAddress('fe80::1', 80), /link-local/);
@@ -529,7 +510,7 @@ test('member servers cannot reach link-local, metadata or this server, and never
 });
 
 test('an admin can limit member servers to listed hosts or turn them off', async () => {
-  const { setMemberPolicy, checkMemberUrl } = await import('../lib/mcpnet.js');
+  const { setMemberPolicy, checkMemberUrl } = await import('../lib/mcp/net.js');
   const owner = user('hostlist@example.com');
   const sv = remote('Listed', TOKEN, owner).server;
   try {

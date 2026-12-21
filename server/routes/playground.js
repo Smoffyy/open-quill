@@ -1,11 +1,11 @@
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import { modelProvider, samplingParams } from '../llm/index.js';
-import { resolveProvider } from '../lib/providers.js';
-import { recordUsage } from '../lib/budget.js';
-import { sourceOf, playgroundHistory, sanitizeSuites } from '../lib/playground.js';
-import { resolveRun, prepareRun, runPrepared } from '../lib/playrun.js';
-import { suitesView, saveSuites } from '../lib/evals.js';
+import { resolveProvider } from '../lib/catalog/providers.js';
+import { recordUsage } from '../lib/members/budget.js';
+import { sourceOf, playgroundHistory, sanitizeSuites } from '../lib/evals/playground.js';
+import { resolveRun, prepareRun, runPrepared } from '../lib/evals/playrun.js';
+import { suitesView, saveSuites } from '../lib/evals/evals.js';
 
 function requestSummary(model, messages, source, routed, tools = []) {
   const { spec } = modelProvider(model);

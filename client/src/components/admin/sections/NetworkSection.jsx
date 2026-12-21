@@ -27,8 +27,6 @@ export default function NetworkSection() {
         if (alive.current) setLog(l => l || { entries: [], allowed: 0, blocked: 0 });
       } finally { busy.current = false; }
     }
-    // Polling stops while the tab is hidden: a background admin panel should not
-    // keep asking the server for a log nobody is reading.
     const tick = () => { if (!document.hidden) load(); };
     tick();
     const id = setInterval(tick, POLL_MS);

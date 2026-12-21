@@ -103,7 +103,7 @@ export function usePointerDrag({ onTrack, onEnd, disabled }) {
         from.current = e.clientX;
         moved.current = false;
         setDragging(true);
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture unavailable */ }
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {  }
         if (onTrack) onTrack(e, false);
       },
       onPointerMove: (e) => {

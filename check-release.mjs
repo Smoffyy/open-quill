@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { releaseCandidates, parseManifest } from './server/lib/release.js';
-import { APP_VERSION } from './server/lib/appversion.js';
-import { latestEntry, entryFor } from './server/lib/changelog.js';
+import { releaseCandidates, parseManifest } from './server/lib/core/release.js';
+import { APP_VERSION } from './server/lib/core/appversion.js';
+import { latestEntry, entryFor } from './server/lib/core/changelog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RELEASE_DIR = path.join(__dirname, 'release');

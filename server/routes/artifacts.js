@@ -4,10 +4,10 @@ import { db, now } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import * as sandbox from '../sandbox.js';
-import { workspaceFor } from '../lib/projectfiles.js';
-import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText, freePath } from '../lib/workspacefiles.js';
-import { workspaceOfProject } from '../lib/projectfiles.js';
-import { listArtifacts } from '../lib/artifacts.js';
+import { workspaceFor } from '../lib/projects/projectfiles.js';
+import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText, freePath } from '../lib/files/workspacefiles.js';
+import { workspaceOfProject } from '../lib/projects/projectfiles.js';
+import { listArtifacts } from '../lib/files/artifacts.js';
 import { activeTurn } from '../lib/ws/live.js';
 import { access } from '../lib/authz/acl.js';
 

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { latestEntry } from './server/lib/changelog.js';
+import { latestEntry } from './server/lib/core/changelog.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const entry = latestEntry(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'));

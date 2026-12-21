@@ -127,13 +127,8 @@ function Attachments({ items, pins, onTogglePinFile }) {
 }
 
 const CAPTION_SWAP_MS = 220;
-// Further than this in one step is not a line landing, it is a block appearing.
 const ICON_GLIDE_MAX = 160;
 
-// One state's word fades out where the next one fades in, in place, the way the
-// caption above a reply changes while it is being written. `swapKey` is what
-// counts as a change: the numbers inside a label move constantly and are not a
-// new state.
 function StatusCaption({ swapKey, label, detail }) {
   const [mounted, setMounted] = useState(!!label);
   const [visible, setVisible] = useState(false);
@@ -293,18 +288,6 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
   const pos = model?.iconPosition || 'below';
   const iconRef = useRef(null);
   const iconSlide = useRef(null);
-  // The avatar sits under the reply and is pushed down every time a line lands.
-  // Left alone it would step; a FLIP on each layout change turns the steps into
-  // one continuous glide. The transform still running is folded into the next
-  // start offset, so a push that arrives mid-glide bends the motion instead of
-  // restarting it.
-  //
-  // Only while the thread is standing still, which it is whenever it is not
-  // scrolling after the bottom: a reply that still fits its reserved room, and
-  // equally one the reader has scrolled up from to read. While it is following,
-  // the scroll already carries the avatar down with the text, and a glide on top
-  // of that is two animations for one movement, which reads as a shiver rather
-  // than a slide.
   const glideIcon = React.useCallback(() => {
     const el = iconRef.current;
     if (!el) return;
@@ -313,11 +296,6 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
     iconSlide.current = { top, done: false };
     if (was === null || !el.closest('.thread[data-still]') || el.closest('.msg[data-rb-anim]')) return;
     const delta = was.top - top;
-    // Only a push downwards, and only a small one. A glide is right when the
-    // avatar is the single thing that moved, which is what a line landing at the
-    // end of the reply does to it. A closing fence re-rendering as a code block
-    // moves everything below it at once and can move it upwards; gliding then
-    // has the avatar drift away from the text it belongs to instead of with it.
     if (delta > -0.5 || delta < -ICON_GLIDE_MAX) return;
     const now = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
     el.style.transition = 'none';
@@ -337,10 +315,6 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
     glideIcon();
   }, [pos, streaming, glideIcon, msg.content, msg.reasoning, phase, liveCall, liveCalls]);
 
-  // A code block's highlighting, a lazily loaded image, a tool card opening: all
-  // of them move the avatar without a render of this component, which would
-  // leave the measurement above a whole block out of date and turn the next line
-  // that lands into a jump. Watching the body catches the move where it happens.
   useLayoutEffect(() => {
     const el = iconRef.current;
     if (pos !== 'below' || !streaming || !el || typeof ResizeObserver === 'undefined') return;
@@ -428,9 +402,6 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
   const hasName = !!model?.displayName;
   const showName = !!model?.showName && hasName;
 
-  // Every call the model is currently spelling out, so a step that writes six
-  // files shows six rows instead of one that keeps being overwritten. Falls back
-  // to the single call for any caller that has not been updated.
   const liveRows = (liveCalls && liveCalls.length)
     ? liveCalls
     : (liveCall && liveCall.tool ? [{ index: 0, call: liveCall }] : []);

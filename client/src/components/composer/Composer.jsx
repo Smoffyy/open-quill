@@ -21,9 +21,6 @@ import { useSubmenus } from '../../lib/submenu.js';
 import { useDismiss } from '../../lib/dismiss.js';
 import { useLayout } from '../../lib/uselayout.js';
 
-// The picker no longer advertises a list. The server decides what it can read by
-// sniffing the bytes, so any format is accepted here and one that turns out to be
-// unreadable is reported to the model as such rather than silently dropped.
 const FILE_ACCEPT = '';
 
 function DropOverlay() {
@@ -129,7 +126,6 @@ export default function Composer({
     return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', placeFooter); };
   }, [placeFooter]);
   useEffect(() => { if (!plusMenu) closeSubs(); }, [plusMenu, closeSubs]);
-  // Picking something in a submenu is the end of that errand, so the whole menu goes away.
   const closePlusMenu = useCallback(() => { closeSubs(); setPlusMenu(false); }, [closeSubs]);
   const [capturing, setCapturing] = useState(false);
   const [captureAvailable] = useState(() => screenshotSupported());

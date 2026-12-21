@@ -58,11 +58,6 @@ export function themeValue(themePref, preset) {
   return hit.id;
 }
 
-// Toggling light/dark is not a boolean: a palette is a named theme, and a user
-// who picked a particular dark palette should get *that* one back rather than the
-// preset default. `lastDark` is the id they were last on, remembered across the
-// round trip; a remembered palette belonging to another preset is not applicable
-// and the preset's own default is used instead.
 export function nextTheme({ themePref, preset, prefersDark, lastDark }) {
   const p = presetId(preset);
   const { dark, light } = defaults(p);

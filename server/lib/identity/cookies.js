@@ -1,4 +1,4 @@
-import { isHttps } from '../origin.js';
+import { isHttps } from '../net/origin.js';
 
 export const MFA_COOKIE = 'oq_mfa';
 export const FLOW_COOKIE = 'oq_sso';

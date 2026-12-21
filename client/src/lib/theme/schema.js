@@ -3,16 +3,6 @@ import { presetId } from '../presets.js';
 
 export const THEME_SCHEMA = 1;
 
-/* ---------------------------------------------------------------------------
-   Design tokens
-
-   Every token writes one CSS custom property that the app's own stylesheets
-   already read, so changing a token restyles every component that uses it
-   without the builder having to know those components exist. New tokens
-   (spacing, radius steps, shadow steps) are exposed to element controls as
-   pickable values, which is what makes them worth being global.
---------------------------------------------------------------------------- */
-
 export const TOKEN_GROUPS = [
   {
     id: 'color', label: tk('Colors'), kind: 'color',
@@ -90,8 +80,6 @@ export const TOKEN_GROUPS = [
   }
 ];
 
-// Values an element control can borrow from the global palette. Picking one
-// writes var(--token) rather than a literal, so a later token change follows.
 export function tokenRefs(kind) {
   const out = [];
   for (const g of TOKEN_GROUPS) {
@@ -102,18 +90,6 @@ export function tokenRefs(kind) {
   }
   return out;
 }
-
-/* ---------------------------------------------------------------------------
-   Element registry
-
-   An element is a named piece of the running interface plus the CSS selector
-   that finds it. Build mode matches a click against this list rather than
-   against React, so instrumenting a component is never required to style it.
-   Only ordering and editable text need the component to opt in.
-
-   caps decides which inspector groups appear. Showing every group on every
-   element is what turns a builder back into a settings page.
---------------------------------------------------------------------------- */
 
 const ALL = ['layout', 'size', 'spacing', 'type', 'color', 'border', 'effects', 'motion', 'states', 'responsive'];
 const BOX = ['size', 'spacing', 'color', 'border', 'effects', 'motion', 'states', 'responsive'];
@@ -134,7 +110,6 @@ export const CATEGORIES = [
 ];
 
 export const ELEMENTS = [
-  /* shell */
   { id: 'app', label: tk('App'), cat: 'shell', sel: '.app', caps: ['layout', 'color', 'motion', 'responsive'] },
   { id: 'main', label: tk('Content area'), cat: 'shell', sel: '.main', parent: 'app', caps: ALL },
   { id: 'topbar', label: tk('Header'), cat: 'shell', sel: '.topbar', parent: 'main', caps: ALL },
@@ -148,7 +123,6 @@ export const ELEMENTS = [
   { id: 'mobileMenuBtn', label: tk('Mobile menu button'), cat: 'shell', sel: '.mobile-menu-btn', parent: 'topbar', caps: CTRL, icon: true },
   { id: 'scrollArea', label: tk('Scroll area'), cat: 'shell', sel: '.scroll-area', parent: 'main', caps: ['spacing', 'size', 'color', 'responsive'] },
 
-  /* sidebar */
   { id: 'sidebar', label: tk('Sidebar'), cat: 'sidebar', sel: '.sidebar', parent: 'app', caps: ALL },
   { id: 'sidebarHead', label: tk('Sidebar header'), cat: 'sidebar', sel: '.sidebar-head', parent: 'sidebar', caps: ALL, orders: true },
   { id: 'brand', label: tk('Logo / workspace name'), cat: 'sidebar', sel: '.brand', parent: 'sidebarHead', caps: TEXTY },
@@ -177,7 +151,6 @@ export const ELEMENTS = [
   { id: 'sideResize', label: tk('Sidebar resize handle'), cat: 'sidebar', sel: '.side-resize', parent: 'sidebar', caps: BOX },
   { id: 'railOpen', label: tk('Collapsed sidebar tab'), cat: 'sidebar', sel: '.rail-open', parent: 'app', caps: CTRL, icon: true },
 
-  /* new chat screen */
   { id: 'centerWrap', label: tk('Empty state'), cat: 'home', sel: '.center-wrap', parent: 'main', caps: ALL, orders: true },
   { id: 'greeting', label: tk('Greeting'), cat: 'home', sel: '.greeting', parent: 'centerWrap', caps: TEXTY.concat(['motion']) },
   { id: 'quickPrompts', label: tk('Starter prompts'), cat: 'home', sel: '.quick-prompts', parent: 'centerWrap', caps: ALL, orders: true },
@@ -185,7 +158,6 @@ export const ELEMENTS = [
   { id: 'quickPromptIcon', label: tk('Starter prompt icon'), cat: 'home', sel: '.qp-icon', parent: 'quickPrompt', caps: ['size', 'spacing', 'color', 'effects'] },
   { id: 'chatsEmpty', label: tk('Empty chat list'), cat: 'home', sel: '.chats-empty', parent: 'chatList', caps: TEXTY },
 
-  /* composer */
   { id: 'composerWrap', label: tk('Composer area'), cat: 'composer', sel: '.composer-wrap', parent: 'main', caps: ALL, orders: true },
   { id: 'composer', label: tk('Chat input'), cat: 'composer', sel: '.composer', parent: 'composerWrap', caps: ALL },
   { id: 'composerText', label: tk('Input text'), cat: 'composer', sel: '.composer textarea', parent: 'composer', caps: TEXTY, content: [{ key: 'placeholder', label: tk('Placeholder'), type: 'text' }] },
@@ -206,7 +178,6 @@ export const ELEMENTS = [
   { id: 'steerChip', label: tk('Steering chip'), cat: 'composer', sel: '.steer-chip', parent: 'composer', caps: BOX.concat(['type']) },
   { id: 'disclaimer', label: tk('Footer line'), cat: 'composer', sel: '.disclaimer', parent: 'composerWrap', caps: TEXTY },
 
-  /* conversation */
   { id: 'thread', label: tk('Message list'), cat: 'thread', sel: '.thread', parent: 'main', caps: ALL },
   { id: 'message', label: tk('Message'), cat: 'thread', sel: '.msg', parent: 'thread', caps: ALL },
   { id: 'assistantBody', label: tk('Assistant message'), cat: 'thread', sel: '.assistant-body', parent: 'message', caps: ALL },
@@ -260,7 +231,6 @@ export const ELEMENTS = [
   { id: 'pinTag', label: tk('Pinned tag'), cat: 'thread', sel: '.pin-tag', parent: 'message', caps: BOX.concat(['type']) },
   { id: 'toBottom', label: tk('Scroll to bottom'), cat: 'thread', sel: '.to-bottom', parent: 'main', caps: CTRL, icon: true },
 
-  /* menus and overlays */
   { id: 'menu', label: tk('Menu'), cat: 'chrome', sel: '.popover, .plus-menu, .chat-menu, .more-menu, .model-menu, .rl-menu, .retry-menu, .art-menu, .pj-menu, .sk-menu, .qp-iconmenu, .spc-mention-menu', caps: ALL },
   { id: 'menuItem', label: tk('Menu item'), cat: 'chrome', sel: '.popover button, .pm-item, .chat-menu button, .model-opt, .art-menu-item', parent: 'menu', caps: CTRL },
   { id: 'menuLabel', label: tk('Menu section label'), cat: 'chrome', sel: '.pm-label, .art-menu-label, .pm-head', parent: 'menu', caps: TEXTY },
@@ -335,7 +305,6 @@ export const ELEMENTS = [
   { id: 'callPanel', label: tk('Voice panel'), cat: 'panels', sel: '.callpanel', caps: ALL },
   { id: 'callOrb', label: tk('Voice orb'), cat: 'panels', sel: '.call-orb', parent: 'callPanel', caps: BOX },
   { id: 'chatCtl', label: tk('Chat controls panel'), cat: 'panels', sel: '.chatctl-panel', caps: ALL },
-  /* controls */
   { id: 'button', label: tk('Button'), cat: 'controls', sel: '.btn', caps: CTRL },
   { id: 'iconBtn', label: tk('Icon button'), cat: 'controls', sel: '.icon-btn', caps: CTRL, icon: true },
   { id: 'input', label: tk('Text field'), cat: 'controls', sel: '.set-input, .cp-input', caps: CTRL },
@@ -346,7 +315,6 @@ export const ELEMENTS = [
   { id: 'field', label: tk('Labelled field'), cat: 'controls', sel: '.field', caps: ALL },
   { id: 'btnRow', label: tk('Button row'), cat: 'controls', sel: '.btn-row', caps: ALL },
 
-  /* feedback */
   { id: 'toast', label: tk('Notification'), cat: 'feedback', sel: '.island', caps: ALL },
   { id: 'toaster', label: tk('Notification stack'), cat: 'feedback', sel: '.island-host', caps: ['layout', 'spacing', 'responsive'] },
   { id: 'toastMsg', label: tk('Notification text'), cat: 'feedback', sel: '.island-text', parent: 'toast', caps: TEXTY },
@@ -364,8 +332,6 @@ export const ELEMENT_INDEX = (() => {
   return m;
 })();
 
-// The tree is built from the parent links rather than from the DOM, so it reads
-// the same whether or not a branch happens to be on screen right now.
 export function elementTree() {
   const kids = new Map();
   for (const el of ELEMENTS) {
@@ -376,13 +342,6 @@ export function elementTree() {
   const build = (id) => (kids.get(id) || []).map(el => ({ ...el, children: build(el.id) }));
   return build('');
 }
-
-/* ---------------------------------------------------------------------------
-   Editable content
-
-   Text the builder can replace. Each key is read through useThemeText() at the
-   one place it renders, so a rename never has to touch a translation pack.
---------------------------------------------------------------------------- */
 
 export const CONTENT_KEYS = [
   { key: 'nav.new', label: tk('New chat label'), group: tk('Navigation'), def: 'New' },
@@ -402,14 +361,6 @@ export const CONTENT_INDEX = (() => {
   return m;
 })();
 
-/* ---------------------------------------------------------------------------
-   Placeholders
-
-   The builder never receives real user data. It composes strings out of these
-   tokens and the app substitutes them at render, so a layout designed against
-   one account renders correctly for everybody.
---------------------------------------------------------------------------- */
-
 export const PLACEHOLDERS = [
   { token: '{{user.name}}', label: tk('User name') },
   { token: '{{user.email}}', label: tk('User email') },
@@ -428,14 +379,6 @@ export function fillPlaceholders(text, vars) {
     return v == null ? m : String(v);
   });
 }
-
-/* ---------------------------------------------------------------------------
-   Insertable elements
-
-   A slot is a place the app agrees to render extra nodes. Keeping the list of
-   slots short and explicit is what stops the builder from being able to inject
-   markup into somewhere that would break behaviour.
---------------------------------------------------------------------------- */
 
 export const SLOTS = [
   { id: 'sidebar.top', label: tk('Sidebar, above navigation') },
@@ -464,16 +407,10 @@ export const NODE_INDEX = (() => {
   return m;
 })();
 
-/* ---------------------------------------------------------------------------
-   Documents
---------------------------------------------------------------------------- */
-
 export function emptyDoc(basePreset) {
   return { v: THEME_SCHEMA, basePreset: presetId(basePreset), tokens: {}, content: {}, elements: {}, slots: {}, css: '' };
 }
 
-// Older documents keep working: an unknown key is left alone and a missing one
-// is filled, so adding builder features never invalidates a saved theme.
 export function migrateDoc(raw) {
   const d = raw && typeof raw === 'object' ? raw : {};
   return {
@@ -487,15 +424,6 @@ export function migrateDoc(raw) {
     css: typeof d.css === 'string' ? d.css : ''
   };
 }
-
-/* ---------------------------------------------------------------------------
-   Reorderable groups
-
-   Dragging writes an `order` number, and the container is already a flex box, so
-   the running app rearranges itself without the React tree being touched. A
-   child is addressed structurally where the markup allows it, and by an explicit
-   data-oq-item where several siblings share one class.
---------------------------------------------------------------------------- */
 
 export const ORDER_GROUPS = [
   {

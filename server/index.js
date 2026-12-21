@@ -1,20 +1,21 @@
-import './lib/dataroot.js';
+import './lib/core/dataroot.js';
 import express from 'express';
 import http from 'http';
 import { Worker } from 'worker_threads';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { getSetting } from './db.js';
+import { getSetting, closeDb } from './db.js';
 import { parseCookies, sessionFromRequest, pruneSessions } from './auth.js';
-import { setCustomPresets } from './lib/pricing.js';
-import * as mcp from './lib/mcp.js';
-import { pruneAudit } from './lib/audit.js';
-import { pruneToolStats } from './lib/toolstats.js';
-import { startTaskScheduler } from './lib/taskrunner.js';
+import { setCustomPresets } from './lib/catalog/pricing.js';
+import * as mcp from './lib/mcp/index.js';
+import { pruneAudit } from './lib/audit/audit.js';
+import { pruneToolStats } from './lib/audit/toolstats.js';
+import { startTaskScheduler } from './lib/tasks/taskrunner.js';
 import { startLdapSync } from './lib/identity/ldap.js';
-import { UPLOADS } from './lib/uploads.js';
+import { UPLOADS, uploadHeaders, isPublicUpload } from './lib/files/uploads.js';
 import { initWs } from './lib/ws/index.js';
+import registerHealthRoutes from './routes/health.js';
 import registerAuthRoutes from './routes/auth.js';
 import registerChatRoutes from './routes/chats/index.js';
 import registerProjectRoutes from './routes/projects.js';
@@ -40,28 +41,36 @@ import registerGroupRoutes from './routes/groups.js';
 import registerSharingRoutes from './routes/sharing.js';
 import { gateOf } from './lib/authz/effective.js';
 import { announceSetup } from './lib/identity/signup.js';
-import { settleInterrupted } from './lib/regression.js';
-import { localOnlyMiddleware } from './lib/localonly.js';
-import { installEgressGuard } from './lib/egress.js';
-import { sameOriginGuard, isHttps } from './lib/origin.js';
-import { uploadHeaders, isPublicUpload } from './lib/uploads.js';
+import { settleInterrupted } from './lib/evals/regression.js';
+import { localOnlyMiddleware } from './lib/net/localonly.js';
+import { installEgressGuard } from './lib/net/egress.js';
+import { sameOriginGuard, isHttps } from './lib/net/origin.js';
 import { canReadUpload } from './lib/authz/acl.js';
-import { migratePromptBlocks } from './lib/systemprompt.js';
-import { ensureInitialRelease } from './lib/releases.js';
+import { migratePromptBlocks } from './lib/prompt/systemprompt.js';
+import { ensureInitialRelease } from './lib/releases/releases.js';
+import { configureHealth } from './lib/core/health.js';
+import { errorHandler, notFound } from './lib/core/httperrors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT) || 3001;
 const HOST = process.env.HOST || '127.0.0.1';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SHUTDOWN_GRACE_MS = 5000;
+const PERMISSIONS = 'camera=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), browsing-topics=(), microphone=(self)';
+
+const ROUTES = [
+  registerHealthRoutes, registerAuthRoutes, registerChatRoutes, registerProjectRoutes, registerArtifactRoutes, registerTaskRoutes,
+  registerSkillRoutes, registerUserMcpRoutes, registerModelRoutes, registerPlaygroundRoutes, registerSettingsRoutes,
+  registerAdminRoutes, registerMediaRoutes, registerThemeRoutes, registerChangeRoutes, registerEvalRoutes,
+  registerQualityRoutes, registerPeopleRoutes, registerIdentityRoutes, registerSsoRoutes, registerGroupRoutes,
+  registerSharingRoutes, registerMiscRoutes
+];
 
 installEgressGuard();
 migratePromptBlocks();
 ensureInitialRelease();
 
-const PERMISSIONS = 'camera=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), browsing-topics=(), microphone=(self)';
-
-const app = express();
-app.disable('x-powered-by');
-app.use((req, res, next) => {
+function securityHeaders(req, res, next) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -70,54 +79,31 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', PERMISSIONS);
   if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, noimageindex');
-  // authenticated JSON must never land in a shared or back/forward cache
   if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store');
   next();
-});
-// Auth is a cookie, so every state-changing endpoint is forgeable from another origin
-// unless we check. SameSite=Lax already blocks the common case; this closes the rest.
+}
+
+function uploadAuth(req, res, next) {
+  if (isPublicUpload(req.path)) return next();
+  const r = sessionFromRequest(req);
+  if (r && !gateOf(r.user, r.session) && canReadUpload(r.user, req.path)) return next();
+  notFound(req, res);
+}
+
+const app = express();
+app.disable('x-powered-by');
+app.use(securityHeaders);
 app.use(sameOriginGuard);
 registerScimRoutes(app);
 app.use(express.json({ limit: '2mb' }));
 app.use((req, _res, next) => { if (req.body === undefined) req.body = {}; next(); });
 app.use(parseCookies);
-// 404 rather than 401 for a signed-out caller: whether a given upload exists is itself
-// something only a member should learn.
-const uploadAuth = (req, res, next) => {
-  if (isPublicUpload(req.path)) return next();
-  const r = sessionFromRequest(req);
-  if (r && !gateOf(r.user, r.session) && canReadUpload(r.user, req.path)) return next();
-  res.status(404).json({ error: 'not found' });
-};
 app.use('/uploads', uploadHeaders, uploadAuth, express.static(UPLOADS, { index: false, dotfiles: 'deny' }));
 
-registerAuthRoutes(app);
-registerChatRoutes(app);
-registerProjectRoutes(app);
-registerArtifactRoutes(app);
-registerTaskRoutes(app);
-registerSkillRoutes(app);
-registerUserMcpRoutes(app);
-registerModelRoutes(app);
-registerPlaygroundRoutes(app);
-registerSettingsRoutes(app);
-registerAdminRoutes(app);
-registerMediaRoutes(app);
-registerThemeRoutes(app);
-registerChangeRoutes(app);
-registerEvalRoutes(app);
-registerQualityRoutes(app);
-registerPeopleRoutes(app);
-registerIdentityRoutes(app);
-registerSsoRoutes(app);
-registerGroupRoutes(app);
-registerSharingRoutes(app);
-registerMiscRoutes(app);
+for (const register of ROUTES) register(app);
 
-// Unknown API routes answer in JSON. Falling through to the SPA handler below served a
-// 200 and a page of HTML for, among other things, an upload that no longer exists.
-app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
-app.use('/uploads', (req, res) => res.status(404).json({ error: 'not found' }));
+app.use('/api', notFound);
+app.use('/uploads', notFound);
 
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
@@ -129,20 +115,41 @@ if (fs.existsSync(clientDist)) {
   });
 }
 
-app.use((err, req, res, _next) => {
-  console.error('[request]', req.method, req.path, err);
-  if (res.headersSent) return res.end();
-  res.status(err?.status || 500).json({ error: 'Something went wrong on the server.' });
-});
+app.use(errorHandler);
 
 try { setCustomPresets(getSetting('custom_presets', [])); } catch (e) { console.error('[presets] could not load custom presets', e.message); }
 
 const server = http.createServer(app);
-initWs(server);
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') console.error(`[server] ${HOST}:${PORT} is already in use. Stop the other process or set PORT in .env.`);
+  else console.error('[server] could not start:', err.message);
+  finish(1);
+});
+const wss = initWs(server);
+configureHealth({ clientDist, websocket: wss });
 
 process.on('unhandledRejection', (reason) => { console.error('[unhandledRejection]', reason); });
 process.on('uncaughtException', (err) => { console.error('[uncaughtException]', err); });
-process.on('exit', () => { try { mcp.shutdown(); } catch {} });
+
+let stopping = false;
+
+function finish(code) {
+  try { mcp.shutdown(); } catch (e) { console.error('[shutdown] MCP servers did not stop cleanly', e.message); }
+  closeDb();
+  process.exit(code);
+}
+
+function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`[server] ${signal} received, shutting down`);
+  setTimeout(() => finish(0), SHUTDOWN_GRACE_MS).unref();
+  for (const ws of wss.clients) ws.close(1001, 'Server restarting');
+  server.close(() => finish(0));
+  server.closeIdleConnections();
+}
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, () => shutdown(signal));
 
 function warmHostEnv() {
   let worker;
@@ -155,15 +162,19 @@ function warmHostEnv() {
   worker.unref();
 }
 
+function startBackgroundWork() {
+  const pruneOld = () => { pruneAudit(); pruneToolStats(); pruneSessions(); };
+  pruneOld();
+  setInterval(pruneOld, DAY_MS).unref();
+  warmHostEnv();
+  startTaskScheduler();
+  mcp.startHealthChecks();
+  startLdapSync();
+  settleInterrupted();
+}
+
 server.listen(PORT, HOST, () => {
   console.log(`open-quill running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
   announceSetup();
+  startBackgroundWork();
 });
-warmHostEnv();
-const pruneOld = () => { pruneAudit(); pruneToolStats(); pruneSessions(); };
-pruneOld();
-setInterval(pruneOld, 24 * 60 * 60 * 1000).unref();
-startTaskScheduler();
-mcp.startHealthChecks();
-startLdapSync();
-settleInterrupted();

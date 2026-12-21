@@ -3,7 +3,7 @@ import argon2 from 'argon2';
 import crypto from 'crypto';
 import * as cookie from 'cookie';
 import { db, uid, now, getSetting, setSetting } from './db.js';
-import { actingAs, clientIp, logAudit } from './lib/audit.js';
+import { actingAs, clientIp, logAudit } from './lib/audit/audit.js';
 import { permissionsOf, roleOf, gateOf, isActive, isOwner, isManaged, mfaRequired } from './lib/authz/effective.js';
 import { roleName } from './lib/authz/roles.js';
 import { hasTotp, recoveryLeft } from './lib/identity/mfa.js';

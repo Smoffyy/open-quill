@@ -203,10 +203,6 @@ export function buildParams(model, spec, { messages, tools = [], memo: mem = nul
   return params;
 }
 
-// Tools render first, then the system prompt, then the conversation. A marker on the
-// last tool and on the system prompt lets every chat on this model reuse that prefix;
-// the top-level marker moves with the conversation, so each step of a tool loop and
-// the next turn read the history back at a tenth of the input price.
 export function cacheBreakpoints(params) {
   if (params.tools?.length) params.tools = params.tools.map((t, i, all) => (i === all.length - 1 ? { ...t, cache_control: EPHEMERAL } : t));
   if (typeof params.system === 'string' && params.system.trim()) params.system = [{ type: 'text', text: params.system, cache_control: EPHEMERAL }];

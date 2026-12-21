@@ -1,6 +1,6 @@
 import { extractPartial } from './partial.js';
 import { resolveToolName } from './aliases.js';
-import { artifactName } from '../lib/artifactname.js';
+import { artifactName } from '../lib/files/artifactname.js';
 
 const PREVIEW_TOOLS = new Set(['create_file', 'str_replace']);
 
@@ -10,9 +10,6 @@ export function livePreview(name, argsText) {
   const tool = resolveToolName(raw, false) || raw;
   const p = extractPartial(String(argsText || ''));
   const get = (k) => (p[k] ? p[k].value : undefined);
-  // A path that is still being streamed is reported as `partialPath`, never as
-  // `path`: the UI can show what has arrived so far instead of a verb with no
-  // object, while nothing downstream mistakes half a path for a real one.
   const partial = (v) => (v ? { partialPath: String(v).slice(0, 300) } : {});
   if (tool === 'artifact' || tool === 'artifact_edit') {
     const name = get('name');

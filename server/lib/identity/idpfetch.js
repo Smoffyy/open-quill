@@ -1,7 +1,7 @@
 import net from 'net';
 import dns from 'dns';
 import { Agent } from 'undici';
-import { directFetch, recordEgress, EgressBlockedError } from '../egress.js';
+import { directFetch, recordEgress, EgressBlockedError } from '../net/egress.js';
 
 const TIMEOUT_MS = 10000;
 const MAX_BYTES = 1024 * 1024;

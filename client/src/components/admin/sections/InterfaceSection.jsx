@@ -12,10 +12,6 @@ import { presetById } from '../../../lib/presets.js';
 const FONTS = [['literata', tk('Literata')], ['newsreader', tk('Newsreader')], ['sans', tk('Open Sans')]];
 const BUILD_KEY = 'oq-build-mode';
 
-/* The admin-facing half of the interface story: pick which theme is live, look
-   after the theme library, and drop into build mode. The member-facing half
-   lives in Settings → Interface, and neither can reach into the other. */
-
 function fmt(ts) {
   if (!ts) return '';
   const d = new Date(ts);
@@ -37,8 +33,6 @@ export default function InterfaceSection() {
 
   const enterBuild = () => {
     try { localStorage.setItem(BUILD_KEY, '1'); } catch {}
-    // Build mode edits the real interface, so the panel that opened it steps out
-    // of the way rather than sitting on top of the thing being designed.
     onClose();
     setTimeout(() => window.location.reload(), 60);
   };

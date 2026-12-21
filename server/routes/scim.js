@@ -1,8 +1,8 @@
 import express from 'express';
 import { db } from '../db.js';
-import { logAudit, clientIp } from '../lib/audit.js';
-import { isHttps } from '../lib/origin.js';
-import { rateLimiter } from '../lib/ratelimit.js';
+import { logAudit, clientIp } from '../lib/audit/audit.js';
+import { isHttps } from '../lib/net/origin.js';
+import { rateLimiter } from '../lib/net/ratelimit.js';
 import { publicBase } from '../lib/identity/providers.js';
 import { ScimError, errorBody } from '../lib/scim/errors.js';
 import { parseFilter, matches, simpleEquality, splitPath } from '../lib/scim/filter.js';

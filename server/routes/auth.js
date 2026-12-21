@@ -6,19 +6,19 @@ import { isLastOwner } from '../lib/authz/rules.js';
 import { PENDING, USER, OWNER } from '../lib/authz/roles.js';
 import { signupPolicy, domainAllowed, setupTokenMatches } from '../lib/identity/signup.js';
 import { oneShot, stripThink } from '../llm/index.js';
-import { randomSecret } from '../lib/totp.js';
+import { randomSecret } from '../lib/identity/totp.js';
 import { hasTotp, startEnrollment, confirmEnrollment, regenerateCodes, removeFactors, verifySecondFactor, issueChallenge, readChallenge, spendChallenge, CHALLENGE_SECONDS } from '../lib/identity/mfa.js';
 import { mfaRequired } from '../lib/authz/effective.js';
 import { broadcastToUser } from '../lib/ws/broadcast.js';
-import { logAudit, actingAs, clientIp } from '../lib/audit.js';
-import { plainSnippet } from '../lib/history.js';
-import { purgeUserChats, purgeUser } from '../lib/purge.js';
-import { resolveModelOrDefault } from '../lib/models.js';
-import { budgetStatus } from '../lib/budget.js';
-import { presetId } from '../lib/presets.js';
-import { memoriesOf, changeMemory, setMemories } from '../lib/memory.js';
+import { logAudit, actingAs, clientIp } from '../lib/audit/audit.js';
+import { plainSnippet } from '../lib/context/history.js';
+import { purgeUserChats, purgeUser } from '../lib/chats/purge.js';
+import { resolveModelOrDefault } from '../lib/catalog/models.js';
+import { budgetStatus } from '../lib/members/budget.js';
+import { presetId } from '../lib/shared/presets.js';
+import { memoriesOf, changeMemory, setMemories } from '../lib/members/memory.js';
 import { killSessionSockets, closeUserSockets } from '../lib/ws/index.js';
-import { cleanStyles, prefsFit } from '../lib/profile.js';
+import { cleanStyles, prefsFit } from '../lib/members/profile.js';
 import { sessionCookie, challengeCookie as challengeLine, MFA_COOKIE } from '../lib/identity/cookies.js';
 import { enabledProviders, publicBase, providers } from '../lib/identity/providers.js';
 import { ldapEnabled, ldapSignIn } from '../lib/identity/ldap.js';
@@ -46,20 +46,12 @@ function noteLoginFail(key) {
   const rec = loginFails.get(key);
   if (rec && t - rec.t < FAIL_WINDOW_MS) { rec.n++; rec.t = t; }
   else loginFails.set(key, { n: 1, t });
-  // Drop only what has aged out. Clearing the whole map, as this used to, let an
-  // attacker wipe every other address's counter by making 5000 junk attempts.
   if (loginFails.size > FAIL_MAX_KEYS) {
     pruneLoginFails(t - FAIL_WINDOW_MS);
     if (loginFails.size > FAIL_MAX_KEYS) loginFails.delete(loginFails.keys().next().value);
   }
 }
 
-// Keyed per address AND per account: one address cannot spray a whole user list, and a
-// botnet cannot grind a single account from many addresses. Registration uses its own
-// account namespace, or repeatedly re-registering a known address would lock its owner
-// out of signing in. passwordMatches always pays for one argon2 verify, even when the
-// address is unknown: returning early there answers in a fraction of the time and is an
-// account-existence oracle however carefully the error text is worded.
 const limitKeys = (req, email) => [`ip:${clientIp(req)}`, ...(email ? [`user:${email}`] : [])];
 const registerKeys = (req, email) => [`ip:${clientIp(req)}`, ...(email ? [`reg:${email}`] : [])];
 const anyLimited = (keys) => keys.some(loginLimited);
@@ -138,8 +130,6 @@ export default function registerAuthRoutes(app) {
       return res.status(401).json({ error: 'Incorrect email or password.' });
     }
     if (!isActive(u)) return res.status(403).json({ error: 'This account is disabled. Contact your administrator.' });
-    // The counter is cleared only once the whole login succeeds, so a stolen password
-    // still cannot be used to grind second-factor codes without limit.
     if (hasTotp(u.id)) {
       challengeCookie(req, res, issueChallenge(u, method));
       return res.json({ mfa: { methods: ['totp', 'recovery'] } });
@@ -248,9 +238,6 @@ export default function registerAuthRoutes(app) {
   app.patch('/api/me', authAccount, (req, res) => {
     const b = req.body || {};
     const patch = {};
-    // prefs is a free-form client bag, so it is bounded rather than schema-checked: the
-    // whole user row is one JSON blob, and an unbounded object here would grow it without
-    // limit and be re-parsed on every single authenticated request.
     if ('prefs' in b) {
       if (b.prefs !== null && (typeof b.prefs !== 'object' || Array.isArray(b.prefs))) {
         return res.status(400).json({ error: 'prefs must be an object.' });

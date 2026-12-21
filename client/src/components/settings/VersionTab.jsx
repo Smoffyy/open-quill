@@ -10,8 +10,6 @@ import { Skel, SkelLines } from '../ui/Skeleton.jsx';
 import { notify } from '../../lib/notify.js';
 import BrandMark from '../ui/BrandMark.jsx';
 
-// The server hands back a plain YYYY-MM-DD. Splitting it by hand rather than passing it to
-// Date() keeps it off the UTC-parsing path, which would render the day before east of Greenwich.
 function formatReleased(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
   if (!m) return '';

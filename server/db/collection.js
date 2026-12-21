@@ -84,9 +84,6 @@ export function makeCollection(sdb, table) {
     all: () => allStmt.all().map(r => JSON.parse(r.data)),
     filter: fn => allStmt.all().map(r => JSON.parse(r.data)).filter(fn),
     find: fn => allStmt.all().map(r => JSON.parse(r.data)).find(fn),
-    // Ids arrive from request bodies and params. better-sqlite3 throws on a bound object
-    // or array, which turned "look up this thing" into a 500 in every route that did not
-    // coerce first; a non-primitive id simply matches nothing.
     byId: id => (isKey(id) ? parse(getStmt.get(id)) : undefined),
     where: (col, val) => (cols.includes(col) ? whereStmt(col).all(val ?? null).map(r => JSON.parse(r.data)) : api.filter(o => (o[col] ?? null) === (val ?? null))),
     countWhere: (col, val) => (cols.includes(col) ? countWhereStmt(col).get(val ?? null).n : api.filter(o => (o[col] ?? null) === (val ?? null)).length),

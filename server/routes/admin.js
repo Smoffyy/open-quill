@@ -1,14 +1,14 @@
 import { db, now } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
-import * as workspaceSkills from '../lib/workspaceskills.js';
-import * as mcp from '../lib/mcp.js';
-import { memberPolicy, setMemberPolicy } from '../lib/mcpnet.js';
-import { logAudit } from '../lib/audit.js';
-import { plainSnippet } from '../lib/history.js';
-import * as dataroot from '../lib/dataroot.js';
-import { toolStatsReport } from '../lib/toolstats.js';
-import { AUDIT_CATEGORIES, auditCategory } from '../lib/auditcategory.js';
+import * as workspaceSkills from '../lib/skills/workspaceskills.js';
+import * as mcp from '../lib/mcp/index.js';
+import { memberPolicy, setMemberPolicy } from '../lib/mcp/net.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { plainSnippet } from '../lib/context/history.js';
+import * as dataroot from '../lib/core/dataroot.js';
+import { toolStatsReport } from '../lib/audit/toolstats.js';
+import { AUDIT_CATEGORIES, auditCategory } from '../lib/audit/auditcategory.js';
 import { USAGE_WINDOWS } from './auth.js';
 
 export default function registerAdminRoutes(app) {
@@ -170,8 +170,6 @@ export default function registerAdminRoutes(app) {
     logAudit(req, 'audit.export', { meta: { format: jsonl ? 'jsonl' : 'csv' } });
     res.setHeader('Content-Type', jsonl ? 'application/x-ndjson; charset=utf-8' : 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="audit-${new Date().toISOString().slice(0, 10)}.${jsonl ? 'jsonl' : 'csv'}"`);
-    // Streamed a row at a time, paused when the socket is full: the whole log never has
-    // to exist in memory, in Node's write buffer, or as one joined string.
     const rows = db.audit.stream();
     const pump = () => {
       for (;;) {

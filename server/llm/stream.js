@@ -3,7 +3,7 @@ import { samplingParams, ollamaOptions } from './sampling.js';
 import { makeEmitter } from './emitter.js';
 import { makeToolResolver } from '../tools/aliases.js';
 import { normalizeMessages, requestKwargs } from './wire.js';
-import { stripNestedKwargs, replayFieldOf } from '../lib/kwargs.js';
+import { stripNestedKwargs, replayFieldOf } from '../lib/catalog/kwargs.js';
 import { streamAnthropic } from './anthropic.js';
 import { memoFor, postWithRecovery, upstreamMessage } from './compat.js';
 import { queueKey, inLine } from './slots.js';
@@ -57,13 +57,32 @@ function errorText(raw) {
   return String(inner?.message || e?.message || 'The model provider reported an error.');
 }
 
+function parseJson(text) {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
 async function pumpLines(res, handle, finish) {
-  const reader = res.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
-  while (true) {
-    const { done, value } = await reader.read(); if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n'); buffer = lines.pop();
-    for (const line of lines) if (handle(line)) { await reader.cancel().catch(() => {}); finish(); return; }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (handle(line)) {
+          await reader.cancel().catch(() => {});
+          finish();
+          return;
+        }
+      }
+    }
+  } catch (err) {
+    await reader.cancel().catch(() => {});
+    throw err;
   }
   buffer += decoder.decode();
   handle(buffer);
@@ -140,7 +159,8 @@ async function streamDirect({ model, messages, tools, signal, onEvent }) {
       if (!trimmed.startsWith('data:')) return false;
       const data = trimmed.slice(5).trim();
       if (data === '[DONE]') return true;
-      try { return rh.handle(JSON.parse(data)); } catch { return false; }
+      const json = parseJson(data);
+      return json ? rh.handle(json) : false;
     };
     await pumpLines(res, handle, () => {
       flush();
@@ -163,29 +183,29 @@ async function streamDirect({ model, messages, tools, signal, onEvent }) {
     });
     await assertOk(res);
     const handle = (line) => {
-      const t = line.trim(); if (!t) return false;
-      try {
-        const json = JSON.parse(t);
-        if (json.error) { failure = errorText(json); return true; }
-        const msg = json.message || {};
-        if (msg.thinking) emitReasoning(msg.thinking);
-        if (msg.content) emitContent(msg.content);
-        if (Array.isArray(msg.tool_calls)) {
-          for (const tc of msg.tool_calls) {
-            const idx = callSeq++;
-            const cid = tc.id || `call_${nonce}_${idx}`;
-            const argsText = typeof tc.function?.arguments === 'string' ? tc.function.arguments : JSON.stringify(tc.function?.arguments ?? {});
-            pending.set(idx, { id: cid, name: tc.function?.name || '', argsText });
-            onEvent({ type: 'tool_call_delta', index: idx, id: cid, name: tc.function?.name || '', argsText });
-          }
+      const t = line.trim();
+      if (!t) return false;
+      const json = parseJson(t);
+      if (!json || typeof json !== 'object') return false;
+      if (json.error) { failure = errorText(json); return true; }
+      const msg = json.message || {};
+      if (msg.thinking) emitReasoning(msg.thinking);
+      if (msg.content) emitContent(msg.content);
+      if (Array.isArray(msg.tool_calls)) {
+        for (const tc of msg.tool_calls) {
+          const idx = callSeq++;
+          const cid = tc.id || `call_${nonce}_${idx}`;
+          const argsText = typeof tc.function?.arguments === 'string' ? tc.function.arguments : JSON.stringify(tc.function?.arguments ?? {});
+          pending.set(idx, { id: cid, name: tc.function?.name || '', argsText });
+          onEvent({ type: 'tool_call_delta', index: idx, id: cid, name: tc.function?.name || '', argsText });
         }
-        if (json.done) {
-          const p = json.prompt_eval_count || 0, c = json.eval_count || 0;
-          if (p || c) onEvent({ type: 'usage', usage: { prompt: p, completion: c, total: p + c } });
-          if (json.done_reason) onEvent({ type: 'finish', reason: String(json.done_reason) });
-          return true;
-        }
-      } catch {}
+      }
+      if (json.done) {
+        const p = json.prompt_eval_count || 0, c = json.eval_count || 0;
+        if (p || c) onEvent({ type: 'usage', usage: { prompt: p, completion: c, total: p + c } });
+        if (json.done_reason) onEvent({ type: 'finish', reason: String(json.done_reason) });
+        return true;
+      }
       return false;
     };
     return pump(res, handle);
@@ -202,50 +222,49 @@ async function streamDirect({ model, messages, tools, signal, onEvent }) {
     if (!trimmed.startsWith('data:')) return false;
     const data = trimmed.slice(5).trim();
     if (data === '[DONE]') return true;
-    try {
-      const json = JSON.parse(data);
-      if (json.error) { failure = errorText(json); return true; }
-      if (json.prompt_progress) onEvent({ type: 'prompt_progress', progress: json.prompt_progress });
-      if (json.timings) onEvent({ type: 'timings', timings: json.timings });
-      if (json.usage) { const u = json.usage; onEvent({ type: 'usage', usage: { prompt: u.prompt_tokens || 0, completion: u.completion_tokens || 0, total: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)), cacheRead: u.prompt_tokens_details?.cached_tokens || 0, cacheWrite: 0 } }); }
-      else if (json.timings) {
-        const pn = json.timings.prompt_n || 0, cn = json.timings.predicted_n || 0;
-        if (pn || cn) onEvent({ type: 'usage', usage: { prompt: pn, completion: cn, total: pn + cn } });
+    const json = parseJson(data);
+    if (!json || typeof json !== 'object') return false;
+    if (json.error) { failure = errorText(json); return true; }
+    if (json.prompt_progress) onEvent({ type: 'prompt_progress', progress: json.prompt_progress });
+    if (json.timings) onEvent({ type: 'timings', timings: json.timings });
+    if (json.usage) { const u = json.usage; onEvent({ type: 'usage', usage: { prompt: u.prompt_tokens || 0, completion: u.completion_tokens || 0, total: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)), cacheRead: u.prompt_tokens_details?.cached_tokens || 0, cacheWrite: 0 } }); }
+    else if (json.timings) {
+      const pn = json.timings.prompt_n || 0, cn = json.timings.predicted_n || 0;
+      if (pn || cn) onEvent({ type: 'usage', usage: { prompt: pn, completion: cn, total: pn + cn } });
+    }
+    const fin = json.choices?.[0]?.finish_reason;
+    if (fin) onEvent({ type: 'finish', reason: String(fin) });
+    const delta = json.choices?.[0]?.delta || {};
+    const said = typeof delta.reasoning === 'string' && delta.reasoning;
+    if (delta.reasoning_content) emitReasoning(delta.reasoning_content);
+    if (said) emitReasoning(said);
+    if (Array.isArray(delta.reasoning_details)) {
+      mergeDetails(details, delta.reasoning_details);
+      const shown = !said && !delta.reasoning_content && detailText(delta.reasoning_details);
+      if (shown) emitReasoning(shown);
+    }
+    if (typeof delta.content === 'string') { if (delta.content) emitContent(delta.content); }
+    else if (Array.isArray(delta.content)) {
+      const thought = chunkText(delta.content, 'thinking');
+      const text = chunkText(delta.content, 'text');
+      if (thought) emitReasoning(thought);
+      if (text) emitContent(text);
+    }
+    if (Array.isArray(delta.tool_calls)) {
+      for (const tc of delta.tool_calls) {
+        const idx = Number.isInteger(tc.index) ? tc.index : callSeq;
+        let cur = pending.get(idx);
+        if (!cur) { cur = { id: `call_${nonce}_${idx}`, name: '', argsText: '' }; pending.set(idx, cur); callSeq = Math.max(callSeq, idx + 1); }
+        if (tc.id) cur.id = tc.id;
+        if (tc.extra_content && typeof tc.extra_content === 'object') cur.extra = tc.extra_content;
+        const nm = tc.function?.name;
+        if (nm) { if (!cur.name) cur.name = nm; else if (cur.name !== nm) cur.name += nm; }
+        const a = tc.function?.arguments;
+        if (typeof a === 'string') cur.argsText += a;
+        else if (a && typeof a === 'object') cur.argsText = JSON.stringify(a);
+        onEvent({ type: 'tool_call_delta', index: idx, id: cur.id, name: cur.name, argsText: cur.argsText });
       }
-      const fin = json.choices?.[0]?.finish_reason;
-      if (fin) onEvent({ type: 'finish', reason: String(fin) });
-      const delta = json.choices?.[0]?.delta || {};
-      const said = typeof delta.reasoning === 'string' && delta.reasoning;
-      if (delta.reasoning_content) emitReasoning(delta.reasoning_content);
-      if (said) emitReasoning(said);
-      if (Array.isArray(delta.reasoning_details)) {
-        mergeDetails(details, delta.reasoning_details);
-        const shown = !said && !delta.reasoning_content && detailText(delta.reasoning_details);
-        if (shown) emitReasoning(shown);
-      }
-      if (typeof delta.content === 'string') { if (delta.content) emitContent(delta.content); }
-      else if (Array.isArray(delta.content)) {
-        const thought = chunkText(delta.content, 'thinking');
-        const text = chunkText(delta.content, 'text');
-        if (thought) emitReasoning(thought);
-        if (text) emitContent(text);
-      }
-      if (Array.isArray(delta.tool_calls)) {
-        for (const tc of delta.tool_calls) {
-          const idx = Number.isInteger(tc.index) ? tc.index : callSeq;
-          let cur = pending.get(idx);
-          if (!cur) { cur = { id: `call_${nonce}_${idx}`, name: '', argsText: '' }; pending.set(idx, cur); callSeq = Math.max(callSeq, idx + 1); }
-          if (tc.id) cur.id = tc.id;
-          if (tc.extra_content && typeof tc.extra_content === 'object') cur.extra = tc.extra_content;
-          const nm = tc.function?.name;
-          if (nm) { if (!cur.name) cur.name = nm; else if (cur.name !== nm) cur.name += nm; }
-          const a = tc.function?.arguments;
-          if (typeof a === 'string') cur.argsText += a;
-          else if (a && typeof a === 'object') cur.argsText = JSON.stringify(a);
-          onEvent({ type: 'tool_call_delta', index: idx, id: cur.id, name: cur.name, argsText: cur.argsText });
-        }
-      }
-    } catch {}
+    }
     return false;
   };
   return pump(res, handle);

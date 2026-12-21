@@ -1,8 +1,8 @@
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
-import { logAudit } from '../lib/audit.js';
-import { pendingChanges, publish, discard, restore, releaseList, releaseDetail } from '../lib/releases.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { pendingChanges, publish, discard, restore, releaseList, releaseDetail } from '../lib/releases/releases.js';
 
 const MAX_KEYS = 5000;
 

@@ -1,13 +1,8 @@
-/* Document edits. Everything the builder does to a theme goes through one of
-   these, which keeps mutation in one file and lets the store treat every change
-   as an opaque "replace the document". */
 
 function isEmpty(v) {
   return v == null || v === '' || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
 }
 
-// Writing a blank clears the key rather than storing an empty string, so a
-// document only ever contains properties an admin actually set.
 export function setPath(doc, path, value) {
   const last = path[path.length - 1];
   let node = doc;
@@ -21,8 +16,6 @@ export function setPath(doc, path, value) {
   return doc;
 }
 
-// An element that no longer carries any configuration is removed outright, so
-// "has this been touched" stays a simple key check everywhere else.
 function prune(doc, path) {
   for (let i = path.length; i > 0; i--) {
     const seg = path.slice(0, i);
@@ -59,8 +52,6 @@ export function setHidden(doc, elId, hidden, breakpoint) {
   return setPath(doc, path, hidden ? true : '');
 }
 
-// A drag drops one item at an index; every sibling is then renumbered so the
-// stored orders stay dense and readable in the tree.
 export function reorder(doc, items, fromId, toIndex) {
   const current = items
     .map(it => ({ ...it, order: Number(getPath(doc, ['elements', it.id, 'order'])) }))
@@ -82,8 +73,6 @@ export function orderedItems(doc, items) {
     })
     .sort((a, b) => a.order - b.order || a.natural - b.natural);
 }
-
-/* ---------- slots ---------- */
 
 let seq = 0;
 export function nodeId() {
@@ -129,8 +118,6 @@ export function findNode(doc, id) {
   }
   return null;
 }
-
-/* ---------- counts ---------- */
 
 export function elementEditCount(cfg) {
   if (!cfg) return 0;

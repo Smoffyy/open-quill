@@ -5,7 +5,7 @@ import { StringDecoder } from 'string_decoder';
 import { dirFor, resolveSafe, relOf } from './paths.js';
 import { getCwd, setCwd } from './meta.js';
 import { pickShell, missingCommandHint } from './hostenv.js';
-import { screenCommand, normalizeRel } from '../lib/sandboxguard.js';
+import { screenCommand, normalizeRel } from './guard.js';
 
 const OUT_CAP = 20000;
 const ERR_CAP = 4000;
@@ -73,14 +73,6 @@ const WIN_REWRITES = [
   [/^pip3(\s|$)/i, 'pip$1']
 ];
 
-// cmd.exe's own builtins (unlike `cd`, unlike every actual interpreter, and unlike
-// this app's own file tools) parse a bare `/` inside a path argument as the start of
-// a switch, not as a separator: `mkdir a/b` is read as `mkdir a` plus a bogus `/b`
-// flag and fails with "The syntax of the command is incorrect." This is the single
-// most common way a model's first `bash` command fails on Windows, because every
-// other context it has seen (this app's own tools, Python, Node, the URL bar) takes
-// forward slashes fine. Rather than rely on the model remembering that, every path
-// argument to these specific builtins is rewritten to backslashes before running.
 const SLASH_SENSITIVE = new Set([
   'mkdir', 'md', 'rmdir', 'rd', 'del', 'erase', 'copy', 'move', 'ren', 'rename',
   'type', 'dir', 'xcopy', 'attrib'
@@ -95,7 +87,6 @@ function fixWinSlashes(segment) {
     const quoted = tok.length >= 2 && (tok[0] === '"' || tok[0] === "'") && tok[tok.length - 1] === tok[0];
     const quote = quoted ? tok[0] : '';
     const inner = quoted ? tok.slice(1, -1) : tok;
-    // a token starting with / is a real switch (/s, /q, /y, ...); leave it alone
     if (inner.startsWith('/') || !inner.includes('/')) return tok;
     return quote + inner.replace(/\//g, '\\') + quote;
   });
@@ -129,11 +120,6 @@ export function winTranslate(cmd) {
   return { cmd: out, notes };
 }
 
-// "the folder is already there" is the state the model asked for, not a failure. Reported
-// as one it drives a retry loop, because every retry reproduces it exactly. Only the LAST
-// segment is inspected: with `&&` or `&` a trailing mkdir means nothing after it was
-// skipped, and any earlier command that also failed would put a non-matching line in the
-// output, so `every` below refuses the shortcut.
 const MKDIR_WORDS = new Set(['mkdir', 'md']);
 const SEGMENT_SPLIT = /(?:&&|\|\||[;|&])/;
 const MKDIR_EXISTS = /^(?:a subdirectory or file .+ already exists\.?|mkdir: .+: file exists)$/i;
@@ -173,11 +159,6 @@ function isDir(chatId, rel) {
   try { return fs.statSync(resolveSafe(chatId, rel)).isDirectory(); } catch { return false; }
 }
 
-// The shell's directory persists between bash calls, and small models re-issue the same
-// `cd <project>` on every command. Once the shell is already inside <project> that resolves
-// to <project>/<project> and fails with a generic "cannot find the path specified", which
-// tells the model nothing — so it retries the identical command forever. Catch it before
-// running and say exactly what happened.
 function staleCdError(chatId, cmd, baseRel) {
   if (!baseRel) return null;
   for (const target of cdTargets(cmd)) {
@@ -195,10 +176,6 @@ function staleCdError(chatId, cmd, baseRel) {
   return null;
 }
 
-// Killing the shell is not enough. `cmd.exe /c npm test` spawns a grandchild, and
-// killing only cmd.exe leaves it running with the pipes still open, so 'close'
-// never fires and the caller waits out the full timeout anyway. taskkill /T ends
-// the whole tree; POSIX shells forward the signal to their child themselves.
 function killTree(child) {
   if (!child || child.pid == null) return;
   if (process.platform === 'win32') {
@@ -250,10 +227,6 @@ export function bash(chatId, cmd, timeoutMs = 60000, workdir, signal = null) {
     const TAIL_KEEP = 4096;
     let head = '', tail = '', chars = 0, size = 0, killed = false, timedOut = false, settled = false;
     let errText = '';
-    // stdout and stderr are interleaved into one transcript, and a chunk boundary can
-    // land in the middle of a multi-byte character. Decoding each Buffer on its own
-    // turned those into U+FFFD, so any non-ASCII program output came back mangled; one
-    // decoder per stream carries the partial sequence across chunks instead.
     const decoders = { out: new StringDecoder('utf8'), err: new StringDecoder('utf8') };
     const grab = (which) => (b) => {
       if (killed) return;
@@ -272,9 +245,6 @@ export function bash(chatId, cmd, timeoutMs = 60000, workdir, signal = null) {
     child.stderr.on('data', grab('err'));
     const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs);
 
-    // Pressing stop should not leave a build or a test run grinding away for the
-    // rest of its timeout. The child is killed the same way the timeout kills it,
-    // and whatever it printed before dying is still returned and saved.
     let stoppedByUser = false;
     const onAbort = () => { stoppedByUser = true; killTree(child); };
     if (signal) {
@@ -319,9 +289,6 @@ export function bash(chatId, cmd, timeoutMs = 60000, workdir, signal = null) {
       if (killed) return done({ ok: false, output: capOut(text), error: `Output exceeded ${Math.round(MAX / 1048576)} MB; process killed.`, exit: null, cwd: getCwd(chatId) });
       const exit = typeof code === 'number' ? code : 1;
       const benignMkdir = exit !== 0 && MKDIR_WORDS.has(baseWord(lastSegment(xlat.cmd))) && onlyMkdirCollisions(text);
-      // The shell only moves when the command worked. A failed `cd dir && ...` that still
-      // relocated the shell is what turns one mistake into an endless loop: the model
-      // retries `cd dir && ...`, which now resolves to dir/dir, and never recovers.
       if ((exit === 0 || benignMkdir) && nextCwd !== null) setCwd(chatId, nextCwd);
       const cwd = getCwd(chatId);
       const xnote = xlat.notes.length ? `\n\n[Adjusted for Windows: ${xlat.notes.join(', ')}. Unix flags like -p and -rf do not exist here; prefer the dedicated file tools.]` : '';

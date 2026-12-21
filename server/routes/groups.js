@@ -1,6 +1,6 @@
 import { db } from '../db.js';
 import { authMiddleware } from '../auth.js';
-import { logAudit } from '../lib/audit.js';
+import { logAudit } from '../lib/audit/audit.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import { createGroup, updateGroup, deleteGroup, setMembers, nestGroup, unnestGroup, reorderGroups, groupView, memberCounts, graph } from '../lib/authz/groups.js';
 import { broadcastAll } from '../lib/ws/index.js';

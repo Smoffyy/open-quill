@@ -17,9 +17,6 @@ export function statusOf(sv) {
   return { key: 'new', label: t('Not connected') };
 }
 
-// One server row, shared by the admin panel and a user's own connector list. `readOnly`
-// is what a user sees for a workspace server: the same card, without the controls only
-// an admin may use.
 export default function McpCard({ server: sv, busy, readOnly, onRefresh, onToggle, onEdit, onDelete, onSetMode, onTry }) {
   const status = statusOf(sv);
   const endpoint = endpointOf(sv);

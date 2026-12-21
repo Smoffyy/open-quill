@@ -101,9 +101,6 @@ function blockify(text) {
       pos = next;
       continue;
     }
-    // A display block is as unsplittable as a fence: cutting it on a blank line
-    // hands remark-math two halves with an unbalanced $$ and both render as
-    // literal text with stray dollars.
     if (!inFence) {
       const dollars = (line.match(/\$\$/g) || []).length;
       if (dollars % 2) inMath = !inMath;
@@ -175,7 +172,6 @@ const MarkdownBlock = React.memo(function MarkdownBlock({ text, reveal, live }) 
   const rehypePlugins = React.useMemo(() => {
     const plugin = needsMath ? katexPlugin() : null;
     const list = plugin ? [[plugin, { ...KATEX_OPTIONS, macros: { ...BASE_MACROS } }]] : [];
-    // Last, so every other plugin still sees whole text nodes.
     if (reveal) list.push(rehypeRevealWords);
     return list;
   }, [needsMath, mathReady, reveal]);

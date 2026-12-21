@@ -10,10 +10,10 @@ import { PALETTES, paletteChain, paletteFor, palettesFor, themeValue, paletteByI
 import { browserName, systemName } from '../src/lib/useragent.js';
 import { relativeParts } from '../src/lib/relativetime.js';
 import { can, canAny, canSeeSection } from '../src/lib/permissions.js';
-import {
-  comboFromEvent, isValidCombo, isChord, chordParts, sanitizeKeybinds, resolveKeybinds, keybindIndex, keybindConflicts,
-  leaderCombo, chordMenu, presetBinds, activePresetId, exportKeybinds, importKeybinds, KEYBIND_ACTIONS, KEYBIND_BY_ID, DEFAULT_LEADER
-} from '../src/lib/keybinds.js';
+import { comboFromEvent, isValidCombo, isChord, chordParts, sanitizeKeybinds, resolveKeybinds, keybindIndex, keybindConflicts, leaderCombo, chordMenu, presetBinds, activePresetId, exportKeybinds, importKeybinds, KEYBIND_ACTIONS, KEYBIND_BY_ID, DEFAULT_LEADER } from '../src/lib/keybinds.js';
+import { oledLevel, idleStage, orbitOffset, IDLE_STAGE_MS } from '../src/lib/oled.js';
+import { claimStorage, clearPrivateStorage, isPrivateKey } from '../src/lib/privacy.js';
+import { STORE_KEY } from '../src/lib/playground.js';
 
 test('someone with no stored theme stays on the system theme, and a stored one is kept', () => {
   assert.equal(initialPrefs({}, LAYOUTS.card).theme, 'system');
@@ -421,4 +421,66 @@ test('every layout flag a component reads exists', () => {
       assert.ok(known.has(m[1]), rel(f) + ' reads layout.' + m[1] + ' which no layout defines');
     }
   }
+});
+
+test('oledLevel reads the new pref and migrates the old switch', () => {
+  assert.equal(oledLevel(null), 'off');
+  assert.equal(oledLevel({ oledShift: true }), 'gentle');
+  assert.equal(oledLevel({ oledShift: false }), 'off');
+  assert.equal(oledLevel({ oledLevel: 'strong', oledShift: false }), 'strong');
+  assert.equal(oledLevel({ oledLevel: 'junk', oledShift: true }), 'gentle');
+  assert.equal(initialPrefs({ oledShift: true }, LAYOUTS.card).oledLevel, 'gentle');
+  assert.equal(initialPrefs({}, LAYOUTS.card).oledLevel, 'off');
+});
+
+test('idleStage steps up at each threshold', () => {
+  assert.equal(idleStage(0), 0);
+  assert.equal(idleStage(IDLE_STAGE_MS[0] - 1), 0);
+  assert.equal(idleStage(IDLE_STAGE_MS[0]), 1);
+  assert.equal(idleStage(IDLE_STAGE_MS[1]), 2);
+});
+
+test('orbitOffset moves only on strong and stays inside its radius', () => {
+  for (let m = 0; m < 200; m++) {
+    assert.deepEqual(orbitOffset('gentle', m), { x: 0, y: 0 });
+    assert.deepEqual(orbitOffset('off', m), { x: 0, y: 0 });
+    const { x, y } = orbitOffset('strong', m);
+    assert.ok(Math.abs(x) <= 5 && Math.abs(y) <= 5);
+  }
+  const seen = new Set();
+  for (let m = 0; m < 77; m++) seen.add(JSON.stringify(orbitOffset('strong', m)));
+  assert.ok(seen.size > 20);
+});
+
+function memoryStore(seed = {}) {
+  const data = { ...seed };
+  const store = {
+    getItem: (k) => (k in data ? data[k] : null),
+    setItem: (k, v) => { data[k] = String(v); },
+    removeItem: (k) => { delete data[k]; }
+  };
+  return new Proxy(store, { ownKeys: () => Object.keys(data), getOwnPropertyDescriptor: (_t, k) => (k in data ? { enumerable: true, configurable: true, value: data[k] } : undefined) });
+}
+
+test('unsent drafts and playground runs are private, interface choices are not', () => {
+  assert.ok(isPrivateKey('oq-draft-abc'));
+  assert.ok(isPrivateKey('oq-draft-new'));
+  assert.ok(isPrivateKey(STORE_KEY));
+  assert.ok(!isPrivateKey('oq-lang'));
+  assert.ok(!isPrivateKey('oq-palette'));
+});
+
+test('signing out clears private content and keeps preferences', () => {
+  const store = memoryStore({ 'oq-draft-new': 'secret plan', [STORE_KEY]: '{}', 'oq-lang': 'de', 'oq-owner': 'u1' });
+  clearPrivateStorage(store);
+  assert.deepEqual(Object.keys(store).sort(), ['oq-lang']);
+});
+
+test('a different account on the same browser never sees the previous drafts', () => {
+  const store = memoryStore({ 'oq-draft-new': 'from u1', 'oq-owner': 'u1' });
+  claimStorage('u1', store);
+  assert.equal(store.getItem('oq-draft-new'), 'from u1');
+  claimStorage('u2', store);
+  assert.equal(store.getItem('oq-draft-new'), null);
+  assert.equal(store.getItem('oq-owner'), 'u2');
 });

@@ -7,7 +7,7 @@ import { setStatus, endActivity, accountChanged } from '../authz/accounts.js';
 import { isLastOwner } from '../authz/rules.js';
 import { createSourceGroup, renameSourceGroup, setSourceMembers, deleteGroup } from '../authz/groups.js';
 import { holdsAdmin } from '../identity/sso.js';
-import { purgeUser } from '../purge.js';
+import { purgeUser } from '../chats/purge.js';
 
 export const SCIM = 'scim';
 export const REMOVED = 'scim-removed';

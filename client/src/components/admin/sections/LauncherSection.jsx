@@ -12,8 +12,6 @@ export default function LauncherSection() {
   const prompts = config.quickPrompts || [];
 
   const editGreeting = (i, v) => setConfig(c => ({ ...c, greetings: c.greetings.map((x, j) => (j === i ? v : x)) }));
-  // The screen needs somewhere to put a greeting, so the last row is emptied
-  // rather than removed.
   const dropGreeting = (i) => setConfig(c => {
     const next = c.greetings.filter((_, j) => j !== i);
     return { ...c, greetings: next.length ? next : [''] };

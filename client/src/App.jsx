@@ -293,8 +293,6 @@ export default function App() {
   const kbHandlers = useRef({});
   const [chordHint, setChordHint] = useState(null);
   const turnMeta = useTurnMeta();
-  // The routing decision belongs to the chat, not to the turn, so it survives a
-  // new turn starting and is dropped when the chat changes.
   useEffect(() => { turnMeta.setRoute(null); }, [activeId, turnMeta.setRoute]);
   const [ledgerPrompt, setLedgerPrompt] = useState(false);
   const [docsTarget, setDocsTarget] = useState(null);
@@ -522,8 +520,6 @@ export default function App() {
   } = useThreadScroll({ canFollow, autoscroll });
   const animate = revealStyle === 'legacy';
   const revealMs = revealSpeedMs(user?.prefs?.revealMs);
-  // finalize is redefined every render; the hook reads it through a ref so the
-  // reveal timer always calls the current one.
   const finalizeRef = useRef(null);
   const stream = useTurnStream({
     animate,
@@ -543,9 +539,6 @@ export default function App() {
   const [threadSwap, setThreadSwap] = useState(false);
   const swapTimer = useRef(null);
   const swapSeq = useRef(0);
-  // The floor covers layout settling; waitFor covers a lazy chunk the first
-  // render would otherwise paint without. The cap is what keeps a chunk that
-  // never arrives from leaving the thread hidden for good.
   const holdThread = useCallback((waitFor) => {
     clearTimeout(swapTimer.current);
     const seq = ++swapSeq.current;
@@ -576,8 +569,6 @@ export default function App() {
 
   const activeIdRef = useRef(null);
   const currentIdRef = useRef(null);
-  // openFromUrl only runs once the session resolves, an effect too late to stop
-  // the greeting painting over a /chat/:id reload. The path already knows.
   const bootView = useRef(parseRoute(location.pathname).view);
   const incognitoRef = useRef(false);
   useEffect(() => { incognitoRef.current = incognito; }, [incognito]);
@@ -671,16 +662,12 @@ export default function App() {
 
   usePopstate(openFromUrl);
   useEffect(() => { syncView(); }, [activeId, incognito]);
-  // The streamed text lands here, before the browser paints it, so the thread
-  // follows the content in the frame it arrives rather than the frame after.
   useLayoutEffect(() => {
     if (streaming) followNow();
   }, [streaming, dispContent, dispReason, dispSegs, liveCall, liveCalls, phase, followNow]);
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !stick.current || gliding()) return;
-    // Mid-send the reserved room is deliberately not there yet: the message
-    // lands where it was written and the glide that follows carries it up.
     if (smoothPending()) return;
     if (syncPad(true)) return;
     el.scrollTop = el.scrollHeight;
@@ -736,9 +723,6 @@ export default function App() {
     const onProjects = r.view === 'project' || r.view === 'projects';
     const library = LIBRARY_PAGES.includes(r.view);
     if (library || onProjects) alignMode(isCodeView(r.view));
-    // Every view flag is written on every route change. The branches used to
-    // return early, so going Back into a project from another view left the
-    // projects panel mounted underneath it.
     setNotFound(r.view === 'notfound');
     const overlay = applyHash();
     if (settingsOpen.current && !overlay?.settings) onSettingsClosed();
@@ -766,7 +750,6 @@ export default function App() {
     try {
       const m = await api.get('/api/models');
       setModels(m);
-      // keep the user's current pick; on first load (login) fall back to the default model, else the first
       setCurrentId(id => id && m.find(x => x.id === id) ? id : (m.find(x => x.isDefault)?.id || m[0]?.id || null));
     } finally { setModelsReady(true); }
   }
@@ -876,9 +859,6 @@ export default function App() {
     turnMeta.addSteers(body);
   }, []);
 
-  // Every frame's effect on state lives in lib/wsmessages.js, one handler per
-  // type. This builds the context they read; it is rebuilt each render so the
-  // handlers always see current closures.
   const wsCtx = {
     activeKey,
     refs: { activeIdRef, currentIdRef, compareRef, nextTurnPending, refreshSeq },
@@ -946,10 +926,6 @@ export default function App() {
 
   handleWsRef.current = handleWs;
 
-  // Nothing may append to `messages` between the server's `done` and this
-  // committing, or the streamed reply is replaced by a thread that does not
-  // contain it yet. The stream hands its text over and clears itself in one go;
-  // the ordering below is the part that matters and stays here.
   function finalize() {
     const key = activeKey();
     const r = peek(key);
@@ -995,16 +971,12 @@ export default function App() {
     if (key !== 'incognito') loadChats();
   }
 
-  // A reply that finished while the socket was down never sent `done`, so its
-  // stream record would stay open. The saved reply is on the server; load it.
   function settleStale(key) {
     dropRec(key);
     if (key === activeIdRef.current) { refreshMessages(key); syncView(); }
     loadChats();
   }
 
-  // Point the view at whatever the chat we just switched to is doing: pick up a
-  // turn still in flight, or show nothing in flight at all.
   function syncView() {
     stream.stopTimer();
     resetJump();
@@ -1018,8 +990,6 @@ export default function App() {
     } else {
       if (r && r.done) dropRec(key);
       stream.clear();
-      // Also drops the file preview, which this branch used to leave pointing at
-      // the previous chat's half-written file.
       clearLive();
     }
   }
@@ -1027,7 +997,7 @@ export default function App() {
     const seq = ++refreshSeq.current;
     try {
       const { messages: server } = await api.get('/api/chats/' + id);
-      if (seq !== refreshSeq.current) return; // a newer turn/refresh superseded this one
+      if (seq !== refreshSeq.current) return;
       setMessages(prev => server.map((sm, i) => {
         const pm = prev[i];
         return { ...sm, _k: (pm && pm.role === sm.role) ? (pm._k || pm.id) : sm.id };
@@ -1120,9 +1090,6 @@ export default function App() {
     return true;
   }
 
-  // Everything a chat's view owns, cleared as one. newChat, toggleIncognito and
-  // startProjectChat each used to spell this out, and they had already begun to
-  // disagree about which pieces were included.
   function dismissPlan() {
     const ref = latestPlanRef(liveMsg ? [...settledMsgs, liveMsg] : settledMsgs);
     if (!ref) return;
@@ -1226,8 +1193,6 @@ export default function App() {
     if (!on) { setThreadLoading(false); return; }
     skelTimer.current = setTimeout(() => { if (onDelay) onDelay(); setThreadLoading(true); }, SKELETON_DELAY);
   }
-  // Markdown renders maths as its own source text until the KaTeX chunk lands,
-  // so a thread that needs it is not ready to be looked at yet.
   function mathReady(msgs) {
     if (katexPlugin()) return null;
     return (msgs || []).some(m => hasMath(m.content)) ? ensureKatex() : null;
@@ -1548,8 +1513,6 @@ export default function App() {
     setMessages([{ id: 'u' + Date.now(), role: 'user', content: text, attachments, _enter: true }]);
     pinToBottom(true, 20);
   }
-  // Opening a chat before the project list has loaded leaves a placeholder named
-  // "Project"; fill in the real one once the list arrives.
   useEffect(() => {
     if (!currentProject || !projects.length) return;
     const full = projects.find(p => p.id === currentProject.id);
@@ -1641,16 +1604,7 @@ export default function App() {
     }
   }, [streaming, activeId]);
 
-  // Deliberately does NOT finalize. finalize() refetches the thread, and the
-  // server only writes the assistant row once it has unwound the turn — going
-  // early replaced the in-progress message with a thread that does not contain
-  // it yet, losing every tool result the user had just watched happen. The
-  // server's `done` arrives after the write and drives finalize as usual.
   function stop() { socketSend({ type: 'stop', chatId: activeKey() }); stream.setQueued(false); setStopping(true); }
-  // Message is memoized, so onContinue has to keep a stable identity — but a
-  // useCallback closing over `send` freezes the first render's copy, where
-  // currentId is still null and send returns immediately. sendRef is kept
-  // current during render, so the click always reaches the live send.
   const continueReply = useCallback((messageId) => resumeRef.current(messageId), []);
   function resumeReply(messageId) {
     const key = activeKey();

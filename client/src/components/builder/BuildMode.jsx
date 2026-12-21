@@ -23,14 +23,6 @@ const TABS = [
   { id: 'themes', label: tk('Themes'), Icon: Sparkles }
 ];
 
-/* Shortcuts go through the app's own combo layer, so `mod` resolves to Command
-   on macOS and Control everywhere else, and the labels print ⌘Z or Ctrl+Z to
-   match. Redo is bound three ways because the platforms genuinely disagree:
-   ⇧⌘Z on macOS, and both Ctrl+Shift+Z and Ctrl+Y on Windows and Linux. */
-/* The tools an admin picks between. "All" is the default because it reads the
-   drag rather than making you declare it first: an item that lives in a known
-   flow reorders, anything else moves, and the handles resize. The single-purpose
-   tools exist for when that guess is not what you want. */
 const TOOLS = [
   { id: 'all', label: tk('All tools'), hint: tk('Click to select, drag to move or reorder, handles to resize'), key: 'a', glyph: '✥' },
   { id: 'select', label: tk('Select'), hint: tk('Click to select. Dragging does nothing.'), key: 'v', glyph: '⌖' },
@@ -60,17 +52,11 @@ const SHORTCUT_HELP = [
   { keys: ['← ↑ ↓ →'], label: tk('Nudge the selection'), plain: true }
 ];
 
-// Drawn rather than lettered: a screen outline reads the same in every language
-// and at every font size.
 const DEVICES = [
   { id: 'desktop', label: tk('Desktop'), w: 17, h: 11 },
   { id: 'tablet', label: tk('Tablet'), w: 12, h: 14 },
   { id: 'mobile', label: tk('Mobile'), w: 8, h: 14 }
 ];
-
-/* Build mode is chrome around the running app rather than a copy of it. The
-   preview in the middle is the real interface with the real data, which is the
-   only way an admin can trust that what they are designing is what ships. */
 
 const themeScope = (c) => c.scope === 'theme' || c.key === 'setting:ui_preset';
 
@@ -120,8 +106,6 @@ export default function BuildMode({ user }) {
   useEffect(() => {
     if (!build) return undefined;
     const onKey = (e) => {
-      // A shortcut never fires out of a field the admin is typing into, except
-      // Escape, which has to be able to get them out of one.
       const typing = !!e.target.closest?.('input, textarea, select, [contenteditable="true"]');
       const combo = comboFromEvent(e);
       if (!combo) return;
@@ -150,9 +134,6 @@ export default function BuildMode({ user }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [build, undo, redo, selection, setAsMember]);
 
-  /* The counters for a theme that is not the published one come from the list,
-     which the server computes against both stores. Refreshing it whenever an
-     edit lands is what keeps the banner in step with the canvas. */
   const themesReload = themes.reload;
   useEffect(() => {
     if (saveState === 'saved') themesReload();
@@ -171,8 +152,6 @@ export default function BuildMode({ user }) {
   const dirtySession = depth.undo > 0 || depth.redo > 0;
   const pending = changes.changes.filter(themeScope).length;
 
-  /* Undo is a session's memory and can legitimately run out; the published
-     document never does. This is the floor an admin can always get back to. */
   const backToPublished = () => setAsk({
     title: t('Discard every unpublished change?'),
     message: t('“{name}” goes back to exactly what members are running. A version is saved first, and it lands as one undo step.', { name: active?.name || theme?.name || '' }),

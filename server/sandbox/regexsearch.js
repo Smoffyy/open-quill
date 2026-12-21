@@ -1,17 +1,5 @@
 import { Worker } from 'worker_threads';
 
-// A user-supplied regular expression cannot be made safe by inspecting it. Catastrophic
-// backtracking is a property of the pattern *and* the text together, static analysis of
-// the pattern only ever catches the shapes someone thought to look for, and JavaScript
-// offers no timeout and no step budget once RegExp.test has started. On a single-threaded
-// server that means one bad search from a model stalls every request for every user.
-//
-// So the regex runs somewhere killable. This is the only sound fix short of adding a
-// linear-time engine as a dependency, and worker_threads is built in.
-//
-// Only the regex path pays for this. Plain substring search stays in-process, because
-// String.includes cannot backtrack.
-
 const WORKER_URL = new URL('./regexsearch.worker.js', import.meta.url);
 
 export function runRegexSearch({ files, source, flags = 'i', cap = 100, lineMax = 4000, timeoutMs = 5000 }) {
@@ -20,7 +8,6 @@ export function runRegexSearch({ files, source, flags = 'i', cap = 100, lineMax 
     try {
       worker = new Worker(WORKER_URL, { workerData: { files, source, flags, cap, lineMax } });
     } catch (e) {
-      // Never fall back to running it here: that is the hang this exists to prevent.
       resolve({ ok: false, error: `Could not run the regex search (${String(e.message || e)}). Search for plain text instead by leaving regex off.` });
       return;
     }

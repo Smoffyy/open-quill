@@ -10,10 +10,6 @@ import { useLayer } from '../../lib/dismiss.js';
 
 export { Switch };
 
-/* ---------- layout ---------- */
-
-// Every page is a stack of cards. A card owns its own padding and internal
-// rhythm so a section never reaches for an inline margin.
 export function Card({ title, sub, actions, foot, flush, className, children }) {
   return (
     <section className={'cp-card' + (className ? ' ' + className : '')}>
@@ -32,8 +28,6 @@ export function Card({ title, sub, actions, foot, flush, className, children }) 
   );
 }
 
-// A list of setting rows. Rows are hairline-separated and share one right edge,
-// which is what keeps every control on a page in a single column.
 export function Rows({ children }) {
   return <div className="cp-rows">{children}</div>;
 }
@@ -50,8 +44,6 @@ export function Row({ label, note, wide, children }) {
   );
 }
 
-// The shape almost every policy setting takes. Having one component for it is
-// what makes the switches line up and the copy read the same everywhere.
 export function ToggleRow({ label, note, on, onToggle, disabled }) {
   return (
     <Row label={label} note={note}>
@@ -75,8 +67,6 @@ export function Field({ label, hint, error, optional, children }) {
   );
 }
 
-// A control with a button beside it — an id with a copy action, a number with a
-// detect action. The control takes the space, the button keeps its size.
 export function Inline({ children }) {
   return <div className="cp-inline">{children}</div>;
 }
@@ -84,8 +74,6 @@ export function Inline({ children }) {
 export function Acts({ end, children }) {
   return <div className={'cp-acts' + (end ? ' end' : '')}>{children}</div>;
 }
-
-/* ---------- controls ---------- */
 
 export function Input({ mono, ...rest }) {
   return <input className={'cp-input' + (mono ? ' mono' : '')} {...rest} />;
@@ -126,16 +114,10 @@ export function Btn({ kind, size, icon, className, children, ...rest }) {
   return <button type="button" className={cls} {...rest}>{children}</button>;
 }
 
-// An icon-only button always carries its name for a screen reader and a tooltip
-// for everyone else, so the two can never drift apart.
 export function IconBtn({ kind, size = 'sm', label, children, ...rest }) {
   return <Btn kind={kind} size={size} icon data-tip={label} aria-label={label} {...rest}>{children}</Btn>;
 }
 
-// A stored secret is never sent back to the browser, so the field starts empty and
-// says whether something is saved. A typed value is saved when the field is left
-// or Enter is pressed; removing it is its own action, so clearing the box by
-// accident never wipes a working key.
 export function SecretInput({ saved, hint, emptyText, label, onSave, onRemove }) {
   const [text, setText] = useState('');
   const commit = () => {
@@ -177,10 +159,6 @@ export function CopyBtn({ text, title }) {
   );
 }
 
-/* ---------- tabs ---------- */
-
-// Arrow keys move between tabs the way the ARIA pattern expects; the active
-// underline is painted on the strip so switching never resizes a tab.
 export function Tabs({ items, value, onChange, label, panelId }) {
   const ref = useRef(null);
 
@@ -211,8 +189,6 @@ export function Tabs({ items, value, onChange, label, panelId }) {
     </div>
   );
 }
-
-/* ---------- data display ---------- */
 
 export function Logo({ name, size }) {
   const hit = logoFor(name, useLogos());
@@ -320,8 +296,6 @@ export function KV({ items }) {
   );
 }
 
-/* ---------- overlays ---------- */
-
 export function Dialog({ title, size, layer, onClose, foot, children }) {
   const box = useRef(null);
   const titleId = useId();
@@ -361,8 +335,6 @@ export function Confirm({ ask, onClose }) {
   );
 }
 
-// A menu anchored to a point rather than an element — the models list opens one
-// on right-click. Clicking away, resizing or Escape all dismiss it.
 export function PointMenu({ at, onClose, width = 250, anchorEl, children }) {
   useLayer(true, () => onClose());
   useEffect(() => {
@@ -389,16 +361,12 @@ export function MenuItem({ tone, sub, active, className, children, ...rest }) {
   return <button type="button" role="menuitem" className={cls} {...rest}>{children}</button>;
 }
 
-// Keeps a pointer position inside the viewport, so a menu opened near an edge
-// is never drawn off-screen.
 export function clampToViewport(x, y, w, h) {
   return {
     x: Math.max(8, Math.min(x, window.innerWidth - w - 8)),
     y: Math.max(8, Math.min(y, window.innerHeight - h - 8))
   };
 }
-
-/* ---------- helpers ---------- */
 
 export function useAutoFocus() {
   const ref = useRef(null);

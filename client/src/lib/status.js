@@ -54,8 +54,5 @@ export function useStatusLabel(status, enabled = true) {
   if (cached > 0 && hasProgress) parts.push(`${Math.round((cached / total) * 100)}% ${t('reused')}`);
   if (eta >= 2) parts.push(`~${eta}s ${t('left')}`);
 
-  // The caption crossfades on `key`, not on `label`: the counters inside a
-  // label move every couple of hundred milliseconds and swapping the word each
-  // time they do would read as a flicker rather than a change of state.
   return { show: true, key: generating ? 'generating' : reusingCache ? 'cache' : 'prompt', label, detail: parts.join(' · ') };
 }

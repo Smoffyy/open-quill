@@ -2,14 +2,12 @@ import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
 import { allowedFor } from '../lib/authz/access.js';
-import * as mcp from '../lib/mcp.js';
-import { checkMemberUrl, memberPolicy } from '../lib/mcpnet.js';
-import { rateLimiter, throttle } from '../lib/ratelimit.js';
+import * as mcp from '../lib/mcp/index.js';
+import { checkMemberUrl, memberPolicy } from '../lib/mcp/net.js';
+import { rateLimiter, throttle } from '../lib/net/ratelimit.js';
 
 const outbound = throttle(rateLimiter({ windowMs: 60000, max: 30 }), 'Too many connector requests. Wait a minute and try again.');
 
-// A user sees the workspace servers an admin configured (read-only, so they know what is
-// already available and which slugs are taken) alongside their own, which they manage.
 function workspaceView(user) {
   return mcp.list().filter(s => s.enabled && allowedFor(user, s.access_groups, 'admin.tools')).map(s => ({
     id: s.id, name: s.name, slug: s.slug, transport: s.transport,

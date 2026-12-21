@@ -107,7 +107,6 @@ export function useAttachments({ visionSupported, draftId }) {
 
   function pickFiles(e) { addFiles(e.target.files); e.target.value = ''; }
 
-  // ctrl+v / cmd+v an image (or any file) straight into the box
   function onPaste(e) {
     const dt = e.clipboardData; if (!dt) return;
     const found = [];

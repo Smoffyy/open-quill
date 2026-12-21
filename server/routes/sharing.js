@@ -6,7 +6,7 @@ import { PENDING } from '../lib/authz/roles.js';
 import { memberCounts } from '../lib/authz/groups.js';
 import { RESOURCES, access, atLeast, grant, revoke, accessList, sharedWith, usersReached } from '../lib/authz/acl.js';
 import { broadcastToUsers } from '../lib/ws/broadcast.js';
-import { logAudit } from '../lib/audit.js';
+import { logAudit } from '../lib/audit/audit.js';
 
 const DIRECTORY_MAX = 20;
 const lower = (s) => String(s ?? '').toLowerCase();

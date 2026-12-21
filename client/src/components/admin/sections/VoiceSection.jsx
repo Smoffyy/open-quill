@@ -2,8 +2,6 @@ import { useAdmin } from '../store.jsx';
 import { Card, Rows, Row, ToggleRow, Fields, Field, Input, Seg, Note, SecretInput } from '../ui.jsx';
 import { t } from '../../../i18n.jsx';
 
-// Speech-to-text and text-to-speech take exactly the same three fields, so the
-// two panes cannot drift apart.
 function Endpoint({ settings, set, prefix, path, urlPlaceholder, modelPlaceholder }) {
   return (
     <Fields cols={3}>

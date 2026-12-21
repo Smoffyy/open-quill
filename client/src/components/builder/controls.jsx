@@ -6,11 +6,6 @@ import { X, Refresh, Link, Unlink } from '../ui/icons.jsx';
 import { useDismiss } from '../../lib/dismiss.js';
 import { useFocusTrap } from '../../lib/focus.js';
 
-/* Controls are deliberately plain: a label, a widget, and a reset affordance
-   that appears only once the value has been touched. An admin should be able to
-   tell at a glance which properties they have changed and which are still
-   whatever the preset decided. */
-
 export function Group({ title, hint, open, onToggle, count, children }) {
   return (
     <section className={'bx-group' + (open ? ' open' : '')}>
@@ -43,11 +38,6 @@ export function Field({ label, set, onReset, wide, children }) {
     </div>
   );
 }
-
-/* Controls show what the element is doing right now even when the theme has not
-   overridden it. The inherited value is rendered dimmed and stays out of the
-   document until the admin actually changes it, so "has this been customised"
-   remains a straight answer. */
 
 export function Text({ value, onChange, placeholder, base, mono }) {
   const inherited = !value && base;
@@ -82,25 +72,17 @@ export function Toggle({ on, onChange, label }) {
   );
 }
 
-// A number that carries a unit. The slider is the fast path and the box is the
-// precise one; both write the same string so the document never holds two shapes
-// for one property.
 export function Num({ value, onChange, min = 0, max = 100, step = 1, unit = 'px', units, base }) {
   const shown = value || '';
   const parsed = parseValue(shown || base, unit);
   const [u, setU] = useState(parsed.unit);
   useEffect(() => { setU(parseValue(value || base, unit).unit); }, [value, base, unit]);
   const inherited = !shown && Number.isFinite(parsed.n);
-  // A measured pixel value carries sub-pixel noise the admin has no use for and
-  // the box has no room for. Other units keep their precision.
   const n = inherited && parsed.unit === 'px' ? Math.round(parsed.n) : parsed.n;
   const write = (num, useUnit) => {
     if (num === '' || num == null || Number.isNaN(num)) return onChange('');
     onChange(useUnit === 'none' ? String(num) : String(num) + useUnit);
   };
-  // The slider can only travel as far as its range, but an inherited value may
-  // sit outside it (a sidebar wider than the width slider's ceiling). Widening
-  // the track to reach it beats parking the thumb at the end and lying.
   const lo = Math.min(min, Number.isFinite(n) ? Math.floor(n) : min);
   const hi = Math.max(max, Number.isFinite(n) ? Math.ceil(n) : max);
   return (
@@ -125,8 +107,6 @@ export function parseValue(v, def = 'px') {
   if (!m) return { n: NaN, unit: def };
   return { n: Number(m[1]), unit: m[2] || 'none' };
 }
-
-/* ---------- colour ---------- */
 
 const SWATCHES = ['#ffffff', '#f4f3ee', '#d97757', '#c6613f', '#2a78d6', '#4caf7d', '#e2b03f', '#e5484d', '#6f6e66', '#30302e', '#1a1a19', '#000000'];
 
@@ -190,9 +170,6 @@ export function Color({ value, onChange, allowTokens = true, inherited }) {
   );
 }
 
-// Opacity is expressed by wrapping whatever the value is in color-mix, which
-// works for hex, named colours and var() alike, so the builder never has to
-// parse a colour in order to fade it.
 function AlphaRow({ value, onChange }) {
   const m = String(value || '').match(/^color-mix\(in srgb,\s*(.+?)\s+(\d+)%,\s*transparent\)$/);
   const base = m ? m[1] : (value || '');
@@ -208,8 +185,6 @@ function AlphaRow({ value, onChange }) {
   );
 }
 
-/* ---------- pickers ---------- */
-
 export function Seg({ value, onChange, options, label, base, allowClear = true }) {
   return (
     <div className="bx-seg" role="group" aria-label={label}>
@@ -224,8 +199,6 @@ export function Seg({ value, onChange, options, label, base, allowClear = true }
   );
 }
 
-// One control for the four sides of a box. Linking is the default because
-// matching padding on all sides is what an admin means nine times out of ten.
 export function BoxSides({ label, value, onChange, base, max = 80 }) {
   const [linked, setLinked] = useState(() => !value || (value.top === value.right && value.right === value.bottom && value.bottom === value.left));
   const sides = ['top', 'right', 'bottom', 'left'];

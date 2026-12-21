@@ -105,9 +105,6 @@ function iconFor(tool) {
   return Wrench;
 }
 
-// A path is shown whole, with the directory dimmed and the name at full weight.
-// Two files called __init__.py are otherwise the same line twice, and the folder
-// a step touched is exactly the context that made these lines hard to trust.
 function PathBits({ path }) {
   const dir = dirOf(path), base = baseName(path);
   return (
@@ -118,8 +115,6 @@ function PathBits({ path }) {
   );
 }
 
-// What this step is acting on, as a shape the row can render rather than a
-// pre-joined string, so paths keep their dim/strong split wherever they appear.
 function targetOf(call) {
   if (!call) return null;
   const q = (s) => (s ? { kind: 'text', text: `"${s}"` } : null);
@@ -143,7 +138,6 @@ function targetOf(call) {
     case 'clear_sandbox': case 'delete_all': return null;
     default:
       if (call.path) return { kind: 'path', path: call.path };
-      // Still streaming: show the characters that have arrived rather than nothing.
       return call.partialPath ? { kind: 'path', path: call.partialPath } : null;
   }
 }
@@ -191,8 +185,6 @@ function resultNote(call, res) {
 }
 
 function BashCard({ call, result }) {
-  // Tri-state: null means "the user has not decided", which lets a failure open
-  // itself without also overriding a later manual collapse.
   const [open, setOpen] = useState(null);
   const [copied, setCopied] = useState(false);
   const cmd = call?.cmd || '';
@@ -202,8 +194,6 @@ function BashCard({ call, result }) {
   const isOpen = open == null ? !!failed : open;
   const oneLine = cmd.split('\n')[0];
   const lines = countLines(out.replace(/\n$/, ''));
-  // The shell's directory persists between calls, so it is worth showing — but
-  // only once it has actually moved. "cwd: ." on every row is noise.
   const rawCwd = result && result.cwd ? String(result.cwd) : '';
   const cwd = rawCwd && rawCwd !== '.' ? rawCwd : null;
   async function copy(e) { e.stopPropagation(); if (await copyText(cmd)) { setCopied(true); setTimeout(() => setCopied(false), 1400); } }
@@ -242,10 +232,6 @@ function BashCard({ call, result }) {
   );
 }
 
-// Streaming arguments arrive a character at a time, so for a moment there is a
-// verb and nothing else. A placeholder bar holds the space the name will take
-// instead of rendering a bare "Creating", which read as a bug rather than as a
-// step still being spelled out.
 function NamePending() { return <span className="tl-skel" aria-label={t('reading arguments')} />; }
 
 function ToolLine({ call, result, note, diff }) {

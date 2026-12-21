@@ -1,18 +1,15 @@
 import { uid } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
-import { logAudit } from '../lib/audit.js';
-import { draftGet, draftSet } from '../lib/draft.js';
-import { staged } from '../lib/releases.js';
-import { readStore, writeStore, themeForClient, sanitizeDoc, docDiffCount, emptyDoc, seedDocFor, pushHistory, THEME_SCHEMA } from '../lib/theme.js';
-import { isPreset, presetId, presetById } from '../lib/presets.js';
-import { appConfig, configChanges } from '../lib/appconfig.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { draftGet, draftSet } from '../lib/releases/draft.js';
+import { staged } from '../lib/releases/releases.js';
+import { readStore, writeStore, themeForClient, sanitizeDoc, docDiffCount, emptyDoc, seedDocFor, pushHistory, THEME_SCHEMA } from '../lib/appearance/theme.js';
+import { isPreset, presetId, presetById } from '../lib/shared/presets.js';
+import { appConfig, configChanges } from '../lib/releases/appconfig.js';
 
 const name = (v, fallback) => String(v ?? '').slice(0, 80).trim() || fallback;
 
-// Selecting a theme also moves the base preset, because the preset stylesheet is
-// the layer the builder paints on top of. Leaving them out of step would show a
-// half-applied design.
 function syncPreset(req, preset) {
   const next = presetId(preset);
   if (draftGet('ui_preset', '') === next) return [];
@@ -34,10 +31,8 @@ function find(store, id) {
 }
 
 export default function registerThemeRoutes(app) {
-  // What a member renders: the published store's active theme.
   app.get('/api/theme', authMiddleware, (req, res) => res.json(themeForClient(false)));
 
-  // What an admin renders while designing: their own staged copy.
   app.get('/api/admin/theme', authMiddleware, requirePermission('admin.panel'), (req, res) => res.json(themeForClient(true)));
 
   app.get('/api/admin/themes', authMiddleware, requirePermission('admin.interface'), (req, res) => {
@@ -142,8 +137,6 @@ export default function registerThemeRoutes(app) {
     res.json({ ok: true });
   });
 
-  // A snapshot is taken before every publish and every reset, which is what the
-  // history list rolls back to.
   app.post('/api/admin/themes/:id/snapshot', authMiddleware, requirePermission('admin.interface'), (req, res) => {
     const store = readStore(true);
     const theme = find(store, req.params.id);
@@ -169,8 +162,6 @@ export default function registerThemeRoutes(app) {
     res.json({ ok: true, doc: theme.doc });
   });
 
-  // "Revert to what members are running" and "start over from the preset" are
-  // the same operation with a different source document.
   app.post('/api/admin/themes/:id/reset', authMiddleware, requirePermission('admin.interface'), (req, res) => {
     const store = readStore(true);
     const theme = find(store, req.params.id);

@@ -137,15 +137,11 @@ export function AdminProvider({ user, onClose, fixedSection, children }) {
     if (history.current.redo()) notify(t('Change redone'));
   }, []);
 
-  // Opening a model is always "show the models page with this one open", so the
-  // finder, the overview and every list action go through one call.
   const openModel = useCallback((id) => {
     setSelection([id]);
     setSection('models');
   }, [setSelection, setSection]);
 
-  // Each section keeps its own scroll offset, so flipping between them does not
-  // dump the admin back at the top of a long page.
   const keepScroll = useCallback((key, el) => {
     if (!el || !key) return undefined;
     let settling = true;

@@ -1,0 +1,87 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { APP_VERSION } from './appversion.js';
+import { entryFor } from './changelog.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const RELEASE_DIR = path.join(__dirname, '..', '..', '..', 'release');
+const CHANGELOG = path.join(__dirname, '..', '..', '..', 'CHANGELOG.md');
+
+const FIELDS = new Set(['codename']);
+
+const text = (v, cap) => String(v ?? '').slice(0, cap).trim();
+
+export function releaseCandidates(version) {
+  const base = String(version || '').trim().split('-')[0];
+  if (!/^\d+(\.\d+)*$/.test(base)) return [];
+  const parts = base.split('.');
+  const out = [];
+  for (let n = parts.length; n >= 1; n--) out.push(parts.slice(0, n).join('.'));
+  return out;
+}
+
+export function parseManifest(raw, onWarn) {
+  const warn = typeof onWarn === 'function' ? onWarn : () => {};
+  let obj;
+  try { obj = JSON.parse(raw); }
+  catch (e) { warn(`release.json is not valid JSON (${e.message})`); return null; }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { warn('release.json must contain a JSON object'); return null; }
+
+  for (const k of Object.keys(obj)) {
+    if (k === 'released') warn('release.json: "released" is no longer read, the date comes from the CHANGELOG.md heading');
+    else if (!FIELDS.has(k)) warn(`release.json: unknown field "${k}" (expected ${[...FIELDS].join(', ')})`);
+  }
+
+  return { codename: text(obj.codename, 80) };
+}
+
+function locate(version) {
+  for (const name of releaseCandidates(version)) {
+    const dir = path.join(RELEASE_DIR, name);
+    try { if (fs.statSync(path.join(dir, 'release.json')).isFile()) return { dir, name }; } catch {}
+  }
+  return null;
+}
+
+const stamp = (f) => { try { return String(fs.statSync(f).mtimeMs); } catch { return '-'; } };
+
+let cache = null;
+
+function load(found) {
+  let changelog = '';
+  try { changelog = fs.readFileSync(CHANGELOG, 'utf8'); } catch { }
+  const released = entryFor(changelog, APP_VERSION.split('-')[0])?.date || '';
+
+  if (!found) return { line: '', codename: '', released, notes: '' };
+
+  let raw = '';
+  try { raw = fs.readFileSync(path.join(found.dir, 'release.json'), 'utf8'); } catch { }
+  const seen = [];
+  const parsed = parseManifest(raw, (m) => seen.push(m)) || { codename: '' };
+  for (const m of seen) console.warn(`[release] ${found.name}: ${m}`);
+
+  let notes = '';
+  try { notes = fs.readFileSync(path.join(found.dir, 'notes.md'), 'utf8').trim(); } catch { }
+
+  return { line: found.name, ...parsed, released, notes };
+}
+
+function current() {
+  const found = locate(APP_VERSION);
+  const files = found ? [path.join(found.dir, 'release.json'), path.join(found.dir, 'notes.md')] : [];
+  const key = [found?.name || 'none', ...[...files, CHANGELOG].map(stamp)].join(':');
+  if (!cache || cache.key !== key) cache = { key, value: load(found) };
+  return cache.value;
+}
+
+export function releaseInfo() {
+  const r = current();
+  return {
+    version: APP_VERSION,
+    line: r.line,
+    codename: r.codename,
+    released: r.released,
+    notes: r.notes
+  };
+}

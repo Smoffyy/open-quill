@@ -1,8 +1,8 @@
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
-import { logAudit } from '../lib/audit.js';
-import { listJobs } from '../lib/evaljobs.js';
-import { qualitySettings, saveQualitySettings, startBackfill, qualityReport, qualityResults, TEMPLATES, KINDS } from '../lib/quality.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { listJobs } from '../lib/evals/evaljobs.js';
+import { qualitySettings, saveQualitySettings, startBackfill, qualityReport, qualityResults, TEMPLATES, KINDS } from '../lib/evals/quality.js';
 
 export default function registerQualityRoutes(app) {
   const admin = [authMiddleware, requirePermission('admin.quality')];

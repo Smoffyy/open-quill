@@ -6,7 +6,6 @@ export default function QuotasSection() {
   const { workspace, catalog } = useAdmin();
   const { settings, set } = workspace;
 
-  // Every quota is the same control, so the whole page is a table of them.
   const num = (key, fallback, extra) => (
     <Input type="number" min="0" step="1" value={settings[key] ?? fallback}
       onChange={(e) => set(key, e.target.value)} {...extra} />

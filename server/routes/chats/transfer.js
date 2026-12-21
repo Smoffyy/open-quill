@@ -1,10 +1,10 @@
 import { db, uid, now, tx } from '../../db.js';
 import { authMiddleware } from '../../auth.js';
 import { requirePermission } from '../../lib/authz/middleware.js';
-import { activePath } from '../../lib/tree.js';
-import { pipeChatPdf } from '../../lib/chatpdf.js';
-import { memoriesOf, sanitizeMemories, legacyMemories, newMemoryId, MEMORY_MAX_ITEMS } from '../../lib/memory.js';
-import { cleanStyles, prefsFit } from '../../lib/profile.js';
+import { activePath } from '../../lib/chats/tree.js';
+import { pipeChatPdf } from '../../lib/files/chatpdf.js';
+import { memoriesOf, sanitizeMemories, legacyMemories, newMemoryId, MEMORY_MAX_ITEMS } from '../../lib/members/memory.js';
+import { cleanStyles, prefsFit } from '../../lib/members/profile.js';
 
 export default function registerTransferRoutes(app) {
   app.get('/api/chats/export-all', authMiddleware, requirePermission('chats.export'), (req, res) => {

@@ -1,4 +1,4 @@
-import { normalizeRel } from '../lib/sandboxguard.js';
+import { normalizeRel } from './guard.js';
 
 const PATH_KEYS = ['path', 'file', 'filename', 'file_path', 'filepath'];
 const DEST_KEYS = ['new_path', 'to', 'destination', 'dest', 'target'];
@@ -58,8 +58,6 @@ export function argList(call, ...keys) {
   return null;
 }
 
-// A relative path is normalized once, here, so the version metadata key, the path
-// echoed back to the model, and the file on disk can never disagree.
 export function argPath(call, keys = PATH_KEYS, label = 'path') {
   const raw = first(call, keys);
   if (raw == null) return { ok: true, rel: '', missing: true };

@@ -63,10 +63,11 @@ export const SERVER = fileURLToPath(new URL('../../server', import.meta.url));
 
 const SERVER_SOURCES = [
   'routes', 'auth.js',
-  ...['mcp', 'mcpnet', 'evals', 'quality', 'regression', 'judge', 'userskills', 'skillfile', 'workspaceskills', 'tasks',
-    'projectfiles', 'releases', 'changes', 'draft', 'providers', 'theme',
-    'playground', 'playrun', 'budget'].map(n => `lib/${n}.js`),
-  'lib/authz', 'lib/identity'
+  ...['evals/evals', 'evals/quality', 'evals/regression', 'evals/judge', 'evals/playground', 'evals/playrun',
+    'skills/userskills', 'skills/skillfile', 'skills/workspaceskills', 'tasks/tasks', 'projects/projectfiles',
+    'releases/releases', 'releases/changes', 'releases/draft', 'appearance/theme', 'members/budget',
+    'catalog/providers', 'catalog/listing', 'core/httperrors'].map(n => `lib/${n}.js`),
+  'lib/authz', 'lib/identity', 'lib/mcp'
 ];
 
 const SERVER_RES = [

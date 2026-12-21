@@ -1,10 +1,5 @@
-import { defaultKwargPayload } from '../lib/kwargs.js';
+import { defaultKwargPayload } from '../lib/catalog/kwargs.js';
 
-// Turns this app's internal `{ id, name, argsText }` calls into the OpenAI wire
-// shape. Exported because the token counter posts the same conversation to
-// llama.cpp's /apply-template, and that endpoint rejects anything without
-// `type` and `function` — a 500 there silently downgrades an exact token count
-// to a guess, which is the one thing the context-window code must not do.
 export function wireToolCalls(protocol, calls) {
   return calls.map((c, i) => ({
     id: c.id || `call_${i}`,

@@ -23,8 +23,6 @@ export function unknownToolError(name) {
   };
 }
 
-// One entry per canonical tool. Each handler receives the already-normalized
-// relative path, so no handler re-parses or re-validates a path itself.
 const HANDLERS = {
   async bash(chatId, call, { signal } = {}) {
     const t = argInt(call, 'timeout_s', 'timeout');

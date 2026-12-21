@@ -1,76 +1,72 @@
 import './isolate.js';
-import { test } from 'node:test';
+import { test, before, after } from 'node:test';
 import { livePreview } from '../tools/preview.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  sanitizeKwargs, kwargDefs, applyKwargs, resolveKwargValues, kwargPayload,
-  oneShotKwargPayload, controlOf, defaultValueOf, isBoolPair, coerceKwargValue,
-  isRange, clampToRange, normalizeKwarg, gateOpen, kwargVisible, replayFieldOf
-} from '../lib/kwargs.js';
+import { sanitizeKwargs, kwargDefs, applyKwargs, resolveKwargValues, kwargPayload, oneShotKwargPayload, controlOf, defaultValueOf, isBoolPair, coerceKwargValue, isRange, clampToRange, normalizeKwarg, gateOpen, kwargVisible, replayFieldOf } from '../lib/catalog/kwargs.js';
 import { parseTextToolCalls, parseArgs, toCall, cutOffOf } from '../tools/index.js';
-import { classifyToolError } from '../lib/toolstats.js';
-import { sanitizeDocsConfig, readDocsConfig, sanitizePairs, sanitizeCards, sanitizeStrList, DOCS_DEFAULTS, docsVars } from '../lib/modeldocs.js';
-import { parseParamCount, formatParamCount, modelSize, sizeLabel } from '../lib/modelsize.js';
-import { parseSkillFile, buildSkillFile, normalizeName, validate } from '../lib/skillfile.js';
-import { cutOffError } from '../lib/prompts.js';
+import { classifyToolError } from '../lib/audit/toolstats.js';
+import { sanitizeDocsConfig, readDocsConfig, sanitizePairs, sanitizeCards, sanitizeStrList, DOCS_DEFAULTS, docsVars } from '../lib/catalog/modeldocs.js';
+import { parseParamCount, formatParamCount, modelSize, sizeLabel } from '../lib/shared/modelsize.js';
+import { parseSkillFile, buildSkillFile, normalizeName, validate } from '../lib/skills/skillfile.js';
+import { cutOffError } from '../tools/calls.js';
 import { makeToolTextFilter, makeEmitter } from '../llm/emitter.js';
-import { trimInTurn } from '../lib/convo.js';
-import { scanTools } from '../lib/toolproto.js';
-import { cleanTags, parseTags, MAX_TAGS, MAX_TAG_LENGTH } from '../lib/chattags.js';
-import { isContextOverflowError } from '../lib/llamacpp.js';
-import { forceAnswer, answerNudge, reasoningTail, tailChars, FORCE_ANSWER_INSTRUCTION } from '../lib/forceanswer.js';
-import { outputReserve, shedBulk } from '../lib/ctxwindow.js';
-import { sanitizeDoc, blankLayoutDoc, normalizeStoreForTest, docDiffCount } from '../lib/theme.js';
-import { diffState, applyState, expandKeys } from '../lib/changes.js';
+import { trimInTurn } from '../lib/context/convo.js';
+import { scanTools } from '../lib/shared/toolproto.js';
+import { cleanTags, parseTags, MAX_TAGS, MAX_TAG_LENGTH } from '../lib/chats/chattags.js';
+import { isContextOverflowError } from '../lib/catalog/llamacpp.js';
+import { forceAnswer, answerNudge, reasoningTail, tailChars, FORCE_ANSWER_INSTRUCTION } from '../lib/context/forceanswer.js';
+import { outputReserve, shedBulk, slideWithCounter } from '../lib/context/ctxwindow.js';
+import { sanitizeDoc, blankLayoutDoc, normalizeStoreForTest, docDiffCount } from '../lib/appearance/theme.js';
+import { diffState, applyState, expandKeys } from '../lib/releases/changes.js';
 import { winTranslate, wsKey, projectKey, isProjectKey, execTool, childEnv } from '../sandbox.js';
-import { screenCommand, normalizeRel, compileSearchPattern } from '../lib/sandboxguard.js';
+import { screenCommand, normalizeRel, compileSearchPattern } from '../sandbox/guard.js';
 import { resolveToolName, makeToolResolver, nearestTool, SANDBOX_TOOLS } from '../tools/aliases.js';
-import { isPrivateAddress, hostAllowed } from '../lib/egress.js';
-import { resolveRouted, ruleMatches, routerRules, modelLabel } from '../lib/router.js';
-import { playgroundHistory, sourceOf, sanitizeSuites, MAX_CONTENT, MAX_TURNS, SUITE_LIMITS } from '../lib/playground.js';
-import { preferredChild } from '../lib/tree.js';
-import { looksTextual, isDocumentName, extractDocument, decodeText, rtfText } from '../lib/extract.js';
+import { isPrivateAddress, hostAllowed, installEgressGuard, connectLookup } from '../lib/net/egress.js';
+import { resolveRouted, ruleMatches, routerRules, modelLabel } from '../lib/catalog/router.js';
+import { playgroundHistory, sourceOf, sanitizeSuites, MAX_CONTENT, MAX_TURNS, SUITE_LIMITS } from '../lib/evals/playground.js';
+import { preferredChild } from '../lib/chats/tree.js';
+import { looksTextual, isDocumentName, extractDocument, decodeText, rtfText, extractPdf } from '../lib/files/extract.js';
 import zlib from 'zlib';
-import { releaseCandidates, parseManifest } from '../lib/release.js';
-import { remapBrandPath, retireLegacyMark } from '../lib/brand.js';
-import { badgesOf, sanitizeBadgesOff } from '../lib/badges.js';
-import { cleanClient, memberContext, languageName } from '../lib/memberctx.js';
+import { releaseCandidates, parseManifest } from '../lib/core/release.js';
+import { remapBrandPath, retireLegacyMark } from '../lib/appearance/brand.js';
+import { badgesOf, sanitizeBadgesOff } from '../lib/shared/badges.js';
+import { cleanClient, memberContext, languageName } from '../lib/prompt/memberctx.js';
 import { samplingParams, parseStop } from '../llm/sampling.js';
-import { PROVIDER_TYPES, isProviderType, providerSpec, isLocalType } from '../lib/providers.js';
-import { slideWithCounter } from '../lib/ctxwindow.js';
-import { sameOrigin, sameOriginGuard, requestHost } from '../lib/origin.js';
-import { SETTING_FIELDS, coerceSetting } from '../lib/settingfields.js';
-import { localOnlyCsp, baseCsp } from '../lib/localonly.js';
-import { safeUrl } from '../lib/safeurl.js';
-import { runQueued } from '../lib/queue.js';
+import { PROVIDER_TYPES, isProviderType, providerSpec, isLocalType } from '../lib/catalog/providers.js';
+import { sameOrigin, sameOriginGuard, requestHost } from '../lib/net/origin.js';
+import { SETTING_FIELDS, coerceSetting } from '../lib/releases/settingfields.js';
+import { localOnlyCsp, baseCsp } from '../lib/net/localonly.js';
+import { safeUrl } from '../lib/shared/safeurl.js';
+import { runQueued } from '../lib/core/queue.js';
 import { isText } from '../sandbox/ignore.js';
-import { openFence, seamFor, steerInstruction } from '../lib/steer.js';
-import { createLoopGuard } from '../lib/loopguard.js';
+import { openFence, seamFor, steerInstruction } from '../lib/context/steer.js';
+import { createLoopGuard } from '../tools/loopguard.js';
 import { stops, beginTurn, endTurn, onTurnFlush, flushTurns } from '../lib/ws/live.js';
-import { historyText } from '../lib/history.js';
+import { historyText } from '../lib/context/history.js';
 import { bash } from '../sandbox/shell.js';
 import { wireToolCalls, normalizeMessages } from '../llm/wire.js';
 import { unzipBuffer, zipBuffer } from '../sandbox/zip.js';
 import * as sandboxFiles from '../sandbox/files.js';
-import { mcpToolName, MCP_NAME_MAX } from '../lib/mcp.js';
-import { normalizeSchedule, nextRun, isDue } from '../lib/tasks.js';
+import { mcpToolName, MCP_NAME_MAX } from '../lib/mcp/index.js';
+import { normalizeSchedule, nextRun, isDue } from '../lib/tasks/tasks.js';
+import { changelogEntries, latestEntry, entryFor } from '../lib/core/changelog.js';
+import { PassThrough } from 'node:stream';
+import { pipeChatPdf } from '../lib/files/chatpdf.js';
+import http from 'node:http';
+import { setSetting } from '../db.js';
 
 const asReq = (headers = {}, method = 'POST', localAddress = '10.0.0.5') =>
   ({ method, headers, socket: { localAddress } });
 
 test('origin: Sec-Fetch-Site is believed over anything Host says', () => {
-  // The browser computes this against the real document origin, before any proxy exists,
-  // and it is forwarded untouched. Comparing Origin to Host instead is what refused every
-  // write behind Vite's dev proxy, which rewrites Host but not Origin.
   const proxied = { host: 'localhost:3001', origin: 'http://localhost:5173' };
   assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'same-origin' })), true);
   assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'same-site' })), true);
   assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'none' })), true, 'typed URL or bookmark');
   assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'cross-site' })), false);
-  // and it still wins when Origin and Host happen to agree
   assert.equal(sameOrigin(asReq({ host: 'quill.local', origin: 'http://quill.local', 'sec-fetch-site': 'cross-site' })), false);
 });
 
@@ -85,10 +81,8 @@ test('origin: a request from another site is not the same origin', () => {
 
 test('origin: a missing Origin is allowed but a null one is not', () => {
   const host = { host: 'quill.local:3001' };
-  // curl and the CI probe send no Origin at all and cannot be driven by a hostile page.
   assert.equal(sameOrigin(asReq(host)), true);
   assert.equal(sameOrigin(asReq({ ...host, origin: '' })), true);
-  // A sandboxed iframe or data: document sends the literal string "null".
   assert.equal(sameOrigin(asReq({ ...host, origin: 'null' })), false);
   assert.equal(sameOrigin(asReq({ ...host, origin: 'file://' })), false);
   assert.equal(sameOrigin(asReq({ ...host, origin: 'not a url' })), false);
@@ -96,13 +90,9 @@ test('origin: a missing Origin is allowed but a null one is not', () => {
 });
 
 test('origin: loopback to loopback survives a dev proxy without Sec-Fetch-Site', () => {
-  // Safari below 16.4 sends no Sec-Fetch-Site, and Vite still rewrites Host, so the dev
-  // setup has to fall through to this. The carve-out reaches only servers already running
-  // on this machine.
   const devProxied = { host: 'localhost:3001', origin: 'http://localhost:5173' };
   assert.equal(sameOrigin(asReq(devProxied, 'POST', '127.0.0.1')), true);
   assert.equal(sameOrigin(asReq({ ...devProxied, origin: 'http://127.0.0.1:5173' }, 'POST', '::1')), true);
-  // but never to a public page, and never when we are not the one on loopback
   assert.equal(sameOrigin(asReq({ ...devProxied, origin: 'http://evil.example' }, 'POST', '127.0.0.1')), false);
   assert.equal(sameOrigin(asReq(devProxied, 'POST', '10.0.0.5')), false);
   assert.equal(sameOrigin(asReq({ ...devProxied, origin: 'http://localhost.evil.example' }, 'POST', '127.0.0.1')), false);
@@ -133,14 +123,9 @@ test('origin: x-forwarded-host is what a proxy rewrites the host to', () => {
 });
 
 test('every configurable environment variable is documented', () => {
-  // .env.example is both the documentation and the template written into .env on a fresh
-  // install. That template used to be a second copy inline in dataroot.js, and the two
-  // drifted the first time an option was added, so a new install got a config file missing
-  // the newest setting. There is one copy now; this keeps it complete.
   const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   const example = fs.readFileSync(path.join(path.dirname(root), '.env.example'), 'utf8');
 
-  // Read from the environment rather than configured by the operator.
   const AMBIENT = new Set(['PATH', 'Path', 'PATHEXT', 'ComSpec', 'NODE_ENV', 'DB_NAME']);
   const found = new Set();
   const walk = (dir) => {
@@ -159,13 +144,11 @@ test('every configurable environment variable is documented', () => {
 });
 
 test('providers: an inherited property is not a provider type', () => {
-  // PROVIDER_TYPES is indexed by a value straight off the wire.
   for (const key of ['constructor', '__proto__', 'toString', 'hasOwnProperty', '']) {
     assert.equal(isProviderType(key), false, `${key} must not resolve`);
   }
   assert.equal(isProviderType('llamacpp'), true);
   assert.equal(isProviderType(null), false);
-  // and a row carrying one still falls back to a real spec rather than throwing
   assert.equal(providerSpec({ type: 'constructor', base_url: 'http://x:1' }).spec, PROVIDER_TYPES.llamacpp);
 });
 
@@ -219,8 +202,6 @@ test('kwargs: a range value is clamped and snapped to the step', () => {
   assert.equal(clampToRange(off, 6), 5, 'steps are measured from the minimum, not from zero');
   assert.equal(clampToRange(off, 100), 100, 'the maximum stays reachable when it is off the step grid');
 
-  // Snapping alone would round 2048 down to 2000, so the value under the slider
-  // could never reach the maximum printed at the end of its own track.
   const odd = normalizeKwarg({ id: 'x', name: 'x', min: 0, max: 2048, step: 100 });
   assert.equal(clampToRange(odd, 2048), 2048);
   assert.equal(clampToRange(odd, 99999), 2048);
@@ -605,8 +586,6 @@ test('llamacpp: overflow errors are recognised', () => {
 });
 
 test('windows: unix idioms are translated', () => {
-  // mkdir -p src/main/java also has its forward slashes fixed: cmd.exe's own mkdir
-  // reads a bare "/" as a switch, so the unpatched output would fail outright.
   assert.equal(winTranslate('mkdir -p src/main/java').cmd, 'mkdir src\\main\\java');
   assert.equal(winTranslate('rm -rf build').cmd, 'rmdir /s /q build');
   assert.equal(winTranslate('cp -r a b').cmd, 'xcopy /e /i /y a b');
@@ -637,8 +616,6 @@ test('windows: untouched commands report no notes', () => {
 });
 
 test('windows: forward slashes in cmd.exe builtin path arguments become backslashes', () => {
-  // mkdir a/b is parsed by cmd.exe as "mkdir a" plus a bogus "/b" switch and fails
-  // with "The syntax of the command is incorrect." — this is the actual reported bug.
   assert.equal(winTranslate('mkdir a/b/c').cmd, 'mkdir a\\b\\c');
   assert.equal(winTranslate('rmdir /s /q old/stuff').cmd, 'rmdir /s /q old\\stuff');
   assert.equal(winTranslate('del /q /f a/b.txt').cmd, 'del /q /f a\\b.txt');
@@ -658,10 +635,6 @@ test('windows: quoted paths with spaces are slash-fixed inside the quotes', () =
 });
 
 test('windows: cd is deliberately excluded from the slash fix', () => {
-  // cmd.exe's cd/chdir hands the path straight to SetCurrentDirectoryW and accepts
-  // forward slashes fine, unlike mkdir/del/copy/etc. Rewriting it would be a no-op
-  // at best; this test exists so nobody "completes" the SLASH_SENSITIVE set later
-  // without re-checking that cd actually needs it.
   assert.equal(winTranslate('cd src/main').cmd, 'cd src/main');
 });
 
@@ -765,14 +738,10 @@ test('a broken or dangerous regex rule does not throw or hang', () => {
   const sig = (text) => ({ text, lower: text.toLowerCase(), length: text.length });
   assert.equal(ruleMatches({ match: 'regex', value: '([' }, sig('abc')), false);
 
-  // A routing rule is evaluated on every turn against whatever the user typed, so a rule
-  // that backtracks catastrophically would hang the server on every message, not just one
-  // tool call. It has to decline rather than run.
   const started = Date.now();
   assert.equal(ruleMatches({ match: 'regex', value: '(a+)+$' }, sig('a'.repeat(4000) + '!')), false);
   assert.ok(Date.now() - started < 1000, 'declined immediately rather than backtracking');
 
-  // and ordinary rules still route
   assert.equal(ruleMatches({ match: 'regex', value: '^translate\\b' }, sig('translate this please')), true);
   assert.equal(ruleMatches({ match: 'regex', value: '(cat|dog)s?' }, sig('my dogs')), true);
 });
@@ -1078,8 +1047,6 @@ test('every sandbox tool name is unique and resolves to itself', () => {
   for (const t of SANDBOX_TOOLS) assert.equal(resolveToolName(t), t);
 });
 
-// --- truncated tool calls -------------------------------------------------
-
 test('a tool call cut off mid-argument is reported, not silently emptied', () => {
   const call = toCall('create_file', '{"path": "oe_enderium.json", "content": "{\\n  \\"parent\\": \\"item/gen');
   assert.equal(call.path, 'oe_enderium.json', 'the arguments that did arrive are still usable');
@@ -1129,10 +1096,6 @@ test('tool errors are classified into stable kinds', () => {
   for (const [err, kind] of cases) assert.equal(classifyToolError(err), kind, err);
 });
 
-// --- sandbox tool surface -------------------------------------------------
-// These touch a real (temporary) workspace on purpose: a missing cross-module
-// import only shows up when a handler actually runs, which module-load checks
-// and node --check both miss.
 const SBOX = 'oq-test-sandbox';
 
 async function sbox(call) {
@@ -1284,8 +1247,6 @@ test('sandbox: bash refuses host commands and paths outside the workspace', asyn
 });
 
 test('search patterns that could hang the server are refused', () => {
-  // Node has no regex timeout and this server is single-threaded: one of these, from a
-  // model that meant no harm, stalls every request for every user.
   const catastrophic = ['(a+)+', '(a*)*', '(a+)*', '(\\w*)*$', '(x{2,})+', '((a+))+', '([a-z]+)+@'];
   for (const p of catastrophic) {
     const r = compileSearchPattern(p);
@@ -1293,8 +1254,6 @@ test('search patterns that could hang the server are refused', () => {
     assert.match(r.error, /nests one repetition inside another/, p);
   }
 
-  // The false-positive set is the thing to protect. These are ordinary searches and the
-  // check is deliberately narrow enough to let them all through.
   const fine = [
     'TODO', 'function\\s+\\w+', '^\\s*import .*from', '(foo|bar)+', '(https?://\\S+)',
     'a+', '\\d{2,}', '(?:abc)+', '[(]a+[)]+', '\\(a+\\)+', 'class\\s+(\\w+)\\s*\\{', 'a{1,3}b*'
@@ -1311,10 +1270,6 @@ test('sandbox: a search that cannot finish is killed, and normal ones still work
   await sbox({ tool: 'create_file', path: 'ok.txt', content: 'hello world\nfind me here\nconst total = 42;\n' });
   await sbox({ tool: 'create_file', path: 'big.txt', content: Array.from({ length: 400 }, () => 'a'.repeat(3000) + '!').join('\n') });
 
-  // The shapes compileSearchPattern refuses are the classic ones. This is the backstop:
-  // /(?:a|aa)+b/ against 3000 characters backtracks past the age of the universe, and
-  // static analysis of the pattern alone would never have caught it. Nothing inside
-  // JavaScript can interrupt it, which is why the regex runs in a killable worker.
   const started = Date.now();
   const bomb = await sbox({ tool: 'search', query: '(?:a|aa)+b', regex: true });
   const elapsed = Date.now() - started;
@@ -1322,7 +1277,6 @@ test('sandbox: a search that cannot finish is killed, and normal ones still work
   assert.match(bomb.error, /did not finish/);
   assert.ok(elapsed < 30000, `stopped after ${elapsed}ms instead of running forever`);
 
-  // and the thread that was just killed did not take normal searching with it
   const normal = await sbox({ tool: 'search', query: 'find\\s+me', regex: true });
   assert.equal(normal.ok, true, normal.error);
   assert.equal(normal.count, 1);
@@ -1348,8 +1302,6 @@ test('sandbox: a search that cannot finish is killed, and normal ones still work
 
 test('sandbox: shell output survives a chunk boundary inside a character', async () => {
   await sboxReset();
-  // Long enough that the pipe splits it, and every character is multi-byte, so a naive
-  // per-Buffer toString() is guaranteed to cut one in half and emit U+FFFD.
   const body = '日本語テスト'.repeat(4000);
   await sbox({ tool: 'create_file', path: 'wide.txt', content: body });
   const r = await sbox({ tool: 'bash', cmd: process.platform === 'win32' ? 'type wide.txt' : 'cat wide.txt' });
@@ -1367,9 +1319,6 @@ test('sandbox: a failed command does not move the shell', async () => {
   assert.equal(ok.cwd, 'proj', 'a successful cd still persists');
   assert.equal((await sbox({ tool: 'bash', cmd: 'cd ..' })).cwd, '');
 
-  // A cd that succeeds inside a command that then fails must leave the shell where it was.
-  // Persisting it is what turned one bad command into an endless loop: every retry of
-  // `cd proj && ...` resolved one level deeper than the last.
   const failed = await sbox({ tool: 'bash', cmd: 'cd proj && nosuchprogram-xyz-qq' });
   assert.equal(failed.ok, false);
   assert.equal(failed.cwd, '', 'the shell must not have moved');
@@ -1389,7 +1338,6 @@ test('sandbox: repeating a cd the shell already made is explained, not just refu
   assert.match(again.error, /proj\/proj/, 'names the path it actually looked for');
   assert.match(again.error, /workdir/, 'points at the stateless alternative');
 
-  // A genuine nested cd is untouched, and so is a target that exists nowhere.
   const nested = await sbox({ tool: 'bash', cmd: 'cd src' });
   assert.equal(nested.ok, true);
   assert.equal(nested.cwd, 'proj/src');
@@ -1421,7 +1369,6 @@ test('sandbox: a directory that already exists is the asked-for state, not a fai
   const trailing = await sbox({ tool: 'bash', cmd: 'cd . && mkdir build' });
   assert.equal(trailing.ok, true, 'a trailing mkdir is still the last thing that ran');
 
-  // But a real failure sitting behind the collision must not be laundered away.
   assert.equal((await sbox({ tool: 'bash', cmd: 'mkdir build && nosuchprogram-xyz-qq' })).ok, false);
   await sboxReset();
 });
@@ -1437,8 +1384,6 @@ test('sandbox: the host probe reports a usable shape without leaking host paths'
   }
 });
 
-// --- reasoning / content split ---------------------------------------------
-
 function emitTo(model, feed) {
   const out = { content: '', reasoning: '' };
   const e = makeEmitter(model, (ev) => {
@@ -1451,9 +1396,6 @@ function emitTo(model, feed) {
 }
 
 test('emitter: a forced close tag on the content channel is swallowed, not printed', () => {
-  // llama.cpp streams the thought through reasoning_content, then a thinking
-  // budget forces it shut by emitting the raw closing tag as content. Nothing
-  // was tracking an open tag, so it used to be printed as the first line.
   const r = emitTo({}, (e) => {
     e.emitReasoning('Thinking Process: 1. Analyze');
     e.emitContent("</think>\n\nI'd be happy to help!");
@@ -1472,8 +1414,6 @@ test('emitter: a forced close tag split across chunks is still swallowed', () =>
 });
 
 test('emitter: an answer that talks about a closing tag keeps it', () => {
-  // The swallow is scoped to the very start of the answer, so a real mention of
-  // the tag further in is never eaten.
   const r = emitTo({}, (e) => {
     e.emitReasoning('thinking');
     e.emitContent('You close a thought with ');
@@ -1530,10 +1470,6 @@ test('emitter: providers that only ever send structured reasoning are unaffected
   assert.equal(r.reasoning, 'Let me think.');
   assert.equal(r.content, 'Here is the answer.');
 });
-
-// --- attachments: what the model can actually see -------------------------
-// These four branches had no coverage at all, which is how a hard-coded
-// extension list came to decide whether a file reached the model.
 
 test('looksTextual decides by bytes, not by extension', () => {
   assert.equal(looksTextual(Buffer.from('[tool.poetry]\nname = "x"\n')), true, 'toml');
@@ -1741,11 +1677,6 @@ test('extractDocument lists a tar.gz and inlines its text files', async () => {
   assert.match(out, /--- pkg\/main\.hx ---\nclass Main \{\}/);
 });
 
-// --- release metadata -----------------------------------------------------
-// The version panel used to find its content by running a regex over a static asset
-// directory, so which file won depended on readdir order. Resolution is explicit now,
-// and these are the two pure halves of it.
-
 test('releaseCandidates walks from the exact version down to the major line', () => {
   assert.deepEqual(releaseCandidates('27.1.0-developer.20'), ['27.1.0', '27.1', '27']);
   assert.deepEqual(releaseCandidates('27.1.0'), ['27.1.0', '27.1', '27']);
@@ -1813,14 +1744,10 @@ test('retireLegacyMark moves the retired legacy set to the weave and nothing els
   }
 });
 
-// A stop should not leave a build or a test run grinding away until its timeout.
-// The signal handed to bash kills the child the same way the timeout does, and
-// whatever it printed before dying still comes back so the transcript is honest.
 test('stopping kills a running command instead of waiting out its timeout', async () => {
   const chatId = 'shell-stop-' + Date.now();
   const ac = new AbortController();
   const started = Date.now();
-  // A command that would otherwise run far longer than the stop.
   const slow = process.platform === 'win32'
     ? 'ping -n 30 127.0.0.1 > nul'
     : 'sleep 30';
@@ -1844,13 +1771,6 @@ test('an already-aborted signal stops a command before it can run away', async (
 });
 
 
-// --- replaying past tool activity ----------------------------------------
-// Tool calls used to be replayed as one "(tool already run: ...)" marker per
-// call, inline in the assistant's own message. A turn with thirty calls came
-// back as thirty lines the model appeared to have written itself, and asked to
-// continue it wrote more of them instead of calling anything. The replay is now
-// a single trailing note with no pattern to extend.
-
 const oqr = (call, result) =>
   '[[OQR:' + Buffer.from(JSON.stringify({ call, result }), 'utf8').toString('base64') + ']]';
 
@@ -1866,7 +1786,6 @@ test('historyText collapses many tool calls into one note, not a list', () => {
   assert.ok(out.includes('create_file ×12'), 'counted: ' + out);
   assert.ok(out.includes('bash ×12'));
   assert.ok(out.includes('Working through the files.'), 'the real prose survives');
-  // The whole point: nothing repeating for the model to continue.
   assert.ok(out.split('\n').length < 6, 'stays compact: ' + JSON.stringify(out));
 });
 
@@ -1894,19 +1813,11 @@ test('historyText leaves a turn with no tool activity completely alone', () => {
 });
 
 
-// --- stopping a turn ------------------------------------------------------
-// Every step registers a fresh AbortController, so aborting the current one
-// cannot end the turn: a stop that lands while a tool is running hits a spent
-// controller and the loop starts another step. The stop flag is what the loop
-// actually checks, so it has to outlive the controller and be cleared with the
-// turn — a leaked flag would kill the NEXT reply in that chat before it began.
-
 test('a stop flag survives independently of the per-step abort controller', () => {
   const chatId = 'chat-stop-1';
   stops.delete(chatId);
   assert.equal(stops.has(chatId), false);
   stops.add(chatId);
-  // Whatever happens to the controllers, the request to stop still stands.
   assert.equal(stops.has(chatId), true, 'the flag is not tied to a controller');
   stops.delete(chatId);
 });
@@ -1932,29 +1843,17 @@ test('ending a turn clears its stop flag so the next reply is not killed', () =>
 });
 
 
-// A stop can arrive with nothing left to cancel — the turn finished in the gap
-// between the click and the socket message. Nothing clears the flag in that
-// case, so the turn that follows would be killed before its first step. Turns
-// therefore clear the flag as they start, which is what this pins down.
 test('a stop with no turn running does not kill the next turn', () => {
   const chatId = 'chat-stop-3';
-  // Turn one finishes normally, then a late stop lands.
   beginTurn('user-1', chatId, 'model-1');
   endTurn(chatId);
   stops.add(chatId);
   assert.equal(stops.has(chatId), true, 'the late stop is recorded with nothing to cancel');
 
-  // Turn two starts: runCompletion clears the slate before its first step.
   stops.delete(chatId);
   assert.equal(stops.has(chatId), false, 'the next turn starts un-stopped');
 });
 
-
-// --- tool calls on the wire ----------------------------------------------
-// llama.cpp's /apply-template rejects a tool call without `type` and
-// `function` ("Missing tool call type"), and the token counter posts the same
-// conversation there. A 500 makes it fall back to an estimated prompt size on
-// exactly the turns that carry tool calls, so both paths share one conversion.
 
 test('wireToolCalls emits the OpenAI shape, not the internal one', () => {
   const [c] = wireToolCalls('openai', [{ id: 'abc', name: 'create_file', argsText: '{"path":"a.txt"}' }]);
@@ -1984,11 +1883,6 @@ test('normalizeMessages routes assistant tool calls through the same conversion'
 });
 
 
-// --- viewing unknown file types ------------------------------------------
-// The extension allowlist decides what gets versioned and diffed. Viewing asks a
-// looser question, so a file the list has never heard of still opens rather than
-// being a download-only dead end.
-
 test('a file the extension list rejects is still recognised as text by its bytes', () => {
   for (const name of ['config.abc', 'Procfile', 'notes', 'data.custom']) {
     assert.equal(isText(name), false, name + ' is not on the extension list');
@@ -2013,7 +1907,7 @@ test('normalizeSchedule clamps every field and falls back on nonsense', () => {
 });
 
 test('nextRun always lands in the future and on an allowed day', () => {
-  const base = new Date(2026, 7, 21, 12, 0, 0).getTime(); // a Friday, midday
+  const base = new Date(2026, 7, 21, 12, 0, 0).getTime();
   const daily = nextRun({ kind: 'daily', hour: 9, minute: 30 }, base);
   assert.ok(daily > base);
   assert.equal(new Date(daily).getHours(), 9);
@@ -2212,13 +2106,13 @@ test('the libraries shared with the client are byte-identical copies', () => {
   const repo = path.dirname(root);
   const read = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
   for (const name of ['toolproto', 'promptblocks', 'presets', 'badges', 'safeurl', 'modelsize']) {
-    assert.equal(read(path.join(repo, 'client', 'src', 'lib', name + '.js')), read(path.join(root, 'lib', name + '.js')),
-      `client/src/lib/${name}.js and server/lib/${name}.js must be kept identical`);
+    assert.equal(read(path.join(repo, 'client', 'src', 'lib', name + '.js')), read(path.join(root, 'lib', 'shared', name + '.js')),
+      `client/src/lib/${name}.js and server/lib/shared/${name}.js must be kept identical`);
   }
 });
 
 test('every preset is a complete registry entry', async () => {
-  const { PRESETS, DEFAULT_PRESET, presetId, presetById, isPreset } = await import('../lib/presets.js');
+  const { PRESETS, DEFAULT_PRESET, presetId, presetById, isPreset } = await import('../lib/shared/presets.js');
   assert.ok(isPreset(DEFAULT_PRESET));
   assert.equal(presetId('nonsense'), DEFAULT_PRESET);
   assert.equal(presetById(undefined).id, DEFAULT_PRESET);
@@ -2249,14 +2143,12 @@ test('badges follow what a model supports, minus the ones an admin switched off'
 });
 
 test('the client and server agree on the brand icon paths', async () => {
-  const server = await import('../lib/brand.js');
+  const server = await import('../lib/appearance/brand.js');
   const client = await import('../../client/src/lib/brand.js');
   for (const key of ['MODEL_WEAVE', 'BRAND_FRAME', 'BRAND_FAVICON_DARK', 'BRAND_FAVICON_LIGHT']) {
     assert.deepEqual(client[key], server[key], `${key} differs between client/src/lib/brand.js and server/lib/brand.js`);
   }
 });
-
-/* ---------- theme documents ---------- */
 
 test('a theme document only keeps properties the builder can produce', () => {
   const doc = sanitizeDoc({
@@ -2271,8 +2163,6 @@ test('a theme document only keeps properties the builder can produce', () => {
     css: '.x { color: red }'
   });
   assert.equal(doc.basePreset, 'openai');
-  // An unrecognised group is carried, not dropped: the client registry decides
-  // what renders, so an older server must still be able to hold a newer theme.
   assert.deepEqual(doc.tokens, { color: { accent: '#4f9cf9' }, bogus: { x: 'y' } });
   assert.deepEqual(doc.content, { 'nav.new': 'Start' });
   assert.deepEqual(doc.elements.greeting.style, { fontSize: '40px', position: 'fixed' });
@@ -2328,14 +2218,11 @@ test('theme element states and breakpoints are limited to the ones the inspector
 
 test('the unpublished counter counts what actually differs, not what a theme sets', () => {
   const published = { elements: { sidebar: { style: { width: '260px', color: 'red' } } }, tokens: { color: { accent: '#111' } } };
-  // Same document, so an admin who has published everything is told exactly that
-  // rather than being shown the size of their design.
   assert.equal(docDiffCount(published, JSON.parse(JSON.stringify(published))), 0);
 
   const staged = { elements: { sidebar: { style: { width: '300px', color: 'red' }, hidden: true } }, tokens: { color: { accent: '#111' } } };
   assert.equal(docDiffCount(published, staged), 2);
 
-  // A theme that has never been published counts as entirely new.
   assert.equal(docDiffCount({}, published), 3);
 });
 
@@ -2343,8 +2230,6 @@ test('the Blank layout ships as a preset that keeps a member’s own theme worki
   const doc = blankLayoutDoc();
   assert.equal(doc.basePreset, 'anthropic', 'Blank is the plain preset with its decoration turned down');
   assert.ok(Object.keys(doc.elements).length > 5);
-  // A literal colour would freeze the interface into one palette and make the
-  // light/dark preference inert, which is the one thing a base layout must not do.
   const values = [
     ...Object.values(doc.tokens).flatMap(g => Object.values(g)),
     ...Object.values(doc.elements).flatMap(el => Object.values(el.style || {}))
@@ -2377,10 +2262,6 @@ test('a builtin theme saved under a retired name takes the current one, a rename
 });
 
 test('extractZip: the entry cap counts dependency files too', async () => {
-  // The regression: files under node_modules/dist/.git are hidden from listings,
-  // so the counter that enforced the 5000-entry cap never grew for them. A zip of
-  // a project folder with its dependencies wrote every entry, bounded only by the
-  // byte cap - which for thousands of tiny files is no bound at all.
   const chatId = 'ziptest-' + Date.now();
   const entries = [];
   for (let i = 0; i < 6000; i++) entries.push({ name: `node_modules/pkg${i}/index.js`, data: Buffer.from('x') });
@@ -2441,8 +2322,6 @@ test('mcpToolName: an ordinary name is just the prefix and the tool', () => {
 });
 
 test('mcpToolName: two long names on one server stay distinct', () => {
-  // The regression: plain truncation collapsed these into one string, so the
-  // model saw two identical function names and the second tool was unreachable.
   const slug = 'acme_data_platform_v2';
   const a = mcpToolName(slug, 'fetch_customer_subscription_billing_history_detailed');
   const b = mcpToolName(slug, 'fetch_customer_subscription_billing_history_summary');
@@ -2520,8 +2399,6 @@ test('per-model docs lists drop empty rows and cap their length', () => {
   assert.deepEqual(sanitizeStrList(['  a ', '', 'b']), ['a', 'b']);
   assert.deepEqual(sanitizeStrList('not an array'), []);
 });
-
-// --- the content security policy ---------------------------------------------
 
 const cspReq = (headers = {}, encrypted = false) => ({ socket: { encrypted }, headers: { host: 'localhost:3001', ...headers } });
 const cspMap = (req) => new Map(localOnlyCsp(req).split('; ').map(d => {
@@ -2602,8 +2479,6 @@ test('docs cards and links lose a script address before they are stored', () => 
   assert.deepEqual(cfg.links.map(l => l.url), ['', '/docs/x']);
 });
 
-// --- the one-model-at-a-time queue -------------------------------------------
-
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 
 test('with the queue off a turn runs straight away', async () => {
@@ -2658,8 +2533,6 @@ test('a turn that throws still hands the queue on', async () => {
   await assert.rejects(runQueued(true, 'a', () => {}, () => { throw new Error('boom'); }), /boom/);
   assert.equal(await runQueued(true, 'b', () => { assert.fail('nothing should be holding the queue'); }, () => 'b'), 'b');
 });
-
-// --- which connections run on this machine -----------------------------------
 
 test('every provider type is classed as local or metered, and none is missed', () => {
   const local = Object.keys(PROVIDER_TYPES).filter(isLocalType).sort();
@@ -2782,7 +2655,7 @@ test('a growing write changes the live key, so frames keep flowing', () => {
 });
 
 test('web search only fetches result pages on public addresses', async () => {
-  const { isPublicUrl } = await import('../lib/websearch.js');
+  const { isPublicUrl } = await import('../tools/websearch.js');
   for (const url of ['http://127.0.0.1:3001/api', 'http://10.0.0.5/', 'http://169.254.169.254/latest/meta-data', 'http://[::1]/', 'http://192.168.1.1/', 'file:///etc/passwd', 'not a url']) {
     assert.equal(await isPublicUrl(url), false, url);
   }
@@ -2790,7 +2663,7 @@ test('web search only fetches result pages on public addresses', async () => {
 });
 
 test('profile lists from an import are cleaned like the save routes clean them', async () => {
-  const { cleanStyles, prefsFit } = await import('../lib/profile.js');
+  const { cleanStyles, prefsFit } = await import('../lib/members/profile.js');
   assert.deepEqual(cleanStyles([null, 'x', { id: 's1', name: { bad: 1 }, prompt: 'p' }, { id: 's2', name: ' Calm ', prompt: ' be calm ' }]).map(s => [s.id, s.name, s.prompt]), [['s1', '[object Object]', 'p'], ['s2', 'Calm', 'be calm']]);
   assert.equal(prefsFit({ a: 'x'.repeat(300 * 1024) }), false);
   assert.equal(prefsFit([]), false);
@@ -3049,4 +2922,207 @@ test('cleanTags trims, dedupes case-insensitively and caps count and length', ()
   assert.deepEqual(parseTags(null), []);
   assert.deepEqual(parseTags('not json'), []);
   assert.deepEqual(parseTags('["a","A","b"]'), ['a', 'b']);
+});
+
+const LOG = [
+  '# Changelog',
+  '',
+  '---',
+  '',
+  '## [28.4.0] - TBD',
+  '### Changed',
+  '- **Thing** - a line that mentions ## [27.0.0] in passing.',
+  '',
+  '## [28.3.1] - 2026-12-16',
+  '### Fixed',
+  '',
+  '## [28.3.0]',
+  ''
+].join('\n');
+
+test('changelogEntries reads every heading in order with its date', () => {
+  const entries = changelogEntries(LOG);
+  assert.deepEqual(entries.map(e => e.version), ['28.4.0', '28.3.1', '28.3.0']);
+  assert.equal(entries[1].date, '2026-12-16');
+  assert.equal(entries[1].heading, '## [28.3.1] - 2026-12-16');
+});
+
+test('a heading without a real date has an empty date', () => {
+  assert.equal(entryFor(LOG, '28.4.0').date, '');
+  assert.equal(entryFor(LOG, '28.4.0').heading, '## [28.4.0] - TBD');
+  assert.equal(entryFor(LOG, '28.3.0').date, '');
+  assert.equal(entryFor('## [1.0.0] - 16/12/2026', '1.0.0').date, '');
+});
+
+test('latestEntry is the first heading, which sync-version takes the version from', () => {
+  assert.equal(latestEntry(LOG).version, '28.4.0');
+  assert.equal(latestEntry('## [28.4.0] - 2026-12-20\r\n### Added\r\n').date, '2026-12-20');
+});
+
+test('entryFor matches the exact version and nothing in body text', () => {
+  assert.equal(entryFor(LOG, '27.0.0'), null);
+  assert.equal(entryFor(LOG, '28.3'), null);
+  assert.equal(latestEntry(''), null);
+  assert.equal(latestEntry(null), null);
+});
+
+function render(input) {
+  return new Promise((resolve, reject) => {
+    const out = new PassThrough();
+    const chunks = [];
+    out.on('data', (c) => chunks.push(c));
+    out.on('end', () => resolve(Buffer.concat(chunks)));
+    out.on('error', reject);
+    pipeChatPdf(out, input);
+  });
+}
+
+test('chat PDF holds its title, summary, labels, attachments, prose and code', async () => {
+  const pdf = await render({
+    title: 'Parser',
+    summary: 'Earlier we chose nom.',
+    messages: [
+      { role: 'user', content: 'Show a parser', attachments: [{ name: 'grammar.txt' }] },
+      { role: 'assistant', content: 'Here it is.\n\n```rust\nfn main() {}\n```\n\nDone.' }
+    ]
+  });
+  const raw = pdf.toString('latin1');
+  assert.ok(raw.startsWith('%PDF-'));
+  assert.ok(raw.trimEnd().endsWith('%%EOF'));
+  assert.ok(raw.includes('+NotoSansMono'));
+  const text = (await extractPdf(pdf)).replace(/\s+/g, ' ');
+  for (const part of ['Parser', 'Exported', 'Summary of earlier conversation', 'Earlier we chose nom.', 'You', 'Assistant', 'grammar.txt', 'Show a parser', 'Here it is.', 'fn main() {}', 'Done.']) {
+    assert.ok(text.includes(part), part);
+  }
+});
+
+test('chat PDF keeps every script and emoji readable', async () => {
+  const pdf = await render({
+    title: 'Über 日本語',
+    summary: '',
+    messages: [{ role: 'user', content: 'Привет 你好 ひらがな 한국어 café → ✓ 🙂 👍🏽' }]
+  });
+  const text = (await extractPdf(pdf)).replace(/\s+/g, ' ');
+  for (const part of ['Über', '日本語', 'Привет', '你好', 'ひらがな', '한국어', 'café', '→', '✓', '🙂', '👍']) {
+    assert.ok(text.includes(part), part);
+  }
+  assert.ok(!text.includes('🏽'));
+});
+
+test('chat PDF renders Markdown without its markup', async () => {
+  const pdf = await render({
+    title: 'Notes',
+    summary: '',
+    messages: [{ role: 'assistant', content: '## Plan\n\n- **first** step\n- see [the docs](https://example.com)\n\n> quoted *aside*\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n---\n\nuse `npm test` and snake_case_name' }]
+  });
+  const text = (await extractPdf(pdf)).replace(/\s+/g, ' ');
+  for (const part of ['Plan', 'first', 'step', 'the docs', 'quoted', 'aside', 'npm test', 'snake_case_name']) {
+    assert.ok(text.includes(part), part);
+  }
+  for (const markup of ['##', '**', '](', '---', '`']) assert.ok(!text.includes(markup), markup);
+  assert.ok(pdf.toString('latin1').includes('/URI (https://example.com)'));
+});
+
+test('chat PDF with no messages still renders a valid document', async () => {
+  const raw = (await render({ title: '', summary: '', messages: [] })).toString('latin1');
+  assert.ok(raw.startsWith('%PDF-'));
+  assert.ok(raw.trimEnd().endsWith('%%EOF'));
+  assert.ok(raw.includes('/Title '));
+});
+
+let server, base, hits = [];
+
+before(async () => {
+  installEgressGuard();
+  setSetting('egress_local_only', '1');
+  setSetting('egress_allowlist', '[]');
+  server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', c => { body += c; });
+    req.on('end', () => {
+      hits.push({ url: req.url, method: req.method, auth: req.headers.authorization || '', body, host: req.headers.host });
+      const port = server.address().port;
+      if (req.url === '/to-public') { res.writeHead(302, { location: 'http://8.8.8.8:9/' }); return res.end(); }
+      if (req.url === '/to-local') { res.writeHead(307, { location: '/final' }); return res.end(); }
+      if (req.url === '/see-other') { res.writeHead(303, { location: '/final' }); return res.end(); }
+      if (req.url === '/cross') { res.writeHead(302, { location: `http://localhost:${port}/final` }); return res.end(); }
+      if (req.url === '/loop') { res.writeHead(302, { location: '/loop' }); return res.end(); }
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end('ok');
+    });
+  });
+  await new Promise(r => { server.listen(0, '127.0.0.1', r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+  await new Promise(r => { server.close(r); });
+});
+
+test('a redirect to a public address is refused before it connects', async () => {
+  await assert.rejects(fetch(base + '/to-public'), e => e.code === 'EGRESS_BLOCKED' && e.host === '8.8.8.8');
+});
+
+test('a redirect within the private network is followed and keeps the body on 307', async () => {
+  hits = [];
+  const res = await fetch(base + '/to-local', { method: 'POST', body: 'payload' });
+  assert.equal(await res.text(), 'ok');
+  assert.deepEqual(hits.map(h => [h.url, h.method, h.body]), [['/to-local', 'POST', 'payload'], ['/final', 'POST', 'payload']]);
+});
+
+test('303 turns a POST into a GET without a body', async () => {
+  hits = [];
+  await (await fetch(base + '/see-other', { method: 'POST', body: 'payload' })).text();
+  assert.deepEqual(hits.map(h => [h.url, h.method, h.body]), [['/see-other', 'POST', 'payload'], ['/final', 'GET', '']]);
+});
+
+test('credentials are dropped when a redirect changes origin', async () => {
+  hits = [];
+  await (await fetch(base + '/cross', { headers: { authorization: 'Bearer secret' } })).text();
+  assert.equal(hits[0].auth, 'Bearer secret');
+  assert.equal(hits[1].auth, '');
+  assert.match(hits[1].host, /^localhost:/);
+});
+
+test('a redirect loop stops', async () => {
+  await assert.rejects(fetch(base + '/loop'), /too many redirects/);
+});
+
+test('manual redirects are handed back to the caller untouched', async () => {
+  const res = await fetch(base + '/to-public', { redirect: 'manual' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), 'http://8.8.8.8:9/');
+});
+
+test('the connect-time lookup passes private names and answers in the shape asked for', async () => {
+  const one = await new Promise((resolve, reject) => { connectLookup('localhost', {}, (e, address, family) => (e ? reject(e) : resolve({ address, family }))); });
+  assert.ok(one.address && one.family);
+  const all = await new Promise((resolve, reject) => { connectLookup('localhost', { all: true }, (e, list) => (e ? reject(e) : resolve(list))); });
+  assert.ok(Array.isArray(all) && all.length);
+});
+
+test('tool records round-trip, and every marker strips cleanly', async () => {
+  const { encodeRecord, decodeRecord, readRecords, recordMatches, stripMarkers, afterLastThinkMark, thinkMark, hasRecords, stripPartialMarkers } = await import('../lib/context/records.js');
+  const record = { call: { tool: 'view', path: 'a.txt' }, result: { ok: true, lines: 3 } };
+  const text = 'before' + encodeRecord(record) + 'middle' + thinkMark(0) + 'after';
+  assert.ok(hasRecords(text));
+  assert.deepEqual(readRecords(text), [record]);
+  assert.equal(recordMatches(text)[0].start, 'before'.length + 2);
+  assert.equal(stripMarkers(text).replace(/\s+/g, ' ').trim(), 'before middle after');
+  assert.equal(afterLastThinkMark(text).trim(), 'after');
+  assert.equal(decodeRecord('not base64 json'), null);
+  assert.equal(stripPartialMarkers('kept [[OQR:abc').trim(), 'kept', 'a record cut off mid-stream is dropped too');
+});
+
+test('the LRU map keeps the most recently used entries', async () => {
+  const { LruMap } = await import('../lib/core/lru.js');
+  const m = new LruMap(2);
+  m.set('a', 1);
+  m.set('b', 2);
+  assert.equal(m.get('a'), 1, 'reading refreshes an entry');
+  m.set('c', 3);
+  assert.deepEqual([...m.keys()], ['a', 'c'], 'the least recently used entry goes first');
+  m.set('a', 4);
+  assert.deepEqual([...m.entries()], [['c', 3], ['a', 4]]);
+  assert.equal(m.get('missing'), undefined);
 });

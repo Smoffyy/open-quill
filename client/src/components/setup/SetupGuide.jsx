@@ -343,7 +343,7 @@ export default function SetupGuide({ appName, onDone }) {
           display_name: m.id, internal_name: m.id, provider_id: providerId
         });
         if (r?.id) made.push({ id: r.id, name: m.id, cost_in: '', cost_out: '' });
-      } catch { /* one bad row must not strand the rest */ }
+      } catch {  }
     }
     let known = [];
     try { known = await api.get('/api/admin/models'); } catch {}
@@ -368,7 +368,7 @@ export default function SetupGuide({ appName, onDone }) {
         cost_in: r.cost_in === '' ? null : Number(r.cost_in),
         cost_out: r.cost_out === '' ? null : Number(r.cost_out)
       };
-      try { await api.patch('/api/admin/models/' + r.id, patch); } catch { /* keep going */ }
+      try { await api.patch('/api/admin/models/' + r.id, patch); } catch {  }
     }
   }
 
@@ -376,7 +376,7 @@ export default function SetupGuide({ appName, onDone }) {
     setBusy(true);
     try {
       await api.post('/api/admin/models/publish', {});
-    } catch { /* publishing again is always available from Admin */ }
+    } catch {  }
     try { await api.post('/api/admin/setup-complete', {}); } catch {}
     onDone();
   }

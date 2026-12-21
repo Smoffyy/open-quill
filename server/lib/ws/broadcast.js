@@ -1,4 +1,4 @@
-export const clients = new Map(); // ws -> {userId, abort}
+export const clients = new Map();
 
 export function requestedKwargs(msg) {
   const out = {};

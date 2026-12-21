@@ -1,3 +1,5 @@
+import { LruMap } from '../lib/core/lru.js';
+
 const MEMO_MAX = 200;
 const RETRIES = 4;
 
@@ -12,7 +14,7 @@ const PARAM_DROPPABLE = ['reasoning', 'text', 'include', 'thinking'];
 
 const RENAME = { __proto__: null, max_tokens: 'max_completion_tokens', max_completion_tokens: 'max_tokens' };
 
-const memo = new Map();
+const memo = new LruMap(MEMO_MAX);
 
 export function memoFor(base, id) {
   const key = String(base || '') + '|' + String(id || '');
@@ -20,7 +22,6 @@ export function memoFor(base, id) {
   if (!m) {
     m = { drop: new Set(), rename: new Map(), maxTokens: 0, noThinking: false, noPrefill: false, noSummary: false };
     memo.set(key, m);
-    if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value);
   }
   return m;
 }

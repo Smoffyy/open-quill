@@ -1,8 +1,8 @@
 import { db, uid, now } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
-import { normalizeSchedule, nextRun } from '../lib/tasks.js';
-import { fireTask } from '../lib/taskrunner.js';
+import { normalizeSchedule, nextRun } from '../lib/tasks/tasks.js';
+import { fireTask } from '../lib/tasks/taskrunner.js';
 
 const TITLE_MAX = 160;
 const PROMPT_MAX = 8000;

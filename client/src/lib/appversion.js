@@ -1,22 +1,10 @@
-// How a version string is read and shown. The wire format is the npm version
-// verbatim, which is also the git tag and the GitHub release title: "27.1.0",
-// "27.1.0-beta.3", "27.1.0-cascade.2". Never prefixed with "v".
-//
-// Import-free on purpose, so node --test can cover it. The translated channel
-// wording lives in lib/channel.js, which layers i18n on top of the channel word.
 
-// The prerelease tail is whatever the release was named, not a fixed vocabulary:
-// beta, rc, alpha, dev, preview, cascade, developer. Anything alphabetic is a
-// channel and anything numeric after it is the build. Written this way so a
-// channel nobody has thought of yet still renders as words and a number rather
-// than as raw punctuation.
 function splitTail(rest) {
   const parts = rest.split(/[.\-_]/).filter(Boolean);
   let channel = '';
   const build = [];
   for (const p of parts) {
     if (!channel) {
-      // "beta", and also "rc1" and "beta3", where the number is glued on.
       const m = /^([A-Za-z]+)(\d+)?$/.exec(p);
       if (m) { channel = m[1]; if (m[2]) build.push(m[2]); continue; }
     }
@@ -26,11 +14,9 @@ function splitTail(rest) {
 }
 
 export function parseVersion(v) {
-  // A stray "v" is tolerated on the way in and dropped, so a build tagged the old
-  // way still displays consistently. Nothing this app produces should carry one.
   const s = String(v || '').trim().replace(/^v(?=\d)/i, '');
   if (!s) return null;
-  const core = s.split('+')[0];               // "+build" metadata is not shown
+  const core = s.split('+')[0];
   const i = core.indexOf('-');
   const base = i === -1 ? core : core.slice(0, i);
   const rest = i === -1 ? '' : core.slice(i + 1);

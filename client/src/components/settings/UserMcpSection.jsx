@@ -60,8 +60,6 @@ export default function UserMcpSection() {
     setBusy('save');
     try {
       const body = { name: edit.name, url: edit.url, timeout_s: Number(edit.timeout_s) || 0, enabled: edit.enabled };
-      // An existing header is never sent back to the browser, so an empty box means
-      // "leave it alone" rather than "clear it". Clearing is its own explicit action.
       if (edit.headers.trim() || edit.clearHeaders) body.headers = edit.headers;
       if (edit.id) { const r = await api.patch('/api/mcp/' + edit.id, body); setServers(list => list.map(x => x.id === edit.id ? r.server : x)); }
       else { const r = await api.post('/api/mcp', body); setServers(list => [...list, r.server]); }

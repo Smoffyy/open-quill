@@ -1,23 +1,6 @@
 import { voiceEmit } from './voice.js';
 import { EMPTY_CALLS, mergeCall } from './livetools.js';
 
-// The server's stream, one handler per frame type. This was a 165-line if-chain
-// inside App, closing implicitly over every variable in the component; which
-// frame touched which piece of state could only be worked out by reading all of
-// it. Each handler now names exactly what it needs through `ctx`, and the two
-// rules that govern the whole protocol are stated once, here:
-//
-//  1. A frame for a chat that is not on screen still updates the mirror. That is
-//     what lets a reply carry on in a background chat and be picked up intact.
-//  2. Only a frame for the *active* key touches the view. `activeKey()` is the
-//     active chat id, or the literal 'incognito'.
-//
-// `ctx` groups: refs, mirror (the per-chat generation records), stream (the
-// in-flight assistant message), meta (telemetry and friends), tools (live tool
-// rows), set (plain setters), actions (things that go and do something) and
-// text (translated strings). Translation stays in App: node --test cannot parse
-// the .jsx that t() lives in, and this module has to stay testable.
-
 const isActive = (ctx, chatId) => chatId === ctx.activeKey();
 
 export const handlers = {
@@ -58,7 +41,6 @@ export const handlers = {
     if (typeof m.id === 'string') ctx.actions.mcpStatus?.({ id: m.id, status: String(m.status || ''), error: String(m.error || ''), toolCount: Number(m.toolCount) || 0 });
   },
 
-  // Sent on connect: every turn this user has running, so a reload picks them up.
   resume(m, ctx) {
     const list = Array.isArray(m.turns) ? m.turns : [];
     for (const turn of list) {
@@ -87,8 +69,6 @@ export const handlers = {
     if (list.some(turn => turn && isActive(ctx, turn.chatId))) ctx.actions.syncView();
   },
 
-  // The workspace file list for this chat. Anything that has landed on disk is
-  // no longer "pending", and the preview of a file that just landed retires.
   files(m, ctx) {
     if (m.chatId && m.chatId !== ctx.refs.activeIdRef.current) return;
     const files = m.files || [];
@@ -112,8 +92,6 @@ export const handlers = {
     if (!isActive(ctx, m.chatId)) return;
     ctx.tools.setRows(rec.liveCalls);
     const finished = ctx.tools.apply(m.live);
-    // A create_file that has been superseded is complete; hold its text until the
-    // server's `files` frame confirms it, so the list never blinks empty.
     if (finished) {
       ctx.set.pendingFiles(p => (p[finished.path] === finished.text ? p : { ...p, [finished.path]: finished.text }));
     }
@@ -126,8 +104,6 @@ export const handlers = {
     ctx.tools.appendToFile(m.text);
   },
 
-  // Execution is sequential and the finished calls are already committed to the
-  // transcript, so exactly one row is in flight here.
   tool_exec(m, ctx) {
     const rec = ctx.mirror.recFor(m.chatId);
     rec.live = m.call || null;
@@ -137,7 +113,6 @@ export const handlers = {
     if (m.call && m.call.tool) ctx.tools.setCall(m.call);
   },
 
-  // The result is already in the content stream as a marker; nothing to do.
   tool() {},
 
   compacting(m, ctx) {
@@ -159,8 +134,6 @@ export const handlers = {
     ctx.set.chats(cs => cs.map(c => c.id === m.chatId ? { ...c, title: m.title } : c));
   },
 
-  // A scheduled or manually-run task creates its chat entirely server-side, so the
-  // sidebar has never heard of it until this arrives.
   task_started(m, ctx) {
     ctx.set.chats(cs => (cs.some(c => c.id === m.chatId)
       ? cs
@@ -216,8 +189,6 @@ export const handlers = {
 
   start(m, ctx) {
     voiceEmit({ type: 'start', chatId: m.chatId });
-    // A previous turn whose `done` arrived but whose text had not finished
-    // revealing must be committed before this one takes the stage, or it is lost.
     if (isActive(ctx, m.chatId) && ctx.stream.donePending.current) {
       ctx.refs.nextTurnPending.current = false;
       ctx.actions.finalize();
@@ -239,8 +210,6 @@ export const handlers = {
 
   reasoning(m, ctx) {
     const rec = ctx.mirror.recFor(m.chatId);
-    // A model that interleaves thinking with output sends numbered segments, so
-    // each block can be shown against the part of the reply it produced.
     if (m.seg != null) {
       if (!rec.reasonSegs) rec.reasonSegs = [];
       rec.reasonSegs[m.seg] = (rec.reasonSegs[m.seg] || '') + m.text;
@@ -259,8 +228,6 @@ export const handlers = {
     rec.content += m.text;
     rec.phase = 'generating';
     if (!isActive(ctx, m.chatId)) return;
-    // pushContent reports back when the text carried a tool-result marker, which
-    // means the live rows that were drawing that call are finished with.
     if (ctx.stream.pushContent(rec.content, m.text)) {
       ctx.tools.setCall(null);
       ctx.tools.setRows(EMPTY_CALLS);
@@ -283,8 +250,6 @@ export const handlers = {
     const rec = ctx.mirror.peek(m.chatId);
     const hadContent = !!(rec && rec.content);
     if (isActive(ctx, m.chatId)) {
-      // Text already streamed is the user's to keep, so it is committed rather
-      // than thrown away with the error.
       if (hadContent) { ctx.stream.markDone(); ctx.actions.finalize(); }
       else {
         ctx.mirror.dropRec(m.chatId);
@@ -320,8 +285,6 @@ export const handlers = {
     if (!isActive(ctx, m.chatId)) { ctx.actions.finalizeBackground(m.chatId); return; }
     ctx.set.pendingFiles(p => (Object.keys(p).length ? {} : p));
     ctx.set.canContinue(!!m.truncated);
-    // A model comparison fires several regenerations off one message; the first
-    // `done` is where its id becomes known.
     const cmp = ctx.refs.compareRef.current;
     if (cmp && cmp.chatId === m.chatId && !cmp.messageId && m.messageId) cmp.messageId = m.messageId;
     ctx.refs.nextTurnPending.current = true;
@@ -329,8 +292,6 @@ export const handlers = {
   }
 };
 
-// Returns whether the frame was recognised, which the tests assert on so an
-// unhandled type cannot be added without noticing.
 export function dispatchWs(m, ctx) {
   if (!m || typeof m.type !== 'string') return false;
   const fn = handlers[m.type];

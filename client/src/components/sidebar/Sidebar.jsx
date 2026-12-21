@@ -163,8 +163,6 @@ function Sidebar({
   const brandRef = useRef(null);
   const verRef = useRef(null);
   const code = mode === 'code';
-  // Every label the theme builder can rename reads through here, so a renamed
-  // item still falls back to the translated string when no override is set.
   const navNew = useThemeText('nav.new', t('New'));
   const navProjects = useThemeText('nav.projects', t('Projects'));
   const navArtifacts = useThemeText('nav.artifacts', t('Artifacts'));

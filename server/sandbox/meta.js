@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { META_DIR, safeId } from './paths.js';
+import { LruMap } from '../lib/core/lru.js';
 
 
 function metaPath(chatId) { return path.join(META_DIR, safeId(chatId) + '.json'); }
@@ -9,7 +10,7 @@ function metaPath(chatId) { return path.join(META_DIR, safeId(chatId) + '.json')
 const META_CACHE_MAX = 32;
 const HISTORY_KEEP = 50;
 const HIST_NAME_MAX = 200;
-const metaCache = new Map();
+const metaCache = new LruMap(META_CACHE_MAX);
 function readMeta(chatId) {
   const key = safeId(chatId);
   const hit = metaCache.get(key);
@@ -18,7 +19,6 @@ function readMeta(chatId) {
   try { m = JSON.parse(fs.readFileSync(metaPath(chatId), 'utf8')); } catch { m = {}; }
   if (!m || typeof m !== 'object') m = {};
   metaCache.set(key, m);
-  if (metaCache.size > META_CACHE_MAX) metaCache.delete(metaCache.keys().next().value);
   return m;
 }
 function writeMeta(chatId, m) {

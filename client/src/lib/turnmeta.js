@@ -1,13 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 
-// Everything the interface shows about an in-flight turn other than its text:
-// generation speed, how big the prompt was, what the backend is busy doing,
-// the steers the user has thrown in, and which model a router picked.
-//
-// These were five useStates in App cleared by hand at five different places, and
-// they had drifted: starting a turn cleared all four, switching chats cleared
-// three, starting a project chat cleared none. One reset is what stops that.
-
 export const NO_STEERS = Object.freeze([]);
 
 export function useTurnMeta() {
@@ -15,9 +7,6 @@ export function useTurnMeta() {
   const [promptTokens, setPromptTokens] = useState(0);
   const [status, setStatus] = useState(null);
   const [steers, setSteers] = useState(NO_STEERS);
-  // Deliberately outside reset(): the server sends `routed` *before* `start`, so
-  // clearing it when a turn begins would wipe the routing decision that has just
-  // arrived. It belongs to the chat, and is cleared when the chat changes.
   const [route, setRoute] = useState(null);
 
   const reset = useCallback(() => {
@@ -27,7 +16,6 @@ export function useTurnMeta() {
     setSteers(NO_STEERS);
   }, []);
 
-  // Picking a turn back up after a reload: the server's snapshot is the truth.
   const restore = useCallback((rec) => {
     setSteers(Array.isArray(rec && rec.steers) && rec.steers.length ? rec.steers : NO_STEERS);
     setStatus((rec && rec.status) || null);

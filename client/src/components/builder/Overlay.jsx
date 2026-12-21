@@ -4,20 +4,8 @@ import { useTheme } from '../../lib/theme/store.jsx';
 import { ELEMENTS, ELEMENT_INDEX, ORDER_GROUPS, NODE_INDEX } from '../../lib/theme/schema.js';
 import { orderedItems, reorder, findNode, getPath, setPath, stylePath } from '../../lib/theme/ops.js';
 
-/* Selection works against the running DOM rather than the React tree: build mode
-   walks up from whatever is under the pointer and stops at the first node the
-   registry knows a name for. That is what lets an admin click a real button in a
-   real conversation and get its inspector, without every component having to
-   carry a builder prop. */
-
-/* Build mode swallows pointer events over the canvas so a click selects instead
-   of pressing a real button. Dialogs and popovers portal to document.body, which
-   put them outside #oq-builder and got their own clicks eaten. Anything the
-   builder draws carries one of these markers. */
 const BUILDER_ROOT = '#oq-builder, [data-oq-builder]';
 
-// Deepest match wins, so clicking a nav label selects the label rather than the
-// sidebar that contains it.
 const TARGETS = (() => {
   const rows = [];
   for (const el of ELEMENTS) rows.push({ id: el.id, kind: 'element', sel: el.sel, label: el.label });
@@ -31,14 +19,11 @@ function matches(node, target) {
   for (const one of target.sel.split(',')) {
     const sel = one.trim();
     if (!sel) continue;
-    try { if (node.matches(sel)) return true; } catch { /* a selector the browser rejects is simply not a target */ }
+    try { if (node.matches(sel)) return true; } catch {  }
   }
   return false;
 }
 
-// Clicking selects the registry element, because styling "every navigation item"
-// is the common intent. Dragging moves the one item under the pointer, which is
-// a different question asked of the same node.
 export function itemAt(node) {
   let el = node;
   while (el && el !== document.body) {
@@ -54,7 +39,7 @@ function matchAt(node) {
     for (const one of target.sel.split(',')) {
       const sel = one.trim();
       if (!sel) continue;
-      try { if (node.matches(sel)) return target; } catch { /* a selector the browser rejects is simply not a target */ }
+      try { if (node.matches(sel)) return target; } catch {  }
     }
   }
   return null;
@@ -81,7 +66,7 @@ export function findElementNode(target) {
     try {
       const found = document.querySelector(one.trim());
       if (found && !found.closest(BUILDER_ROOT)) return found;
-    } catch { /* ignore */ }
+    } catch {  }
   }
   return null;
 }
@@ -120,8 +105,6 @@ export default function Overlay({ selection, onSelect, interact, tool = 'all' })
   useEffect(() => { docRef.current = doc; applyRef.current = apply; endStrokeRef.current = endStroke; }, [doc, apply, endStroke]);
   useEffect(() => () => detachResize.current?.(), []);
 
-  // Rectangles follow the app: a sidebar that collapses or a menu that opens
-  // moves the outline with it instead of leaving it stranded.
   useEffect(() => {
     const bump = () => setTick(n => n + 1);
     const ro = new ResizeObserver(bump);
@@ -139,17 +122,6 @@ export default function Overlay({ selection, onSelect, interact, tool = 'all' })
     setHover(prev => (prev?.id === hit?.id && prev?.el === hit?.el ? prev : hit));
   }, [interact, drag]);
 
-  /* One gesture, read differently depending on the active tool.
-
-     A press that travels far enough becomes a drag; anything shorter stays a
-     click, so selecting never costs an accidental layout change. Which drag it
-     is depends on the tool: Move always nudges an element to where the pointer
-     puts it, while the combined tool reorders items that live in a known flow
-     and nudges everything else, because reordering a nav item is almost always
-     what someone means when they drag one.
-
-     The gesture is tracked in refs because the listeners are bound once: reading
-     drag state out of a closure would hand mouseup a stale value. */
   useEffect(() => {
     if (interact || tool === 'resize') return undefined;
 
@@ -179,8 +151,6 @@ export default function Overlay({ selection, onSelect, interact, tool = 'all' })
         return;
       }
 
-      // Free move. Shift locks to the axis the pointer has travelled furthest
-      // along, which is how straightening something up usually goes.
       const id = p.hit.kind === 'element' ? p.hit.id : p.item?.id || p.hit.id;
       let dx = e.clientX - p.x;
       let dy = e.clientY - p.y;
@@ -192,9 +162,6 @@ export default function Overlay({ selection, onSelect, interact, tool = 'all' })
       dragRef.current = { kind: 'move', id, origin, left, top };
       setDrag(dragRef.current);
       applyRef.current(d => {
-        // Relative keeps the element in the flow, so nudging one thing does not
-        // collapse the layout around it. Absolute is a deliberate choice made in
-        // the inspector, and is left alone if it is already set.
         const pos = getPath(d, [...path, 'position']);
         if (pos !== 'absolute' && pos !== 'fixed') setPath(d, [...path, 'position'], 'relative');
         setPath(d, [...path, 'left'], left + 'px');
@@ -244,8 +211,6 @@ export default function Overlay({ selection, onSelect, interact, tool = 'all' })
     };
   }, [onMove, onSelect, interact, tool]);
 
-  // Arrow keys nudge whatever is selected, which is finer than any drag and the
-  // only way to move something by exactly one pixel.
   useEffect(() => {
     if (interact || !selection || selection.kind === 'node') return undefined;
     const STEPS = { __proto__: null, ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -283,8 +248,6 @@ export default function Overlay({ selection, onSelect, interact, tool = 'all' })
 
   const selLabel = selection ? t(labelFor(selection, doc)) : '';
 
-  // Dragging a handle writes width and height straight into the document, so the
-  // number in the inspector and the box on screen are always the same fact.
   const startResize = (dir) => (e) => {
     if (!selRect) return;
     e.preventDefault();
@@ -355,7 +318,6 @@ function readOffset(doc, path) {
   return { left: num(getPath(doc, [...path, 'left'])), top: num(getPath(doc, [...path, 'top'])) };
 }
 
-// The rectangles of one order group's siblings, in the order they are painted.
 function siblingRects(doc, group) {
   return orderedItems(doc, group.items)
     .map(it => {
@@ -366,8 +328,6 @@ function siblingRects(doc, group) {
     .filter(Boolean);
 }
 
-// Which gap the pointer is nearest. Rows stacked vertically split on the middle
-// of each row; a horizontal toolbar splits on the middle of each column.
 function dropIndex(rows, x, y) {
   if (!rows.length) return 0;
   const horizontal = rows.length > 1 && Math.abs(rows[1].rect.left - rows[0].rect.left) > Math.abs(rows[1].rect.top - rows[0].rect.top);

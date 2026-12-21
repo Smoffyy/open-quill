@@ -141,7 +141,6 @@ export function useThreadScroll(opts = {}) {
     if (!el) return;
     if (smooth) { glide(el); return; }
     endGlide();
-    // While there is reserved room, the bottom is not where the view belongs.
     if (syncPad(true)) return;
     programmatic.current = true;
     smoothUntil.current = smooth ? performance.now() + SMOOTH_MS : 0;
@@ -167,8 +166,6 @@ export function useThreadScroll(opts = {}) {
     const top = el.scrollTop;
     const dist = el.scrollHeight - top - el.clientHeight;
     if (touchDrag.current) { touchDrag.current = false; if (dist > AT_BOTTOM) stick.current = false; }
-    // The settle at the end of a glide runs upwards, which is the one thing
-    // that otherwise means "the user scrolled away".
     if (programmatic.current || performance.now() < smoothUntil.current) { programmatic.current = false; lastTop.current = top; return; }
     if (top < lastTop.current - 1) stick.current = false;
     else if (dist < AT_BOTTOM) stick.current = true;

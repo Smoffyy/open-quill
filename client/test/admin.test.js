@@ -1,30 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupChanges, valueOf, lineDiff, isMine, othersIn, areaOf } from '../src/lib/changeset.js';
-import {
-  flagOn, folderOf, folderPatch, folderNames, layout, displayOrder, planMove, nudge,
-  rangeIds, matches, STATUS, shared, variants, applyText, reasons, tabsFor, revertPatch, publishedOrder, norm,
-  tabChanges, folderChanged, orderChanged, LEVELS, usesTools, isCloudModel, presetApplied, presetPatch, reasoningSummary
-} from '../src/lib/modelcatalog.js';
-import {
-  docsConfig, docsTree, docsSearch, parseDocsPath, docsPath, fmtTokens, fmtPrice, priceRange,
-  bulletLines, publicModelId, docsModels, docsModelPatch, docsSize
-} from '../src/lib/modeldocs.js';
-import {
-  MAX_LANES, laneKey, makeLane, addLane, moveSubject, laneRow, kwargDefsOf, usesPromptToken,
-  pickedText, historyFor, tally, sseSplit, runStats, fmtDuration, replyStats, settle,
-  restoreSession, suiteWins, patchCase, groupModels
-} from '../src/lib/playground.js';
-import {
-  isRange, kwargAccepts, clampToRange, allNumeric, kwargPayload, controlOf, defaultValueOf, resolveKwargValues,
-  gateOpen, kwargVisible, gateSourceIds, KWARG_PRESETS, replayWhenOf, replayValuesOf, rangeSteps, nearestStep,
-  kwargChip, chipNumber, rangeLabel, kwargValuesArr, stopLabel, budgetMessageOff, BUDGET_MESSAGE_TEXT,
-  kwargMode, kwargKind, kwargPath, kindPatch, fixedValuePatch, followPatch, followable, modePatch, pickerChips, replayFieldFor
-} from '../src/lib/kwargs.js';
-import { parseMcpConfig, joinArgs, nameFrom } from '../src/lib/mcpconfig.js';
+import { flagOn, folderOf, folderPatch, folderNames, layout, displayOrder, planMove, nudge, rangeIds, matches, STATUS, shared, variants, applyText, reasons, tabsFor, revertPatch, publishedOrder, norm, tabChanges, folderChanged, orderChanged, LEVELS, usesTools, isCloudModel, presetApplied, presetPatch, reasoningSummary } from '../src/lib/modelcatalog.js';
+import { docsConfig, docsTree, docsSearch, parseDocsPath, docsPath, fmtTokens, fmtPrice, priceRange, bulletLines, publicModelId, docsModels, docsModelPatch, docsSize } from '../src/lib/modeldocs.js';
+import { MAX_LANES, laneKey, makeLane, addLane, moveSubject, laneRow, kwargDefsOf, usesPromptToken, pickedText, historyFor, tally, sseSplit, runStats, fmtDuration, replyStats, settle, restoreSession, suiteWins, patchCase, groupModels } from '../src/lib/playground.js';
+import { isRange, kwargAccepts, clampToRange, allNumeric, kwargPayload, controlOf, defaultValueOf, resolveKwargValues, gateOpen, kwargVisible, gateSourceIds, KWARG_PRESETS, replayWhenOf, replayValuesOf, rangeSteps, nearestStep, kwargChip, chipNumber, rangeLabel, kwargValuesArr, stopLabel, budgetMessageOff, BUDGET_MESSAGE_TEXT, kwargMode, kwargKind, kwargPath, kindPatch, fixedValuePatch, followPatch, followable, modePatch, pickerChips, replayFieldFor } from '../src/lib/kwargs.js';
+import { parseMcpConfig, joinArgs, nameFrom, exampleArgs, argList, parseArgs } from '../src/lib/mcpconfig.js';
 import { promptSegments } from '../src/lib/promptview.js';
 import { syncModelPrompt } from '../src/lib/promptblocks.js';
 import { logoFor, mentions } from '../src/lib/logos.js';
+import { PERMISSIONS } from '../../server/lib/authz/permissions.js';
+import { PERMISSION_LABELS, PERMISSION_CATEGORIES } from '../src/lib/permissionlabels.js';
+import { ADMIN_SECTIONS } from '../src/lib/permissions.js';
+import { dailyRates, criterionRates } from '../src/lib/quality.js';
 
 const c = (o) => ({ authors: [], ...o });
 
@@ -780,4 +768,75 @@ test('the longest keyword wins and a colour file beats a plain one', () => {
   assert.equal(logoFor('claude-opus-5', LOGOS)?.src ?? null, '/assets/anthropic.svg');
   assert.equal(logoFor('kimi-k2', LOGOS)?.src ?? null, '/assets/moonshot.svg');
   assert.equal(logoFor('some-local-finetune', LOGOS)?.src ?? null, null);
+});
+
+test('every server permission has a label, a note and a known category', () => {
+  const categories = new Set(PERMISSION_CATEGORIES.map(c => c.id));
+  for (const p of PERMISSIONS) {
+    assert.ok(PERMISSION_LABELS[p.id]?.label, `${p.id} has a label`);
+    assert.ok(PERMISSION_LABELS[p.id]?.note, `${p.id} has a note`);
+    assert.ok(categories.has(p.category), `${p.id} sits in a category the admin screens show`);
+  }
+  const known = new Set(PERMISSIONS.map(p => p.id));
+  for (const id of Object.keys(PERMISSION_LABELS)) assert.ok(known.has(id), `${id} is still a permission`);
+});
+
+test('every admin section is gated by a real admin permission', () => {
+  const admin = new Set(PERMISSIONS.filter(p => p.tier === 'admin').map(p => p.id));
+  for (const [section, permission] of Object.entries(ADMIN_SECTIONS)) assert.ok(admin.has(permission), `${section} needs ${permission}`);
+});
+
+const DAY = 86400000;
+
+test('every day in the period gets a bar, empty days included', () => {
+  const now = 20 * DAY + 5000;
+  const out = dailyRates([{ day: 18, verdict: 'fail', n: 2 }, { day: 18, verdict: 'pass', n: 3 }, { day: 20, verdict: 'na', n: 9 }, { day: 2, verdict: 'fail', n: 1 }], 0, 3, now);
+  assert.deepEqual(out.map(d => d.day), [17, 18, 19, 20]);
+  assert.deepEqual(out.find(d => d.day === 18), { day: 18, pass: 3, fail: 2 });
+  assert.deepEqual(out.find(d => d.day === 20), { day: 20, pass: 0, fail: 0 }, 'not applicable is not a result');
+});
+
+test('rates follow the saved checks and ignore removed ones', () => {
+  const rates = criterionRates([
+    { criterion: 'a', verdict: 'fail', n: 4 }, { criterion: 'a', verdict: 'pass', n: 6 }, { criterion: 'a', verdict: 'na', n: 1 },
+    { criterion: 'gone', verdict: 'fail', n: 9 }
+  ], [{ id: 'a', name: 'Policy' }, { id: 'b', name: 'Grounding' }]);
+  assert.deepEqual(rates, [{ id: 'a', name: 'Policy', pass: 6, fail: 4, na: 1 }, { id: 'b', name: 'Grounding', pass: 0, fail: 0, na: 0 }]);
+});
+
+const SCHEMA = {
+  type: 'object',
+  required: ['path'],
+  properties: {
+    path: { type: 'string', description: 'File to read' },
+    limit: { type: 'integer', default: 20 },
+    mode: { enum: ['fast', 'full'] },
+    tags: { type: ['array', 'null'] },
+    deep: { type: 'boolean' },
+    meta: { type: 'object' },
+    loose: {}
+  }
+};
+
+test('a trial starts from the defaults, the first choice, or an empty value of the right type', () => {
+  assert.deepEqual(exampleArgs(SCHEMA), { path: '', limit: 20, mode: 'fast', tags: [], deep: false, meta: {}, loose: '' });
+  assert.deepEqual(exampleArgs(null), {});
+  const a = exampleArgs(SCHEMA), b = exampleArgs(SCHEMA);
+  a.tags.push('x');
+  assert.deepEqual(b.tags, [], 'every template is a fresh copy');
+});
+
+test('arguments are listed with their type and whether they are required', () => {
+  const list = argList(SCHEMA);
+  assert.deepEqual(list[0], { name: 'path', type: 'string', description: 'File to read', required: true });
+  assert.equal(list.find(a => a.name === 'tags').type, 'array | null');
+  assert.equal(list.find(a => a.name === 'mode').type, 'enum');
+  assert.equal(list.find(a => a.name === 'loose').type, 'any');
+});
+
+test('trial arguments must be a JSON object', () => {
+  assert.deepEqual(parseArgs(''), { args: {} });
+  assert.deepEqual(parseArgs('{"a":1}'), { args: { a: 1 } });
+  assert.deepEqual(parseArgs('[1]'), { error: 'not-object' });
+  assert.deepEqual(parseArgs('{oops'), { error: 'not-json' });
 });

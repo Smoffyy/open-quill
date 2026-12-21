@@ -1,6 +1,6 @@
 import { db, setSetting, delSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
-import { logAudit } from '../lib/audit.js';
+import { logAudit } from '../lib/audit/audit.js';
 import { requirePermission, requireOwner } from '../lib/authz/middleware.js';
 import { isOwner, isActive, roleOf, gateOf } from '../lib/authz/effective.js';
 import { PENDING } from '../lib/authz/roles.js';
@@ -9,7 +9,7 @@ import { broadcastAll } from '../lib/ws/index.js';
 import { headerStatus } from '../lib/identity/header.js';
 import { publicLdap, updateLdap, testLdap, lookupLdap, syncLdap } from '../lib/identity/ldap.js';
 import { scimConfig, updateScim, tokenList, createToken, revokeToken } from '../lib/scim/config.js';
-import { isHttps } from '../lib/origin.js';
+import { isHttps } from '../lib/net/origin.js';
 import { PROVIDER_TYPES, MAX_PROVIDERS, providers, providerById, newProvider, publicProvider, updateProvider, publicBase, cleanPublicUrl, clientConfig, forgetConfig } from '../lib/identity/providers.js';
 
 function providersView(user) {

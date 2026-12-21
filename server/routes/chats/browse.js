@@ -1,6 +1,6 @@
 import { db } from '../../db.js';
 import { authMiddleware } from '../../auth.js';
-import { parseTags } from '../../lib/chattags.js';
+import { parseTags } from '../../lib/chats/chattags.js';
 
 const SNIPPET_BEFORE = 40;
 const SNIPPET_AFTER = 60;
@@ -38,8 +38,6 @@ export default function registerBrowseRoutes(app) {
     const chats = db.chats.listByUser(req.user.id);
     const byId = new Map(chats.map(c => [c.id, c]));
 
-    // One pass over the user's messages, keeping the earliest hit per chat, which is what
-    // the old per-chat scan surfaced. Title matches win and need no message at all.
     const hits = new Map();
     for (const row of db.messages.searchForUser(req.user.id, q)) {
       if (!byId.has(row.chatId)) continue;

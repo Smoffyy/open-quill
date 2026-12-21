@@ -10,12 +10,12 @@ const DB_DIR = path.join(SERVER_ROOT, 'data', 'databases', 'oqevaltest');
 process.env.OPEN_QUILL_DB = 'oqevaltest';
 fs.rmSync(DB_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 const { db, uid, setSetting, closeDb } = await import('../db.js');
-const grader = await import('../lib/grader.js');
-const jobs = await import('../lib/evaljobs.js');
-const evals = await import('../lib/evals.js');
-const quality = await import('../lib/quality.js');
-const { summarize, cleanSide } = await import('../lib/regression.js');
-const { reviewableChat, reviewableMessage, reviewTranscript } = await import('../lib/review.js');
+const grader = await import('../lib/evals/grader.js');
+const jobs = await import('../lib/evals/evaljobs.js');
+const evals = await import('../lib/evals/evals.js');
+const quality = await import('../lib/evals/quality.js');
+const { summarize, cleanSide } = await import('../lib/evals/regression.js');
+const { reviewableChat, reviewableMessage, reviewTranscript } = await import('../lib/evals/review.js');
 
 after(() => {
   closeDb();

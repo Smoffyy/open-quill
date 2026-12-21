@@ -3,10 +3,10 @@ import { getSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission, requireAnyPermission } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
-import * as referenceFiles from '../lib/referencefiles.js';
-import { diskStore, ensureSidecars, uploadPreview, recordUploads } from '../lib/uploads.js';
+import * as referenceFiles from '../lib/files/referencefiles.js';
+import { diskStore, ensureSidecars, uploadPreview, recordUploads } from '../lib/files/uploads.js';
 import { canReadUpload } from '../lib/authz/acl.js';
-import { roleLimit } from '../lib/models.js';
+import { roleLimit } from '../lib/catalog/models.js';
 
 const upload = multer({ storage: diskStore, defParamCharset: 'utf8', limits: { fileSize: 8 * 1024 * 1024 } });
 const membankUpload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 25 * 1024 * 1024 } });

@@ -13,10 +13,6 @@ import { Group, Field, Text, Color, Num, Select } from './controls.jsx';
 import { PlaceholderChips } from './Inspector.jsx';
 import { Eye, EyeOff, Search, Trash, Plus, ChevDown } from '../ui/icons.jsx';
 
-/* ---------------------------------------------------------------------------
-   Layers
---------------------------------------------------------------------------- */
-
 function Row({ depth, label, note, on, hidden, count, onClick, onToggleHide, onGripDown }) {
   return (
     <div className={'bx-row' + (on ? ' on' : '') + (hidden ? ' off' : '')} style={{ paddingLeft: 8 + depth * 12 }}>
@@ -38,20 +34,12 @@ function Row({ depth, label, note, on, hidden, count, onClick, onToggleHide, onG
   );
 }
 
-// Reordering is a pointer drag between siblings with a line showing where the
-// item will land. Pointer events rather than the HTML5 drag API, so the same
-// code works with a mouse, a pen and a touch screen. The order it writes is a
-// plain number the stylesheet turns into flex order, so nothing in the app has
-// to know a drag happened.
 function SortList({ group, depth, selection, onSelect }) {
   const { doc, apply } = useTheme();
   const [drag, setDrag] = useState(null);
   const box = useRef(null);
   const items = orderedItems(doc, group.items);
 
-  // Where the pointer currently sits, measured against the rows as drawn. Doing
-  // this from rectangles rather than from a dragover event is what keeps the
-  // indicator correct when the list scrolls under the pointer.
   const indexAt = (clientY) => {
     const rows = [...(box.current?.querySelectorAll('[data-sort-row]') || [])];
     for (let i = 0; i < rows.length; i++) {
@@ -198,10 +186,6 @@ export function LayersPanel({ selection, onSelect }) {
   );
 }
 
-/* ---------------------------------------------------------------------------
-   Library
---------------------------------------------------------------------------- */
-
 const NODE_CATS = [
   { id: 'layout', label: t('Layout') },
   { id: 'content', label: t('Content') },
@@ -275,12 +259,6 @@ export function LibraryPanel({ onSelect }) {
   );
 }
 
-/* ---------------------------------------------------------------------------
-   Design tokens
---------------------------------------------------------------------------- */
-
-// What the preset is currently painting. Showing it beside an unset control is
-// the difference between "no value" and "this value, inherited".
 function useComputedTokens(doc) {
   return useMemo(() => {
     const cs = getComputedStyle(document.documentElement);
@@ -341,10 +319,6 @@ export function TokensPanel() {
     </div>
   );
 }
-
-/* ---------------------------------------------------------------------------
-   Interface text
---------------------------------------------------------------------------- */
 
 export function ContentPanel() {
   const { doc, apply } = useTheme();

@@ -1,12 +1,12 @@
 import { db } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
-import { logAudit } from '../lib/audit.js';
-import * as evals from '../lib/evals.js';
-import { startRegression, settleInterrupted } from '../lib/regression.js';
-import { judgeSettings, setJudgeModel } from '../lib/judge.js';
-import { listJobs, stopJob } from '../lib/evaljobs.js';
-import { reviewableChat, reviewableMessage, reviewTranscript } from '../lib/review.js';
+import { logAudit } from '../lib/audit/audit.js';
+import * as evals from '../lib/evals/evals.js';
+import { startRegression, settleInterrupted } from '../lib/evals/regression.js';
+import { judgeSettings, setJudgeModel } from '../lib/evals/judge.js';
+import { listJobs, stopJob } from '../lib/evals/evaljobs.js';
+import { reviewableChat, reviewableMessage, reviewTranscript } from '../lib/evals/review.js';
 
 const RECENT_RUNS = 40;
 

@@ -1,12 +1,12 @@
 import { db } from '../../db.js';
-import { contextBudget, budgetOf, knownContext, canCount, countExact, countText } from '../../lib/ctxwindow.js';
+import { contextBudget, budgetOf, knownContext, canCount, countExact, countText } from '../../lib/context/ctxwindow.js';
 import { authMiddleware } from '../../auth.js';
 import { requirePermission } from '../../lib/authz/middleware.js';
 import { buildMessages } from '../../llm/index.js';
-import { toolState, systemPrompt, toolsFor } from '../../lib/systemprompt.js';
-import { chatHistory, historyRows } from '../../lib/convo.js';
-import { activePath } from '../../lib/tree.js';
-import { resolveModelOrDefault } from '../../lib/models.js';
+import { toolState, systemPrompt, toolsFor } from '../../lib/prompt/systemprompt.js';
+import { chatHistory, historyRows } from '../../lib/context/convo.js';
+import { activePath } from '../../lib/chats/tree.js';
+import { resolveModelOrDefault } from '../../lib/catalog/models.js';
 
 const PART_LABEL = { base: () => 'Model system prompt', tool: (p) => `Tool: ${p.name}`, section: (p) => `Context: ${p.name}` };
 

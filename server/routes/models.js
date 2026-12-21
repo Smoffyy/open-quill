@@ -1,27 +1,27 @@
 import { db, uid, tx, getSetting, setSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
-import { getProviders, resolveProvider, providerSpec, isLocalType } from '../lib/providers.js';
-import { cloudPreset, rememberListing, listingFor } from '../lib/cloudmodels.js';
-import { matchPreset, presetList, setCustomPresets, getCustomPresets } from '../lib/pricing.js';
-import { logAudit } from '../lib/audit.js';
-import { staged } from '../lib/releases.js';
-import { draftGet } from '../lib/draft.js';
-import { probeCtx, knownCtx, timedFetch, modelsFor } from '../lib/models.js';
+import { getProviders, resolveProvider, isLocalType } from '../lib/catalog/providers.js';
+import { cloudPreset, listingFor } from '../lib/catalog/cloudmodels.js';
+import { matchPreset, presetList, setCustomPresets, getCustomPresets } from '../lib/catalog/pricing.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { staged } from '../lib/releases/releases.js';
+import { draftGet } from '../lib/releases/draft.js';
+import { probeCtx, knownCtx, modelsFor } from '../lib/catalog/models.js';
+import { fetchListing } from '../lib/catalog/listing.js';
 import { cleanGroupIds } from '../lib/authz/access.js';
-import { sanitizeKwargs } from '../lib/kwargs.js';
-import { listAnthropicModels } from '../llm/index.js';
-import { sanitizeBadgesOff } from '../lib/badges.js';
-import { safeUrl } from '../lib/safeurl.js';
-import { ROUTE_MATCHERS } from '../lib/router.js';
-import { DOCS_MODEL_STR, DOCS_MODEL_BOOL, DOCS_MODEL_INT, DOCS_MODEL_FLOAT, DOCS_MODEL_PARAM_COUNTS, DOCS_BADGES, sanitizePairs, sanitizeCards, sanitizeDocsLinks, sanitizeStrList } from '../lib/modeldocs.js';
-import { listLogos } from '../lib/logos.js';
-import { parseParamCount } from '../lib/modelsize.js';
-import { syncedPrompt, draftFeatures, promptValues } from '../lib/systemprompt.js';
-import { sanitizeConsultModels } from '../lib/consult.js';
-import { touchesBlocks, addBlocks, eligibleBlocks } from '../lib/promptblocks.js';
-import { presetById } from '../lib/presets.js';
-import { MODEL_WEAVE } from '../lib/brand.js';
+import { sanitizeKwargs } from '../lib/catalog/kwargs.js';
+import { sanitizeBadgesOff } from '../lib/shared/badges.js';
+import { safeUrl } from '../lib/shared/safeurl.js';
+import { ROUTE_MATCHERS } from '../lib/catalog/router.js';
+import { DOCS_MODEL_STR, DOCS_MODEL_BOOL, DOCS_MODEL_INT, DOCS_MODEL_FLOAT, DOCS_MODEL_PARAM_COUNTS, DOCS_BADGES, sanitizePairs, sanitizeCards, sanitizeDocsLinks, sanitizeStrList } from '../lib/catalog/modeldocs.js';
+import { listLogos } from '../lib/appearance/logos.js';
+import { parseParamCount } from '../lib/shared/modelsize.js';
+import { syncedPrompt, draftFeatures, promptValues } from '../lib/prompt/systemprompt.js';
+import { sanitizeConsultModels } from '../tools/consult.js';
+import { touchesBlocks, addBlocks, eligibleBlocks } from '../lib/shared/promptblocks.js';
+import { presetById } from '../lib/shared/presets.js';
+import { MODEL_WEAVE } from '../lib/appearance/brand.js';
 
 function sanitizeRouterRules(raw) {
   const list = Array.isArray(raw) ? raw : [];
@@ -145,32 +145,6 @@ function syncModels(req, plan, holders) {
     }
   }
   staged(req, 'models', { keys, rows: [...ids].map(id => db.models.byId(id)).filter(Boolean) });
-}
-
-async function fetchListing(prov) {
-  const { spec, base, key } = providerSpec(prov);
-  const headers = key ? { Authorization: `Bearer ${key}` } : {};
-  let ids;
-  let entries = null;
-  if (spec.protocol === 'anthropic') {
-    if (!key) return { status: 400, error: 'Add an API key to this connection first.' };
-    ids = (await listAnthropicModels({ base, key })).map(m => m.id);
-  } else if (spec.protocol === 'ollama') {
-    const r = await timedFetch(base.replace(/\/v1$/, '') + '/api/tags', { headers });
-    if (!r.ok) return { status: 502, error: `Backend returned ${r.status}.` };
-    const j = await r.json().catch(() => ({}));
-    ids = (Array.isArray(j?.models) ? j.models : []).map(x => x?.name || x?.model).filter(Boolean);
-  } else {
-    const r = await timedFetch(base + '/models', { headers });
-    if (!r.ok) return { status: 502, error: `Backend returned ${r.status}.` };
-    const j = await r.json().catch(() => ({}));
-    const raw = Array.isArray(j?.data) ? j.data : (Array.isArray(j?.models) ? j.models : []);
-    ids = raw.map(x => (typeof x === 'string' ? x : (x?.id || x?.name))).filter(Boolean);
-    entries = raw.filter(x => x && typeof x === 'object');
-  }
-  if (spec.modelPrefix) ids = ids.map(id => (String(id).startsWith(spec.modelPrefix) ? String(id).slice(spec.modelPrefix.length) : id));
-  if (entries) rememberListing(prov.id, entries);
-  return { ids: [...new Set(ids)] };
 }
 
 function capsSummary(preset) {

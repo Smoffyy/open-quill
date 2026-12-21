@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { db, closeDb } from '../db.js';
 import { hash } from '../auth.js';
 import { removeFactors } from '../lib/identity/mfa.js';
-import { logAudit } from '../lib/audit.js';
+import { logAudit } from '../lib/audit/audit.js';
 
 const at = process.argv.indexOf('--email');
 const email = at > 0 ? String(process.argv[at + 1] || '').trim().toLowerCase() : '';

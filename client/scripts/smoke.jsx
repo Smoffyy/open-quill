@@ -1,6 +1,3 @@
-// Components that read localStorage or window geometry while rendering would
-// otherwise crash on the environment rather than on anything this test is meant to
-// catch. Node has neither by default.
 if (typeof globalThis.localStorage === 'undefined') {
   const store = new Map();
   globalThis.localStorage = {
@@ -143,8 +140,6 @@ cases.push(['TaskEditor:new', () => React.createElement(TaskEditor, {
   models: taskModels, webSearchAvailable: true, onClose: noop, onSaved: noop, onDelete: noop
 })]);
 
-// A model carrying every kwarg control shape, so the editor's range branch and the
-// user-facing slider are both actually rendered rather than only compiled.
 const kwargModel = {
   ...plain, id: 'm3', display_name: 'Tuned', badges: ['text', 'reasoning', 'web', 'code', 'long'], numCtx: 131072, kwargs: [
     { id: 'b', name: 'thinking_budget_tokens', label: 'Thinking budget', target: 'body', type: 'number', min: 1024, max: 8192, step: 1024, default: '1024', values: [], showIf: { id: 'think', value: 'true' } },
@@ -279,8 +274,6 @@ cases.push(['DocsNav:editing', () => React.createElement(DocsNav, {
   onAddTab: noop, onAddPage: noop, onRemoveTab: noop, onRemovePage: noop, onRenameTab: noop
 })]);
 
-// admin sections read everything from AdminProvider, so they need the context to render at all.
-// renderToString does not run effects, so the provider's API calls never fire here.
 const ADMIN_SECTIONS = [
   ['Interface', InterfaceSection], ['Events', EventsSection], ['Files', FilesSection],
   ['Guardrails', GuardrailsSection], ['Launcher', LauncherSection], ['Mcp', McpSection],

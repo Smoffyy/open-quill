@@ -14,6 +14,9 @@ import { stampTrail } from '../src/lib/cellfield.js';
 import { slashState, matchSlash } from '../src/lib/slash.js';
 import { hasTag, toggleTag, renameTag, collectTags, MAX_TAGS } from '../src/lib/chattags.js';
 import { addUnread, removeUnread, shouldNotify, titleWithUnread } from '../src/lib/notify.js';
+import { scheduleForm, formSchedule, scheduleProblem, localInput, unitFor } from '../src/lib/schedule.js';
+import { chatsByFolder, moveId, dropPosition, dragKind, CHAT_DRAG, FOLDER_DRAG } from '../src/lib/folders.js';
+import { parseRoute, shouldResetPath, pathForChat, pathForProject, pathForLibrary, pathForCode, pathForAdmin, parseOverlay, hashForSettings, hashForDoc, hashForOverlay, isCodeView, LIBRARY_PAGES, SETTINGS_TABS, DOC_PAGES, HOME_PATH, CODE_HOME_PATH, homePath } from '../src/lib/route.js';
 
 test('a scroll inside an anchored menu does not count as a scroll away from it', () => {
   const item = { tag: 'item' };
@@ -419,4 +422,231 @@ test('unread chats and notifications only fire for work the user is not watching
   assert.equal(shouldNotify({ enabled: false, permission: 'granted', hidden: true, active: false }), false);
   assert.equal(titleWithUnread('Chat', 0), 'Chat');
   assert.equal(titleWithUnread('Chat', 3), '(3) Chat');
+});
+
+test('a schedule survives a round trip through the editor form', () => {
+  for (const schedule of [
+    { kind: 'daily', hour: 9, minute: 5 },
+    { kind: 'weekdays', hour: 23, minute: 59 },
+    { kind: 'weekly', hour: 16, minute: 0, days: [1, 3, 5] },
+    { kind: 'interval', everyMinutes: 90 },
+    { kind: 'interval', everyMinutes: 180 },
+    { kind: 'interval', everyMinutes: 2880 }
+  ]) {
+    assert.deepEqual(formSchedule(scheduleForm(schedule)), schedule);
+  }
+  const at = new Date(2026, 9, 25, 14, 30).getTime();
+  assert.deepEqual(formSchedule(scheduleForm({ kind: 'once', at })), { kind: 'once', at });
+});
+
+test('the form picks the largest whole unit for an interval', () => {
+  assert.equal(unitFor(45), 'minutes');
+  assert.equal(unitFor(120), 'hours');
+  assert.equal(unitFor(1440), 'days');
+  const form = scheduleForm({ kind: 'interval', everyMinutes: 120 });
+  assert.equal(form.every, '2');
+  assert.equal(form.unit, 'hours');
+});
+
+test('a blank one-shot defaults to the next whole hour', () => {
+  const now = new Date(2026, 9, 25, 14, 30).getTime();
+  assert.equal(scheduleForm({ kind: 'once' }, now).at, localInput(new Date(2026, 9, 25, 15, 0).getTime()));
+});
+
+test('scheduleProblem catches what the server would silently clamp', () => {
+  const now = new Date(2026, 9, 25, 14, 30).getTime();
+  const base = scheduleForm({ kind: 'daily', hour: 9, minute: 0 }, now);
+  assert.equal(scheduleProblem(base, now), '');
+  assert.equal(scheduleProblem({ ...base, kind: 'once', at: localInput(now - 60000) }, now), 'past');
+  assert.equal(scheduleProblem({ ...base, kind: 'once', at: '' }, now), 'past');
+  assert.equal(scheduleProblem({ ...base, kind: 'once', at: localInput(now + 3600000) }, now), '');
+  assert.equal(scheduleProblem({ ...base, kind: 'interval', every: '2', unit: 'minutes' }, now), 'short');
+  assert.equal(scheduleProblem({ ...base, kind: 'interval', every: '', unit: 'hours' }, now), 'short');
+  assert.equal(scheduleProblem({ ...base, kind: 'interval', every: '8', unit: 'days' }, now), 'long');
+  assert.equal(scheduleProblem({ ...base, kind: 'interval', every: '7', unit: 'days' }, now), '');
+  assert.equal(scheduleProblem({ ...base, kind: 'weekly', days: [] }, now), 'days');
+  assert.equal(scheduleProblem({ ...base, time: '' }, now), 'time');
+});
+
+const folders = [{ id: 'f1' }, { id: 'f2' }];
+
+test('chats are filed under their folder and the rest stay loose', () => {
+  const chats = [
+    { id: 'a', folderId: 'f1' },
+    { id: 'b', folderId: null },
+    { id: 'c', folderId: 'f2' },
+    { id: 'd', folderId: 'f1' },
+    { id: 'e', folderId: 'gone' },
+    { id: 'f', folderId: 'f1', mode: 'code' }
+  ];
+  const { byId, loose } = chatsByFolder(chats, folders);
+  assert.deepEqual(byId.get('f1').map(c => c.id), ['a', 'd']);
+  assert.deepEqual(byId.get('f2').map(c => c.id), ['c']);
+  assert.deepEqual(loose.map(c => c.id), ['b', 'e', 'f'], 'a missing folder or a code session falls back to the list');
+});
+
+test('a folder with no chats still has an entry', () => {
+  assert.deepEqual([...chatsByFolder([], folders).byId.keys()], ['f1', 'f2']);
+});
+
+test('moving a folder lands it before or after its target', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveId(ids, 'a', 'c', false), ['b', 'a', 'c', 'd']);
+  assert.deepEqual(moveId(ids, 'a', 'c', true), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveId(ids, 'd', 'a', false), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveId(ids, 'a', 'd', true), ['b', 'c', 'd', 'a']);
+});
+
+test('moving a folder onto itself or something unknown changes nothing', () => {
+  const ids = ['a', 'b'];
+  assert.equal(moveId(ids, 'a', 'a', true), ids);
+  assert.equal(moveId(ids, 'x', 'a', true), ids);
+  assert.equal(moveId(ids, 'a', 'x', true), ids);
+});
+
+test('the drop position follows the half of the row under the pointer', () => {
+  const rect = { top: 100, height: 40 };
+  assert.equal(dropPosition(rect, 110), 'before');
+  assert.equal(dropPosition(rect, 130), 'after');
+});
+
+test('a drag is recognised by what it carries', () => {
+  assert.equal(dragKind([CHAT_DRAG, 'text/plain']), 'chat');
+  assert.equal(dragKind([FOLDER_DRAG]), 'folder');
+  assert.equal(dragKind(['Files']), null);
+  assert.equal(dragKind(undefined), null);
+});
+
+test('parseRoute reads each screen off the path', () => {
+  assert.deepEqual(parseRoute('/'), { view: 'home' });
+  assert.deepEqual(parseRoute('/projects'), { view: 'projects', id: null });
+  assert.deepEqual(parseRoute('/project/abc'), { view: 'project', id: 'abc' });
+  assert.deepEqual(parseRoute('/chat/xyz'), { view: 'chat', id: 'xyz' });
+});
+
+test('parseRoute sends a member away from the admin-only screens', () => {
+  assert.deepEqual(parseRoute('/admin', { admin: true }), { view: 'admin' });
+  assert.deepEqual(parseRoute('/admin'), { view: 'home', replace: '/' });
+  assert.deepEqual(parseRoute('/playground'), { view: 'home', replace: '/' });
+  assert.deepEqual(parseRoute('/playground', { admin: true }), { view: 'home', replace: '/' }, 'the panel alone does not open the playground');
+  assert.deepEqual(parseRoute('/playground', { admin: true, playground: true }), { view: 'playground' });
+});
+
+test('parseRoute decodes an id and survives a malformed one', () => {
+  assert.equal(parseRoute('/chat/a%20b').id, 'a b');
+  assert.equal(parseRoute('/chat/100%').id, '100%', 'a stray percent is kept, not thrown on');
+});
+
+test('parseRoute does not mistake a lookalike path for a screen', () => {
+  assert.deepEqual(parseRoute('/administrator'), { view: 'notfound' });
+  assert.deepEqual(parseRoute('/chatter'), { view: 'notfound' });
+  assert.deepEqual(parseRoute(''), { view: 'home' });
+  assert.deepEqual(parseRoute(null), { view: 'home' });
+});
+
+test('parseRoute answers notfound for a path no screen claims', () => {
+  assert.deepEqual(parseRoute('/nope'), { view: 'notfound' });
+  assert.deepEqual(parseRoute('/chat'), { view: 'notfound' }, 'a chat needs an id');
+  assert.deepEqual(parseRoute('/project'), { view: 'notfound' });
+  assert.deepEqual(parseRoute('/admin', { admin: true }), { view: 'admin' }, 'a real screen still wins');
+});
+
+test('shouldResetPath only claims the paths its own screen owns', () => {
+  assert.equal(shouldResetPath('admin', '/admin'), true);
+  assert.equal(shouldResetPath('admin', '/chat/x'), false, 'user navigated away, leave the URL alone');
+  assert.equal(shouldResetPath('projects', '/project/a'), true);
+  assert.equal(shouldResetPath('projects', '/projects'), true);
+  assert.equal(shouldResetPath('home', '/'), false);
+});
+
+test('path builders round-trip through parseRoute', () => {
+  assert.equal(parseRoute(pathForChat('c1')).id, 'c1');
+  assert.equal(parseRoute(pathForProject('p1')).id, 'p1');
+  assert.deepEqual(parseRoute(pathForProject(null)), { view: 'projects', id: null });
+  for (const page of LIBRARY_PAGES) assert.deepEqual(parseRoute(pathForLibrary(page)), { view: page });
+});
+
+test('the artifacts and scheduled pages have their own addresses', () => {
+  assert.deepEqual(parseRoute('/artifacts'), { view: 'artifacts' });
+  assert.deepEqual(parseRoute('/scheduled/'), { view: 'scheduled' });
+  assert.deepEqual(parseRoute('/artifacts/x'), { view: 'notfound' }, 'no sub-pages exist');
+  assert.equal(pathForLibrary('elsewhere'), '/');
+  assert.equal(shouldResetPath('artifacts', '/artifacts'), true);
+  assert.equal(shouldResetPath('scheduled', '/chat/x'), false);
+});
+
+test('all chats and all sessions have their own addresses', () => {
+  assert.deepEqual(parseRoute('/chats'), { view: 'chats' });
+  assert.deepEqual(parseRoute('/sessions/'), { view: 'sessions' });
+  assert.deepEqual(parseRoute('/chats/x'), { view: 'notfound' });
+  assert.equal(pathForLibrary('sessions'), '/sessions');
+  assert.equal(shouldResetPath('chats', '/chats'), true);
+  assert.equal(isCodeView('sessions'), true, 'the sessions page belongs to Code');
+  assert.equal(isCodeView('code'), true);
+  assert.equal(isCodeView('chats'), false);
+});
+
+test('the code screens have their own addresses', () => {
+  assert.deepEqual(parseRoute('/code'), { view: 'code', id: null });
+  assert.deepEqual(parseRoute('/code/new'), { view: 'code', id: null });
+  assert.deepEqual(parseRoute('/code/'), { view: 'code', id: null });
+  assert.deepEqual(parseRoute('/code/abc'), { view: 'code', id: 'abc' });
+  assert.equal(pathForCode('abc'), '/code/abc');
+  assert.equal(pathForCode(null), '/code/new');
+  assert.equal(homePath(true), CODE_HOME_PATH);
+  assert.equal(homePath(false), HOME_PATH);
+  assert.deepEqual(parseRoute('/codes'), { view: 'notfound' });
+});
+
+test('each admin section has its own address', () => {
+  assert.deepEqual(parseRoute('/admin/models', { admin: true }), { view: 'admin', section: 'models' });
+  assert.deepEqual(parseRoute('/admin/models/', { admin: true }), { view: 'admin', section: 'models' });
+  assert.deepEqual(parseRoute('/admin/models'), { view: 'home', replace: '/' }, 'a member is still sent home');
+  assert.equal(pathForAdmin('usage'), '/admin/usage');
+  assert.equal(pathForAdmin(), '/admin');
+  assert.equal(shouldResetPath('admin', '/admin/usage'), true);
+});
+
+test('every settings tab has its own hash', () => {
+  for (const tab of SETTINGS_TABS) assert.deepEqual(parseOverlay(hashForSettings(tab)), { settings: tab });
+  assert.deepEqual(parseOverlay('#settings'), { settings: 'general' });
+  assert.equal(parseOverlay('#settings/nope'), null);
+  assert.equal(parseOverlay('#settings/general/x'), null);
+});
+
+test('the credits, licence, privacy and changelog dialogs have their own hash', () => {
+  for (const name of DOC_PAGES) assert.deepEqual(parseOverlay(hashForDoc(name)), { doc: name });
+  assert.equal(hashForDoc('elsewhere'), '');
+  assert.equal(parseOverlay('#elsewhere'), null);
+  assert.equal(parseOverlay(''), null);
+});
+
+test('hashForOverlay is the inverse of parseOverlay', () => {
+  assert.equal(hashForOverlay({ settings: 'security' }), '#settings/security');
+  assert.equal(hashForOverlay({ doc: 'changelog' }), '#changelog');
+  assert.equal(hashForOverlay({}), '');
+  assert.deepEqual(parseOverlay(hashForOverlay({ settings: 'mcp' })), { settings: 'mcp' });
+});
+
+test('the old settings and document paths redirect onto the hash', () => {
+  assert.deepEqual(parseRoute('/settings/security'), { view: 'home', replace: '/new#settings/security' });
+  assert.deepEqual(parseRoute('/settings'), { view: 'home', replace: '/new#settings/general' });
+  assert.deepEqual(parseRoute('/changelog'), { view: 'home', replace: '/new#changelog' });
+  assert.deepEqual(parseRoute('/settings/nope'), { view: 'notfound' });
+  assert.deepEqual(parseRoute('/credits/x'), { view: 'notfound' });
+});
+
+test('a new chat lives at /new', () => {
+  assert.deepEqual(parseRoute('/new'), { view: 'home' });
+  assert.deepEqual(parseRoute('/new/'), { view: 'home' });
+  assert.deepEqual(parseRoute(HOME_PATH), { view: 'home' });
+  assert.deepEqual(parseRoute('/newer'), { view: 'notfound' });
+});
+
+test('an admin model has its own address', () => {
+  assert.deepEqual(parseRoute('/admin/models/gpt%204', { admin: true }), { view: 'admin', section: 'models', id: 'gpt 4' });
+  assert.deepEqual(parseRoute('/admin/models', { admin: true }), { view: 'admin', section: 'models' });
+  assert.equal(pathForAdmin('models', 'a b'), '/admin/models/a%20b');
+  assert.equal(pathForAdmin('models'), '/admin/models');
+  assert.deepEqual(parseRoute(pathForAdmin('models', 'x/y'), { admin: true }), { view: 'admin', section: 'models', id: 'x/y' });
 });

@@ -72,9 +72,6 @@ export function wrapMathEnvironments(text) {
             const endTag = '\\end{' + env + '}';
             const end = seg.indexOf(endTag, close);
             if (end !== -1) {
-              // Blank lines are meaningless inside math but they are exactly what
-              // blockify splits on, which would tear the wrapped body in half and
-              // leave both sides with an unbalanced $$.
               const body = seg.slice(i, end + endTag.length).replace(/\n[ \t]*\n[ \t\n]*/g, '\n');
               const before = out.length && !/\n[ \t]*\n[ \t]*$/.test(out) ? '\n\n' : '';
               const rest = seg.slice(end + endTag.length);
@@ -91,9 +88,6 @@ export function wrapMathEnvironments(text) {
       }
       if (ch === '$') {
         const len = seg[i + 1] === '$' ? 2 : 1;
-        // A lone `$` — a price, a shell variable — used to latch the depth open for
-        // the rest of the segment, so every later \begin{align} went unwrapped. Only
-        // enter math when a closing delimiter actually exists ahead.
         if (mathDepth === 0) { if (seg.indexOf(len === 2 ? '$$' : '$', i + len) !== -1) mathDepth = len; }
         else if (mathDepth === len) mathDepth = 0;
         out += seg.slice(i, i + len);
@@ -108,11 +102,6 @@ export function wrapMathEnvironments(text) {
   return parts.join('');
 }
 
-// `remarkBreaks` keeps single newlines inside one paragraph, so a display block the
-// model put on its own line still lands *inside* a paragraph and remark-math reads
-// it as inline math. KaTeX then refuses `align`, `gather` and friends with "can be
-// used only in display mode". Giving the line blank lines of its own is what makes
-// it a block, and therefore display.
 export function isolateDisplayMath(text) {
   if (typeof text !== 'string' || text.indexOf('$$') === -1) return text;
   const parts = splitCode(text);
@@ -130,9 +119,6 @@ export function isolateDisplayMath(text) {
       const opens = !open && count === 1 && trimmed.startsWith('$$');
       const closes = open && count === 1 && trimmed.endsWith('$$');
       if (whole || opens) { if (out.length && out[out.length - 1].trim() !== '') out.push(''); }
-      // `$$x$$` all on one line is inline math to remark-math, which is why KaTeX
-      // answered `align` with "can be used only in display mode". Broken over three
-      // lines it becomes flow math, and therefore display.
       if (whole) {
         const inner = trimmed.slice(2, -2).trim();
         const indent = line.match(/^[ \t]*/)[0];
@@ -155,9 +141,6 @@ export function normalizeMathDelims(text) {
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i];
     if (!p || p.startsWith('`') || p.startsWith('~~~')) continue;
-    // `\\` is consumed first and returned untouched, so the row-spacing form
-    // `\\[4pt]` inside align/cases/pmatrix keeps its bracket instead of having
-    // the second backslash read as the opener of a display-math delimiter.
     parts[i] = p
       .replace(/\\\\|\\\[(\s*)\\\]|\\\((\s*)\\\)/g, (m, sq, rd) => (
         m === '\\\\' ? m : sq !== undefined ? '\\\\[' + sq + '\\\\]' : '\\\\(' + rd + '\\\\)'
@@ -229,8 +212,6 @@ function guardDollars(s) {
   if (!singles.length) return s;
   const esc = new Set();
   for (const i of singles) {
-    // `$PATH`, `$JAVA_HOME` — shell variables, never math. Two of them in one
-    // paragraph used to pair up and get typeset.
     if (/^[A-Z][A-Z0-9_]{1,}\b/.test(s.slice(i + 1, i + 24))) { esc.add(i); continue; }
     const m = /^\d[\d,]*(?:\.\d+)?/.exec(s.slice(i + 1, i + 24));
     if (!m) continue;

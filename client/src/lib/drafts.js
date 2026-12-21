@@ -39,9 +39,6 @@ export function useDrafts(skipRef) {
     timer.current = setTimeout(flush, DEBOUNCE_MS);
   };
 
-  // Only the draft being cleared is dropped. Clearing one chat used to cancel the
-  // pending timer whatever it held, so sending in chat A right after typing in
-  // chat B threw away B's unsaved text.
   const clear = (id) => {
     const p = pending.current;
     if (p && p.id === id) {
@@ -52,8 +49,6 @@ export function useDrafts(skipRef) {
     try { localStorage.removeItem(draftKey(id)); } catch {}
   };
 
-  // pagehide and visibilitychange cover reloads and tab switches without costing
-  // back/forward-cache eligibility the way beforeunload would.
   useEffect(() => {
     const onFlush = () => { if (flushRef.current) flushRef.current(); };
     const onVis = () => { if (document.visibilityState === 'hidden') onFlush(); };

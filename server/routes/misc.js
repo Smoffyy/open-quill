@@ -4,13 +4,13 @@ import { fileURLToPath } from 'url';
 import { authMiddleware } from '../auth.js';
 import { requirePermission, requireAnyPermission, DENIED } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
-import { logAudit } from '../lib/audit.js';
-import { appConfig, configChanges } from '../lib/appconfig.js';
-import { staged, liveVersion } from '../lib/releases.js';
-import { draftGet, draftSet } from '../lib/draft.js';
-import { egressLog, clearEgressLog } from '../lib/egress.js';
-import { releaseInfo } from '../lib/release.js';
-import { sanitizeDocsConfig } from '../lib/modeldocs.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { appConfig, configChanges } from '../lib/releases/appconfig.js';
+import { staged, liveVersion } from '../lib/releases/releases.js';
+import { draftGet, draftSet } from '../lib/releases/draft.js';
+import { egressLog, clearEgressLog } from '../lib/net/egress.js';
+import { releaseInfo } from '../lib/core/release.js';
+import { sanitizeDocsConfig } from '../lib/catalog/modeldocs.js';
 
 const APP_FONTS = new Set(['literata', 'newsreader', 'sans']);
 

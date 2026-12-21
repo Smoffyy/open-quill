@@ -1,10 +1,4 @@
-// URL to view, as a pure function. Deciding which screen a path means used to be
-// tangled up with the setState calls that opened it, so the rules could only be
-// checked by clicking. They are separated here: parseRoute answers "what does
-// this path mean", App does the opening.
 
-// Admin-only views are resolved against the viewer, because a member landing on
-// /admin must be sent home rather than shown a screen that fails to load.
 const ADMIN_ONLY = new Set(['admin', 'playground']);
 
 export const SETTINGS_TABS = ['general', 'interface', 'security', 'keybinds', 'memory', 'usage', 'skills', 'mcp', 'version'];
@@ -56,15 +50,10 @@ export function parseRoute(pathname, opts = {}) {
   return { view: 'notfound' };
 }
 
-// A hand-edited URL can carry a stray percent, and decodeURIComponent throws on
-// it. The raw segment is a better answer than a crash.
 function decodeStrict(s) {
   try { return decodeURIComponent(s); } catch { return s; }
 }
 
-// The paths a view is allowed to sit on. Leaving one of these screens returns to
-// "/" only when the URL still points at the screen being closed. Otherwise the
-// user has already navigated somewhere else and rewriting it would undo that.
 const OWNS = {
   admin: /^\/admin(\/|$)/,
   playground: /^\/playground(\/|$)/,

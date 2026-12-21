@@ -154,8 +154,8 @@ test('the usage report is empty rather than broken with nothing in range', () =>
 
 test('the prompt block migration moves chat models off the sandbox and onto projects and artifacts', async () => {
   const { setSetting, getSetting } = await import('../db.js');
-  const { migratePromptBlocks } = await import('../lib/systemprompt.js');
-  const { blockId, setBlockBody } = await import('../lib/promptblocks.js');
+  const { migratePromptBlocks } = await import('../lib/prompt/systemprompt.js');
+  const { blockId, setBlockBody } = await import('../lib/shared/promptblocks.js');
   const old = 'Be kind.\n\n<context>\n<section name="user_instructions">\n{{userInstructions}}\n</section>\n</context>\n\n<tools>\n<tool name="sandbox">\nWorkspace text\n</tool>\n\n<tool name="calculator">\nMy own calculator words.\n</tool>\n</tools>';
   const m = db.models.insert({ id: uid(), display_name: 'Old', enabled: 1, sort_order: 0, calculator_allowed: 1, system_prompt: old });
   const off = db.models.insert({ id: uid(), display_name: 'No artifacts', enabled: 1, sort_order: 1, artifacts_allowed: 0, system_prompt: old });
@@ -175,7 +175,7 @@ test('the prompt block migration moves chat models off the sandbox and onto proj
 });
 
 test('resolveModelOrDefault falls back to the default model, never to a disabled one', async () => {
-  const { resolveModelOrDefault } = await import('../lib/models.js');
+  const { resolveModelOrDefault } = await import('../lib/catalog/models.js');
   const first = db.models.insert({ id: uid(), display_name: 'First', enabled: 1, sort_order: 0, is_default: 0 });
   const chosen = db.models.insert({ id: uid(), display_name: 'Chosen default', enabled: 1, sort_order: 1, is_default: 1 });
   const off = db.models.insert({ id: uid(), display_name: 'Switched off', enabled: 0, sort_order: 2, is_default: 0 });

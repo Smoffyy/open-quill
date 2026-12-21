@@ -1,10 +1,6 @@
 import { Panel, Upload, Cube, Sliders, Users, Chat, Globe, Mic, FileText, Bulb, Plug, Shield, Eye, Wave, Star, Box, Gear, Clock, Palette, Flask, Gauge, Briefcase, Tag, Link, Refresh } from '../ui/icons.jsx';
 import { tk } from '../../i18n.jsx';
 
-/* Each section declares everything the shell needs to render it:
-   - title/blurb  the page header
-   - find/index   what the Ctrl-K finder matches on */
-
 export const NAV = [
   { group: tk('Runtime'), items: [
     { id: 'overview', label: tk('Overview'), Icon: Panel, title: tk('Overview'),
@@ -130,7 +126,6 @@ export const SECTIONS = NAV.flatMap(g => g.items.map(it => ({ ...it, group: g.gr
 
 export const DEFAULT_SECTION = 'overview';
 
-// Ids the panel used to ship with. Kept so bookmarks and the stored tab survive.
 const ALIASES = {
   __proto__: null,
   dashboard: 'overview', overview: 'overview',
