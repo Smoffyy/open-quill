@@ -23,7 +23,6 @@ import { roleLabel } from '../ui/roleLabel.jsx';
 
 const SIDEBAR_CHAT_LIMIT = 40;
 const SIDEBAR_PROJECT_LIMIT = 5;
-const DAY = 86400000;
 
 const plainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
@@ -195,7 +194,12 @@ function Sidebar({
   const sideRef = useRef(null);
   const [width, setWidth] = useState(() => storedSidebarWidth());
   const profileBtnRef = useRef(null);
-  const [groupBy, setGroupBy] = useState(() => { try { return localStorage.getItem('oq-group-by') || 'date'; } catch { return 'date'; } });
+  const [groupBy, setGroupBy] = useState(() => {
+    try {
+      const stored = localStorage.getItem('oq-group-by');
+      return stored === 'project' || stored === 'tag' ? stored : 'none';
+    } catch { return 'none'; }
+  });
   const [groupMenu, setGroupMenu] = useState(false);
   const [folded, setFolded] = useState(readFolded);
   const toggleFold = (id) => setFolded(prev => {
@@ -251,11 +255,9 @@ function Sidebar({
   const starred = chats.filter(c => c.starred);
   const starredProjects = (projects || []).filter(p => p.starred);
   const others = chats.filter(c => !c.starred);
-  const nowMs = Date.now();
   const capped = others.slice(0, SIDEBAR_CHAT_LIMIT);
   const overflow = others.length > SIDEBAR_CHAT_LIMIT;
   const recentGroups = (() => {
-    if (groupBy === 'none') return [{ key: 'all', label: '', items: capped }];
     if (groupBy === 'project') {
       const byId = new Map(projects.map(p => [p.id, p.name]));
       const buckets = new Map();
@@ -273,18 +275,7 @@ function Sidebar({
       list.push({ key: '_none', label: t('No tag'), items: capped.filter(c => !(c.tags || []).length) });
       return [{ key: 'lead', label: '', items: [] }, ...list];
     }
-    const g = [
-      { key: 'recent', label: '', items: [] },
-      { key: 'd3', label: t('3+ days ago'), items: [] },
-      { key: 'd7', label: t('7+ days ago'), items: [] },
-    ];
-    for (const c of capped) {
-      const age = nowMs - (c.updated_at || nowMs);
-      if (age < 3 * DAY) g[0].items.push(c);
-      else if (age < 7 * DAY) g[1].items.push(c);
-      else g[2].items.push(c);
-    }
-    return g;
+    return [{ key: 'all', label: '', items: capped }];
   })();
   const rowProps = { onOpen, onDelete, onToggleStar, onToggleArchive, onSetTags, allTags, unreadIds, busyIds, onStopChat, projects, projectsReady, folders, onMoveToProject, onMoveToFolder, onShare };
   const row = (c) => <ChatRow key={c.id} c={c} active={c.id === activeId} showTrash={showTrash} {...rowProps} />;
@@ -381,12 +372,7 @@ function Sidebar({
             </>}
 
             <div className={'recents-zone' + (recentsOver ? ' drop-chat' : '')} onDragOver={hoverRecents} onDragLeave={leaveRecents} onDrop={dropRecents}>
-            <div className="section-label recents-label has-head" ref={groupRef}>
-              <button className="sec-head" aria-expanded={!folded.has('recents')} onClick={() => toggleFold('recents')}>
-                <span className="sec-head-label">{recentsLabel}</span>
-                <ChevDown className="sec-head-chev" aria-hidden="true" />
-              </button>
-              <span className="sec-head-actions">
+            <SectionHead id="recents" label={recentsLabel} folded={folded.has('recents')} onToggle={toggleFold} headRef={groupRef}>
               {activeTag && (
                 <button className="rl-filter" onClick={() => pickTagFilter('')} data-tip={t('Show all chats')} aria-label={t('Stop filtering by {tag}', { tag: activeTag })}>
                   <Tag aria-hidden="true" /> <span className="rl-tag-name">{activeTag}</span> <X aria-hidden="true" />
@@ -398,7 +384,7 @@ function Sidebar({
               {groupMenu && (
                 <div className="rl-menu" role="menu">
                   <div className="rl-menu-head">{t('Group by')}</div>
-                  {[['none', t('None')], ['date', t('Date')], ['project', t('Project')], ['tag', t('Tag')]].map(([v, label]) => (
+                  {[['none', t('None')], ['project', t('Project')], ['tag', t('Tag')]].map(([v, label]) => (
                     <button key={v} role="menuitemradio" aria-checked={groupBy === v} onClick={() => pickGroup(v)}>
                       <span>{label}</span>
                       {groupBy === v && <Check style={{ width: 16, marginLeft: 'auto' }} />}
@@ -416,8 +402,7 @@ function Sidebar({
                   </>}
                 </div>
               )}
-              </span>
-            </div>
+            </SectionHead>
             {others.length === 0 && filedCount === 0 && <div className="chats-empty">{activeTag ? t('No chats with this tag') : code ? t('No sessions yet') : emptyChats}</div>}
             {!folded.has('recents') && recentGroups[0].items.map(row)}
             {!folded.has('recents') && recentGroups.slice(1).map(g => g.items.length > 0 && (
@@ -428,7 +413,7 @@ function Sidebar({
             ))}
             </div>
             {overflow && (
-              <button className="all-chats-btn" onClick={onChatsOverview}><Compact style={{ width: 15, flexShrink: 0 }} /> <span>{browseAll}</span></button>
+              <button className="all-chats-btn" onClick={onChatsOverview}>{browseAll}</button>
             )}
           </>
         )}

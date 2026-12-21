@@ -50,7 +50,7 @@ button:active{background:var(--border);transform:scale(.98)}
 #vis-container{width:100%;position:relative;display:flow-root;overflow:auto hidden;scrollbar-width:none;color:var(--color-text-primary)}
 #vis-container>svg{display:block;margin-inline:auto;max-width:100%;height:auto;overflow:visible}
 @keyframes svgFadeInScale{from{opacity:0;scale:.95}to{opacity:1;scale:1}}
-#vis-container.streaming :where(svg,circle,rect,path,polygon,polyline,line,ellipse,g,text):not([transform]):not([opacity]){transition:fill .4s ease-out,stroke .4s ease-out,opacity .4s ease-out;animation:svgFadeInScale .5s ease-out;transform-origin:center}
+#vis-container.streaming :where(svg,circle,rect,path,polygon,polyline,line,ellipse,g,text):not([transform]):not([opacity]){transition:fill .2s ease-out,stroke .2s ease-out,opacity .2s ease-out;animation:svgFadeInScale .25s ease-out;transform-origin:center}
 #vis-container.scripts-loading{pointer-events:none;opacity:.7}
 #vis-container.scripts-loading::after{content:"";position:absolute;inset:0;z-index:10000;overflow:hidden}
 #vis-container.scripts-loading::before{content:"";position:absolute;top:-50%;left:0;width:60%;height:200%;z-index:10001;background:linear-gradient(90deg,transparent 0%,light-dark(rgba(0,0,0,.06),rgba(255,255,255,.08)) 50%,transparent 100%);animation:scriptsShimmer 2s ease-in-out infinite}
@@ -225,7 +225,7 @@ function frameMain() {
     if (d.type === 'theme') {
       for (const [name, value] of Object.entries(d.vars || {})) doc.style.setProperty(name, value);
       doc.style.colorScheme = d.scheme;
-      if (fonts.textContent !== (d.fonts || '')) fonts.textContent = d.fonts || '';
+      if (d.fonts != null && fonts.textContent !== d.fonts) fonts.textContent = d.fonts;
       themeChart();
       return;
     }
@@ -237,9 +237,9 @@ function frameMain() {
     root.classList.toggle('scripts-loading', !!d.loading);
     if (!d.done) return;
     finished = true;
-    if (d.animate) setTimeout(() => root.classList.remove('streaming'), 500);
+    if (d.animate) setTimeout(() => root.classList.remove('streaming'), 250);
     runScripts(d.html, d.libs || {});
-    setTimeout(() => requestAnimationFrame(fitDrawings), d.animate ? 520 : 0);
+    setTimeout(() => requestAnimationFrame(fitDrawings), d.animate ? 270 : 0);
   });
 
   new ResizeObserver(() => send({ type: 'size', height: Math.ceil(root.getBoundingClientRect().height) })).observe(root);

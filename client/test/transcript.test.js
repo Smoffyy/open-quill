@@ -14,7 +14,7 @@ import { agentPanelState, groupPlans, isNewPlan, planRecords, latestPlanRef } fr
 import { oqrRecords } from '../src/lib/oqr.js';
 import { baseName, extOf, fmtSize, escHtml, diffLines, stableLineDiff, collapseRuns as collapseDiffRuns, splitHighlightedLines, markLine, buildTree as buildFileTree, findMatches, countFiles, allDirPaths, ancestorDirs } from '../src/lib/artifacts.js';
 import { fenceOpen } from '../src/lib/mermaid.js';
-import { withoutScripts, hasScripts, usesChart, looksVisual, visualLabel, fade, visualTheme, firstFamily } from '../src/lib/visual.js';
+import { withoutScripts, writingVisual, hasScripts, usesChart, looksVisual, visualLabel, fade, visualTheme, firstFamily } from '../src/lib/visual.js';
 
 const oqr = (rec) => '[[OQR:' + Buffer.from(JSON.stringify(rec), 'utf8').toString('base64') + ']]';
 const toolRun = (call, result) => oqr({ call, result });
@@ -530,6 +530,14 @@ test('scripts never reach the streamed markup, finished or not', () => {
   assert.equal(withoutScripts('<SCRIPT>x</SCRIPT ><b>c</b>'), '<b>c</b>');
   assert.equal(withoutScripts(''), '');
   assert.equal(withoutScripts(null), '');
+});
+
+test('writingVisual is true only while a visual fence is still open', () => {
+  assert.equal(writingVisual('Here:\n```visual\n<svg>'), true);
+  assert.equal(writingVisual('Here:\n```visual\n<svg></svg>\n```\nDone'), false);
+  assert.equal(writingVisual('```visual\n<svg></svg>\n```\n```visual\n<svg>'), true);
+  assert.equal(writingVisual('```js\nconst x = 1;'), false);
+  assert.equal(writingVisual(''), false);
 });
 
 test('hasScripts notices any script tag', () => {

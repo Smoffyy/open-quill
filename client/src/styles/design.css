@@ -157,10 +157,10 @@
 :root:root .sidebar-head-actions .icon-btn:hover { background: none; }
 
 :root:root .all-chats-btn {
-  height: 32px; padding: 0 10px; margin-top: 4px; border-radius: 8px;
-  font-size: 14px; line-height: 20px; font-weight: 400;
+  height: var(--cl-row-h); padding: 0 6px; margin-top: 4px; border-radius: 8px;
+  font-size: 14px; line-height: 21px; font-weight: 400; color: var(--sidebar-label, var(--text-faint));
 }
-:root:root .all-chats-btn svg { width: 16px; height: 16px; }
+:root:root .all-chats-btn:hover { background: var(--row-hover, var(--cl-hover)); color: var(--sidebar-text, var(--text-muted)); }
 
 :root:root .modal .btn {
   height: 32px; padding: 0 12px; border-radius: 8px;
@@ -177,7 +177,6 @@
 :root:root .art-btn svg { width: 14px; height: 14px; }
 :root:root .tool-line { border-radius: 6px; }
 :root:root .tool-line .tl-icon { width: 16px; height: 16px; }
-:root:root .all-chats-btn svg { width: 12px; height: 12px; }
 
 :root:root :is(.art-btn, .art-folder) { border-radius: 6px; }
 :root:root .tb-copy {

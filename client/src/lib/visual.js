@@ -8,6 +8,11 @@ export function withoutScripts(html) {
   return String(html || '').replace(SCRIPT_BLOCK, '').replace(SCRIPT_OPEN, '');
 }
 
+export function writingVisual(text) {
+  const open = String(text || '').lastIndexOf('```' + VISUAL_LANG);
+  return open !== -1 && text.indexOf('\n```', open + 3 + VISUAL_LANG.length) === -1;
+}
+
 export function hasScripts(html) {
   return /<script\b/i.test(String(html || ''));
 }

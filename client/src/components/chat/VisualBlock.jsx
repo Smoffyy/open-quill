@@ -62,11 +62,12 @@ function VisualBlock({ code, pending }) {
 
   useEffect(() => {
     if (!ready) return;
+    const post = (fonts) => frameRef.current?.contentWindow?.postMessage({ type: 'theme', vars: theme.vars, scheme: theme.scheme, fonts }, '*');
+    post();
+    setThemed(true);
     let alive = true;
     fontFaces(theme.vars['--font-sans']).then(fonts => {
-      if (!alive) return;
-      frameRef.current?.contentWindow?.postMessage({ type: 'theme', vars: theme.vars, scheme: theme.scheme, fonts }, '*');
-      setThemed(true);
+      if (alive && fonts) post(fonts);
     });
     return () => { alive = false; };
   }, [ready, theme]);

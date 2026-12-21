@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { writingVisual } from './visual.js';
 
 export function revealChunk(remaining, instant) {
   if (remaining <= 0) return 0;
@@ -71,7 +72,7 @@ export function useTurnStream(opts = {}) {
         setContent(full);
         return;
       }
-      const instant = speed.current <= 0;
+      const instant = speed.current <= 0 || writingVisual(full);
       setContent(prev => {
         const next = full.slice(0, prev.length + revealChunk(full.length - prev.length, instant));
         shown.current = next.length;
