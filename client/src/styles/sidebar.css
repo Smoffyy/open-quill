@@ -21,6 +21,8 @@
 }
 .profile-apps svg { width: 16px; height: 16px; }
 .profile-apps:hover { color: var(--sidebar-text, var(--text-muted)); }
+:root:root .profile-tools .collapse-btn { width: 32px; height: 32px; color: var(--sidebar-text, var(--text-muted)); }
+.profile-tools .collapse-btn svg { width: 16px; height: 16px; }
 
 :root:root .sidebar { width: 280px; border-right: .8px solid var(--pop-border); }
 
@@ -28,8 +30,6 @@
   min-height: 54px; padding: 7px 8px; align-items: flex-start; justify-content: space-between; flex-shrink: 0;
 }
 :root:root .brand-wrap { margin: 0 0 0 8px; }
-:root:root .sidebar-head-actions .collapse-btn { margin-left: 4px; color: var(--sidebar-text, var(--text-muted)); opacity: .7; }
-:root:root .sidebar-head-actions .collapse-btn:hover { opacity: 1; }
 :root:root .brand { font-size: 20px; line-height: 22px; }
 :root:root .sidebar-head-actions { gap: 0; margin-top: -5px; }
 :root:root .sidebar.collapsed .sidebar-head-actions { margin-top: 0; }
@@ -37,7 +37,7 @@
   width: 32px; height: 32px; border-radius: 8px; color: var(--text-faint);
 }
 :root:root .sidebar-head-actions .icon-btn:hover { background: none; color: var(--sidebar-text); }
-:root:root .sidebar-head-actions:has(.mode-switch) { align-self: center; margin-top: 0; }
+:root:root .sidebar-head-actions:has(.mode-switch) { margin-top: 0; }
 
 :root:root .nav { padding: 0 8px; gap: var(--cl-row-gap); margin-top: 12px; }
 :root:root .nav-item {

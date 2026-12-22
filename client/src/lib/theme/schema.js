@@ -129,7 +129,7 @@ export const ELEMENTS = [
   { id: 'brandVersion', label: tk('Version line'), cat: 'sidebar', sel: '.brand-version', parent: 'sidebarHead', caps: TEXTY },
   { id: 'sidebarHeadActions', label: tk('Sidebar header buttons'), cat: 'sidebar', sel: '.sidebar-head-actions', parent: 'sidebarHead', caps: ALL, orders: true },
   { id: 'searchBtn', label: tk('Search button'), cat: 'sidebar', sel: '.search-btn', parent: 'sidebarHeadActions', caps: CTRL, icon: true },
-  { id: 'collapseBtn', label: tk('Collapse button'), cat: 'sidebar', sel: '.collapse-btn', parent: 'sidebarHeadActions', caps: CTRL, icon: true },
+  { id: 'collapseBtn', label: tk('Collapse button'), cat: 'sidebar', sel: '.collapse-btn', parent: 'profile', caps: CTRL, icon: true },
   { id: 'sidebarNav', label: tk('Primary navigation'), cat: 'nav', sel: '.sidebar > .nav', parent: 'sidebar', caps: ALL, orders: true },
   { id: 'navItem', label: tk('Navigation item'), cat: 'nav', sel: '.nav-item', parent: 'sidebarNav', caps: CTRL },
   { id: 'navIcon', label: tk('Navigation icon'), cat: 'nav', sel: '.nav-ic', parent: 'navItem', caps: ['size', 'spacing', 'color', 'effects', 'motion', 'states'] },

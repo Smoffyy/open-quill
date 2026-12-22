@@ -41,8 +41,8 @@
 .brand-version { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-sans); font-size: 12px; line-height: 16px; letter-spacing: .2px; color: color-mix(in srgb, var(--text-faint) 65%, transparent); }
 .sidebar-head-actions { display: flex; align-items: center; flex-shrink: 0; gap: 4px; color: var(--nav-icon, var(--text-muted)); }
 .sidebar-head-actions .icon-btn { width: 24px; height: 24px; border-radius: 6px; }
-.sidebar-head-actions .collapse-btn svg { width: 16px; height: 16px; }
-.mode-switch .segs-opt svg { width: 16px; height: 16px; }
+.mode-switch.segs.compact .segs-opt { height: 28px; padding: 0 9px; }
+.mode-switch .segs-opt svg { width: 18px; height: 18px; }
 .icon-btn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--text-muted); transition: background var(--fx-t, .15s), color var(--fx-t, .15s); }
 .icon-btn:hover { background: var(--surface-hover); color: var(--text); }
 .sidebar .icon-btn { color: var(--nav-icon, var(--text-muted)); }
