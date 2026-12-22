@@ -2,10 +2,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { api } from '../../lib/api.js';
 import { notify } from '../../lib/notify.js';
 import Composer from '../composer/Composer.jsx';
-import { Box, Search, Plus, ChevDown, Star, Dots, Trash, Pencil, Check, Laptop, Users } from '../ui/icons.jsx';
+import { Box, Search, Plus, ChevDown, Star, Dots, Trash, Pencil, Check, Users } from '../ui/icons.jsx';
 import Markdown from '../chat/Markdown.jsx';
 import LibraryPage, { LibraryEmpty } from './LibraryPage.jsx';
-import { t, fmtDate, fmtRelative } from '../../i18n.jsx';
+import { t, fmtDate } from '../../i18n.jsx';
 import { focusUnlessTouch } from '../../lib/touch.js';
 import Dialog from '../ui/Dialog.jsx';
 import CloseButton from '../ui/CloseButton.jsx';
@@ -103,31 +103,7 @@ function ProjectNotes({ project, editable, onSave }) {
   );
 }
 
-function ProjectCode({ project, onOpenInCode, onOpenSession }) {
-  return (
-    <div className="pj-card pj-code">
-      <div className="pj-card-head">
-        <span>{t('Code')}</span>
-        <button type="button" className="pj-card-add" onClick={() => onOpenInCode(project)}
-          data-tip={t('Build in Code')} aria-label={t('Build in Code')}><Plus style={{ width: 16 }} /></button>
-      </div>
-      <div className="pj-card-sub pj-code-sub">{t('Start a Code session with a copy of these files, where the assistant can edit and run them.')}</div>
-      {project.sessions.length > 0 && (
-        <div className="pj-file-tree">
-          {project.sessions.map(s => (
-            <button key={s.id} type="button" className="pj-row pj-session-row" onClick={() => onOpenSession(s.id)}>
-              <Laptop className="pj-row-icon" style={{ width: 14 }} />
-              <span className="pj-row-name">{s.title || t('Untitled session')}</span>
-              <span className="pj-row-meta">{fmtRelative(s.updated_at)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ProjectDetail({ id, composerProps, onBack, onOpenChat, onStartChat, onOpenInCode, onOpenSession, onChanged, onDeleted }) {
+function ProjectDetail({ id, composerProps, onBack, onOpenChat, onStartChat, onChanged, onDeleted }) {
   const [project, setProject] = useState(null);
   const showSkeleton = useSkeleton(!project);
   const [editingInstr, setEditingInstr] = useState(false);
@@ -247,7 +223,6 @@ function ProjectDetail({ id, composerProps, onBack, onOpenChat, onStartChat, onO
           </div>
           <ProjectNotes project={project} editable={canEdit} onSave={(notes) => patch({ notes })} />
           <ProjectFiles projectId={id} readOnly={!canEdit} />
-          {onOpenInCode && <ProjectCode project={project} onOpenInCode={onOpenInCode} onOpenSession={onOpenSession} />}
         </div>
       </div>
       {sharing && <ShareDialog type="project" id={id} title={project.name} onClose={() => setSharing(false)} onLeft={onDeleted} />}
@@ -255,7 +230,7 @@ function ProjectDetail({ id, composerProps, onBack, onOpenChat, onStartChat, onO
   );
 }
 
-export default function ProjectsPanel({ openId, composerProps, onOpenChat, onStartChat, onOpenInCode, onOpenSession, onOpenProject, startCreate = false, onCreateHandled }) {
+export default function ProjectsPanel({ openId, composerProps, onOpenChat, onStartChat, onOpenProject, startCreate = false, onCreateHandled }) {
   const [projects, setProjects] = useState(null);
   const showSkeleton = useSkeleton(projects === null);
   const [q, setQ] = useState('');
@@ -278,7 +253,7 @@ export default function ProjectsPanel({ openId, composerProps, onOpenChat, onSta
       {detailId ? (
         <ProjectDetail id={detailId} composerProps={composerProps}
           onBack={() => { setDetailId(null); onOpenProject?.(null); load(); }}
-          onOpenChat={onOpenChat} onStartChat={onStartChat} onOpenInCode={onOpenInCode} onOpenSession={onOpenSession}
+          onOpenChat={onOpenChat} onStartChat={onStartChat}
           onChanged={load}
           onDeleted={() => { setDetailId(null); onOpenProject?.(null); load(); }} />
       ) : (

@@ -4,6 +4,8 @@ import { resolveModel } from '../catalog/models.js';
 import { applyKwargs } from '../catalog/kwargs.js';
 import { can } from '../authz/effective.js';
 import { budgetStatus, recordUsage } from '../members/budget.js';
+import { messageRefusal } from '../members/pace.js';
+import { screenPrompt, blockedMessage } from '../prompt/safety.js';
 import { CUT_NOTE } from '../context/convo.js';
 import { resumeTurn, createStitcher, isPrefillRefusal } from '../context/resume.js';
 import { systemPrompt } from '../prompt/systemprompt.js';
@@ -37,10 +39,17 @@ export async function runIncognito({ msg, user, state, send, client }) {
     if (model.unavailable && !can(user, 'models.unavailable')) return fail(model.unavailable_reason || 'This model is currently unavailable.');
     const budget = budgetStatus(user);
     if (budget.enforce && budget.state === 'over') return fail('You have reached your monthly usage budget. It resets at the start of next month.');
-    if (state.aborts.has(INCOGNITO)) return fail('A reply is already being generated. Wait for it to finish, or stop it first.');
+    const tooMany = messageRefusal(user);
+    if (tooMany) return fail(tooMany);
     const turn = historyOf(msg);
     if (!turn) return fail('Nothing to send.');
     const { history, resumeOf } = turn;
+    for (const m of history) {
+      if (m.role !== 'user') continue;
+      const verdict = await screenPrompt(user, m.content, msg.modelId);
+      if (!verdict.allowed) return fail(blockedMessage(verdict));
+    }
+    if (state.aborts.has(INCOGNITO)) return fail('A reply is already being generated. Wait for it to finish, or stop it first.');
     const base = buildMessages(model, history, !!msg.extended, systemPrompt(null, model, {}, { userId: user.id, client }).text);
     let partial = resumeOf ? resumeOf.content.slice(0, MAX_CONTENT) : '';
     let plan = resumeOf ? resumeTurn(partial, canPrefill(model)) : null;

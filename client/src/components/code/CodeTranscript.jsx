@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import Markdown, { ReasonSegs } from '../chat/Markdown.jsx';
+import Markdown, { ReasonSegs, FileRefs } from '../chat/Markdown.jsx';
 import ReasoningBlock from '../chat/ReasoningBlock.jsx';
 import Weave, { ModelMark } from '../ui/Weave.jsx';
 import { useStatusLabel } from '../../lib/status.js';
-import { Chevron, Copy, Check, Retry, FileText, CodeTag, Paper } from '../ui/icons.jsx';
-import { api } from '../../lib/api.js';
+import { Chevron, Copy, Check, Retry, FileText, CodeTag } from '../ui/icons.jsx';
 import { copyText } from '../../lib/clipboard.js';
 import { highlight } from '../../lib/hljs.js';
-import { diffLines, stableLineDiff, collapseRuns, baseName, extOf } from '../../lib/artifacts.js';
-import { splitTurn, withLive, groupCounts, fileChanges, totals, stepTarget } from '../../lib/codeview.js';
-import { t, tk, fmtRelative, fmtDateTime } from '../../i18n.jsx';
+import { baseName, extOf } from '../../lib/artifacts.js';
+import { splitTurn, withLive, groupCounts, groupTotals, fileChanges, reversible, changeBar, fileRefMatcher, totals, stepTarget } from '../../lib/codeview.js';
+import CodeDiff, { Counts, TextDiff } from './CodeDiff.jsx';
+import { t, tk, fmtRelative, fmtDateTime, fmtUnit } from '../../i18n.jsx';
 import { safeUrl } from '../../lib/safeurl.js';
 
 const VERBS = {
@@ -61,28 +61,33 @@ function verbOf(call, done) {
 }
 
 function summaryOf(items) {
-  const { list, failed } = groupCounts(items);
-  const text = list.map(({ kind, n }) => t(PHRASES[kind][n === 1 ? 0 : 1], { n })).join(', ');
-  const head = text.charAt(0).toUpperCase() + text.slice(1);
-  return failed ? head + ' ' + t('({n} failed)', { n: failed }) : head;
+  const text = groupCounts(items).list.map(({ kind, n }) => t(PHRASES[kind][n === 1 ? 0 : 1], { n })).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function callTitle(call, done) {
+  if (call.tool === 'bash' && call.description) return call.description;
+  const target = stepTarget(call);
+  return verbOf(call, done) + (target ? ' ' + target : '');
+}
+
+function Elapsed({ since }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const total = Math.max(0, Math.floor((now - since) / 1000));
+  const minutes = Math.floor(total / 60);
+  return <span className="cx-elapsed">{(minutes ? fmtUnit(minutes, 'minute') + ' ' : '') + fmtUnit(total % 60, 'second')}</span>;
 }
 
 export function CodeMark({ icon, state, className }) {
   return icon ? <ModelMark src={icon} state={state} className={className} /> : <Weave state={state} className={className} />;
 }
 
-function FileIcon({ path }) {
+export function FileIcon({ path }) {
   return CODE_EXT.has(extOf(path)) ? <CodeTag /> : <FileText />;
-}
-
-function Counts({ adds, dels }) {
-  if (!adds && !dels) return null;
-  return (
-    <span className="cx-counts">
-      <span className="add">+{adds || 0}</span>
-      <span className="del">-{dels || 0}</span>
-    </span>
-  );
 }
 
 function openPathOf(call) {
@@ -91,6 +96,7 @@ function openPathOf(call) {
 }
 
 function StepTitle({ call, done, onOpenFile }) {
+  if (call.tool === 'bash' && call.description) return <span className="cx-step-title"><span className="cx-target">{call.description}</span></span>;
   const target = stepTarget(call);
   const open = done ? openPathOf(call) : null;
   return (
@@ -104,41 +110,6 @@ function StepTitle({ call, done, onOpenFile }) {
               onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpenFile(open); } }}>{target}</span>
           : <span className="cx-target" data-tip={target}>{target}</span>)}
     </span>
-  );
-}
-
-function VersionDiff({ chatId, path, v, created }) {
-  const [state, setState] = useState(null);
-  useEffect(() => {
-    let on = true;
-    const base = '/api/chats/' + chatId + '/file?path=' + encodeURIComponent(path);
-    const before = !created && v > 1 ? api.get(base + '&v=' + (v - 1)) : Promise.resolve({ text: '' });
-    Promise.all([api.get(base + (v ? '&v=' + v : '')), before])
-      .then(([now, prev]) => {
-        if (!on) return;
-        if (now.text == null) { setState({ binary: true }); return; }
-        const a = String(prev.text ?? '').split('\n');
-        const b = String(now.text).split('\n');
-        const rows = (prev.text ? diffLines(a, b) : null) || stableLineDiff(prev.text ? a : [], b);
-        setState({ rows: collapseRuns(rows, 3) });
-      })
-      .catch(() => { if (on) setState({ error: true }); });
-    return () => { on = false; };
-  }, [chatId, path, v, created]);
-  if (!state) return <div className="cx-out muted">{t('Loading…')}</div>;
-  if (state.error) return <div className="cx-out muted">{t('This version is no longer available.')}</div>;
-  if (state.binary) return <div className="cx-out muted">{t('Binary file')}</div>;
-  return (
-    <div className="cx-diff">
-      {state.rows.map((r, i) => r.fold
-        ? <div key={r.key || i} className="cx-diff-fold">{t('{n} unchanged lines', { n: r.count })}</div>
-        : (
-          <div key={r.key || i} className={'cx-diff-line ' + r.type}>
-            <span className="cx-diff-sign">{r.type === 'add' ? '+' : r.type === 'del' ? '-' : ' '}</span>
-            <span className="cx-diff-text">{r.text || ' '}</span>
-          </div>
-        ))}
-    </div>
   );
 }
 
@@ -161,22 +132,51 @@ function ListBody({ result }) {
   return <pre className="cx-out">{rows.join('\n')}</pre>;
 }
 
-function hasBody(call, result) {
-  if (!result) return call.tool === 'bash' && !!call.cmd;
+const WRITE_TOOLS = new Set(['create_file', 'str_replace', 'insert_lines']);
+const LIVE_LINES = 14;
+
+function savedEdit(call, result) {
+  if (call.tool === 'str_replace') return call.new_str == null ? null : { before: call.old_str, after: call.new_str };
+  if (call.content == null || (call.tool === 'create_file' && !result.created && result.v > 1)) return null;
+  return { before: '', after: call.content };
+}
+
+function PlanSteps({ items }) {
+  return (
+    <ul className="cx-todo">
+      {items.map((it, i) => <li key={i} className={it.status}>{it.status === 'completed' && <Check />}<span>{it.content}</span></li>)}
+    </ul>
+  );
+}
+
+function hasBody(call, result, writing) {
+  if (!result) return writing || (call.tool === 'bash' && !!call.cmd);
   if (result.ok === false) return true;
   if (call.tool === 'bash') return true;
-  if (call.tool === 'create_file' || call.tool === 'str_replace' || call.tool === 'insert_lines') return !result.unchanged;
+  if (WRITE_TOOLS.has(call.tool)) return !result.unchanged;
+  if (call.tool === 'todo') return Array.isArray(result.items) && result.items.length > 0;
+  if (call.tool === 'ask_user') return !!result.answer;
   if (call.tool === 'search' || call.tool === 'find' || call.tool === 'list_files') return !!(result.matches || result.files);
   if (call.tool === 'web_search') return !!(result.results && result.results.length);
   return false;
 }
 
-function StepBody({ call, result, chatId }) {
+function StepBody({ call, result, chatId, writing }) {
+  if (writing) return <pre className="cx-out live">{writing.split('\n').slice(-LIVE_LINES).join('\n')}</pre>;
   if (call.tool === 'bash') return <BashBody call={call} result={result} />;
   if (result && result.ok === false) return <div className="cx-out err">{result.error || t('Error')}</div>;
-  if (call.tool === 'create_file' || call.tool === 'str_replace' || call.tool === 'insert_lines') {
-    return <VersionDiff chatId={chatId} path={call.path} v={result.v || 0} created={call.tool === 'create_file' && result.v === 1} />;
+  if (WRITE_TOOLS.has(call.tool)) {
+    const edit = savedEdit(call, result);
+    if (!edit) return <CodeDiff chatId={chatId} path={result.path || call.path} from={result.created ? 0 : Math.max(0, (result.v || 0) - 1)} to={result.v || 0} />;
+    return (
+      <>
+        <TextDiff before={edit.before} after={edit.after} />
+        {call.clipped && <div className="cx-out muted">{t('Only the first part is shown here. Open the file to see all of it.')}</div>}
+      </>
+    );
   }
+  if (call.tool === 'todo') return <PlanSteps items={result.items} />;
+  if (call.tool === 'ask_user') return <div className="cx-answer">{result.answer}</div>;
   if (call.tool === 'web_search') {
     return (
       <div className="cx-links">
@@ -187,78 +187,108 @@ function StepBody({ call, result, chatId }) {
   return <ListBody result={result} />;
 }
 
-function Step({ item, chatId, onOpenFile }) {
+function Step({ item, chatId, verbose, liveFile, onOpenFile }) {
   const { call, result } = item;
-  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(null);
   const done = !!result;
+  const writing = !done && liveFile && liveFile.path === call.path ? liveFile.content : '';
+  const stored = !done || !WRITE_TOOLS.has(call.tool) || result.ok === false || !!savedEdit(call, result);
+  const open = picked ?? (verbose && stored);
+  const toggle = () => setPicked(!open);
   const failed = done && result.ok === false;
-  const body = hasBody(call, result);
+  const body = hasBody(call, result, !!writing);
   const counts = done && !failed && (result.adds || result.dels) ? <Counts adds={result.adds} dels={result.dels} /> : null;
   return (
     <div className={'cx-step' + (open ? ' open' : '') + (failed ? ' err' : '') + (done ? '' : ' live')}>
       <div className={'cx-step-head' + (body ? ' toggles' : '')} role={body ? 'button' : undefined} tabIndex={body ? 0 : undefined}
         aria-expanded={body ? open : undefined}
-        onClick={body ? () => setOpen(o => !o) : undefined}
-        onKeyDown={body ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => !o); } } : undefined}>
+        onClick={body ? toggle : undefined}
+        onKeyDown={body ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } : undefined}>
         <StepTitle call={call} done={done} onOpenFile={onOpenFile} />
         {failed && <span className="cx-fail">{t('Failed')}</span>}
-        {body && <Chevron className="cx-chev" />}
         {counts}
+        {body && <Chevron className="cx-chev" />}
         {!done && <span className="cx-spin" aria-hidden="true" />}
       </div>
-      {open && body && <div className="cx-step-body"><StepBody call={call} result={result} chatId={chatId} /></div>}
+      {open && body && <div className="cx-step-body"><StepBody call={call} result={result} chatId={chatId} writing={writing} /></div>}
     </div>
   );
 }
 
-function ToolGroup({ items, chatId, live, onOpenFile }) {
-  const [open, setOpen] = useState(false);
+function ToolGroup({ items, chatId, live, verbose, liveFile, onOpenFile }) {
+  const [picked, setPicked] = useState(null);
+  const open = picked ?? verbose;
   const pending = live ? items.find(it => !it.result) : null;
   const single = items.length === 1 ? items[0] : null;
+  const { failed } = groupCounts(items);
+  const sum = groupTotals(items);
+  const steps = (
+    <div className="cx-steps">
+      {items.map((it, i) => <Step key={i} item={it} chatId={chatId} verbose={verbose} liveFile={live ? liveFile : null} onOpenFile={onOpenFile} />)}
+    </div>
+  );
+  if (single && verbose) return steps;
   return (
     <div className={'cx-group' + (open ? ' open' : '')}>
-      <button type="button" className="cx-group-head" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <button type="button" className="cx-group-head" aria-expanded={open} onClick={() => setPicked(!open)}>
         <span className={'cx-group-label' + (pending ? ' shimmer' : '')}>
-          {pending ? verbOf(pending.call, false) + (stepTarget(pending.call) ? ' ' + stepTarget(pending.call) : '')
-            : single ? verbOf(single.call, true) + (stepTarget(single.call) ? ' ' + stepTarget(single.call) : '')
-            : summaryOf(items)}
+          {pending ? callTitle(pending.call, false) : single ? callTitle(single.call, true) : summaryOf(items)}
         </span>
+        {!pending && failed > 0 && <span className="cx-fail">{single ? t('Failed') : t('{n} failed', { n: failed })}</span>}
+        {!pending && <Counts adds={sum.adds} dels={sum.dels} />}
         <Chevron className="cx-chev" />
       </button>
-      {open && (
-        <div className="cx-steps">
-          {items.map((it, i) => <Step key={i} item={it} chatId={chatId} onOpenFile={onOpenFile} />)}
-        </div>
-      )}
+      {open && steps}
     </div>
   );
 }
 
-function ChangesCard({ changes, onOpenFile }) {
-  const [open, setOpen] = useState(true);
+const CHANGES_SHOWN = 3;
+
+function changesTitle(changes) {
+  const n = changes.length;
+  if (changes.every(c => c.created)) return n === 1 ? t('Created a file') : t('Created {n} files', { n });
+  if (changes.some(c => c.created)) return t('Changed {n} files', { n });
+  return n === 1 ? t('Edited a file') : t('Edited {n} files', { n });
+}
+
+function ChangesCard({ changes, undone, onOpenFile, onUndo }) {
+  const [all, setAll] = useState(false);
   const sum = totals(changes);
+  const most = Math.max(...changes.map(c => c.adds + c.dels));
+  const extra = changes.length > CHANGES_SHOWN + 1 ? changes.length - CHANGES_SHOWN : 0;
+  const shown = extra && !all ? changes.slice(0, CHANGES_SHOWN) : changes;
   return (
-    <ul className="cx-changes">
-      <li>
-        <button type="button" className="cx-ch-row head" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-          <span className="cx-ch-ic"><Paper /></span>
-          <span className="cx-ch-name">{changes.length === 1 ? t('Edited a file') : t('Edited {n} files', { n: changes.length })}</span>
-          <Counts adds={sum.adds} dels={sum.dels} />
-          <Chevron className={'cx-chev' + (open ? ' down' : '')} />
-        </button>
-      </li>
-      {open && changes.map(c => (
-        <li key={c.path}>
-          <button type="button" className="cx-ch-row" onClick={() => onOpenFile(c.path)} data-tip={c.path}>
-            <span className="cx-ch-ic"><FileIcon path={c.path} /></span>
-            <span className="cx-ch-name">{baseName(c.path)}</span>
-            {c.path.includes('/') && <span className="cx-ch-dir">{c.path.slice(0, c.path.lastIndexOf('/'))}</span>}
-            <Counts adds={c.adds} dels={c.dels} />
-            <Chevron className="cx-chev" />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div className={'cx-changes' + (undone ? ' undone' : '')}>
+      <div className="cx-ch-head">
+        <span>{changesTitle(changes)}</span>
+        <Counts adds={sum.adds} dels={sum.dels} />
+        {undone ? <span className="cx-ch-undone">{t('Undone')}</span>
+          : onUndo && <button type="button" className="cx-ch-undo" onClick={onUndo}>{t('Undo')}</button>}
+      </div>
+      {!undone && (
+        <ul>
+          {shown.map(c => {
+            const bar = changeBar(c, most);
+            return (
+              <li key={c.path}>
+                <button type="button" className="cx-ch-row" onClick={() => onOpenFile(c.path)} data-tip={c.path}>
+                  <span className="cx-ch-ic"><FileIcon path={c.path} /></span>
+                  <span className="cx-ch-name">{baseName(c.path)}</span>
+                  <Counts adds={c.adds} dels={c.dels} />
+                  <span className="cx-ch-bar" aria-hidden="true">
+                    <span className="add" style={{ width: bar.add }} /><span className="del" style={{ width: bar.del }} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {extra > 0 && (
+            <li><button type="button" className="cx-ch-row more" aria-expanded={all} onClick={() => setAll(a => !a)}>{all ? t('Show less') : t('Show {n} more', { n: extra })}</button></li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -282,10 +312,12 @@ function TurnActions({ msg, onRetry, onContinue }) {
   );
 }
 
-const AssistantTurn = React.memo(function AssistantTurn({ msg, streaming, liveCalls, phase, status, statusDelay, modelIcon, chatId, onOpenFile, onRetry, onContinue }) {
+const AssistantTurn = React.memo(function AssistantTurn({ msg, streaming, liveCalls, phase, status, statusDelay, modelIcon, chatId, verbose, liveFile, onOpenFile, onRetry, onContinue, onUndo }) {
   const statusInfo = useStatusLabel(streaming ? status : null, statusDelay);
   const parts = useMemo(() => withLive(splitTurn(msg.content), streaming ? liveCalls : null), [msg.content, streaming, liveCalls]);
   const changes = useMemo(() => (streaming ? [] : fileChanges(parts)), [parts, streaming]);
+  const tail = parts[parts.length - 1];
+  const acting = streaming && tail?.kind === 'tools' && tail.items.some(it => !it.result);
   const segs = Array.isArray(msg.reasoningSegs) ? msg.reasoningSegs : null;
   const tailIsMarker = !!segs && /\[\[OQT:\d+\]\]\s*$/.test(msg.content || '');
   const segCtx = useMemo(() => (segs ? { segs, segMs: msg.reasoningSegMs || null, live: !!(streaming && tailIsMarker), collapsible: true } : null),
@@ -296,18 +328,22 @@ const AssistantTurn = React.memo(function AssistantTurn({ msg, streaming, liveCa
       <ReasonSegs.Provider value={segCtx}>
         {parts.map((p, i) => (p.kind === 'text'
           ? <div className="cx-prose" key={'t' + i}><Markdown streaming={streaming && i === parts.length - 1}>{p.text}</Markdown></div>
-          : <ToolGroup key={'g' + i} items={p.items} chatId={chatId} live={streaming && i === parts.length - 1} onOpenFile={onOpenFile} />))}
+          : <ToolGroup key={'g' + i} items={p.items} chatId={chatId} live={streaming && i === parts.length - 1} verbose={verbose} liveFile={liveFile} onOpenFile={onOpenFile} />))}
       </ReasonSegs.Provider>
       {streaming && (
         <div className="cx-working">
           <CodeMark icon={modelIcon} className="cx-working-mark" state={phase === 'thinking' ? 'thinking' : 'generating'} />
-          <span className="shimmer" data-tip={statusInfo.show ? statusInfo.detail || undefined : undefined}>
-            {statusInfo.show ? statusInfo.label : phase === 'thinking' ? t('Thinking…') : t('Working…')}
-          </span>
+          {!acting && (
+            <span className="shimmer" data-tip={statusInfo.show ? statusInfo.detail || undefined : undefined}>
+              {statusInfo.show ? statusInfo.label : phase === 'thinking' ? t('Thinking…') : t('Working…')}
+            </span>
+          )}
+          {msg.startedAt && <Elapsed since={msg.startedAt} />}
         </div>
       )}
-      {changes.length > 0 && <ChangesCard changes={changes} onOpenFile={onOpenFile} />}
-      {!streaming && msg.content && <TurnActions msg={msg} onRetry={onRetry} onContinue={onContinue} />}    </div>
+      {changes.length > 0 && <ChangesCard changes={changes} undone={!!msg.filesUndone} onOpenFile={onOpenFile} onUndo={onUndo && reversible(parts, changes) ? () => onUndo(msg.id, changes) : null} />}
+      {!streaming && msg.content && <TurnActions msg={msg} onRetry={onRetry} onContinue={onContinue} />}
+    </div>
   );
 });
 
@@ -327,13 +363,17 @@ function UserTurn({ msg }) {
   );
 }
 
-export default function CodeTranscript({ messages, live, liveCalls, phase, status, statusDelay, modelIcon, chatId, onOpenFile, onRetry, onContinue }) {
+export default function CodeTranscript({ messages, live, liveCalls, phase, status, statusDelay, modelIcon, chatId, files, verbose = true, liveFile = null, onOpenFile, onRetry, onContinue, onUndo }) {
+  const pathKey = (files || []).map(f => f.path).join('\n');
+  const refs = useMemo(() => ({ match: fileRefMatcher(pathKey ? pathKey.split('\n') : []), open: onOpenFile }), [pathKey, onOpenFile]);
   const list = live ? [...messages.filter(m => m.id !== live.id), live] : messages;
   const last = list[list.length - 1];
-  return list.map(m => (m.role === 'user'
+  const turns = list.map(m => (m.role === 'user'
     ? <UserTurn key={m._k || m.id} msg={m} />
     : <AssistantTurn key={m._k || m.id} msg={m} streaming={!!m._streaming} liveCalls={m._streaming ? liveCalls : null}
         phase={m._streaming ? phase : 'static'} status={m._streaming ? status : null} statusDelay={statusDelay} modelIcon={modelIcon}
-        chatId={chatId} onOpenFile={onOpenFile} onRetry={m._streaming ? null : onRetry}
-        onContinue={!live && m === last && m.truncated ? onContinue : null} />));
+        chatId={chatId} verbose={verbose} liveFile={m._streaming ? liveFile : null} onOpenFile={onOpenFile} onRetry={m._streaming ? null : onRetry}
+        onContinue={!live && m === last && m.truncated ? onContinue : null}
+        onUndo={!live && m === last ? onUndo : null} />));
+  return <FileRefs.Provider value={refs}>{turns}</FileRefs.Provider>;
 }

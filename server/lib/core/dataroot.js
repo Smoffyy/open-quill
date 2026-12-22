@@ -7,7 +7,9 @@ export const SERVER_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.dirname(SERVER_ROOT);
 export const DATA_BASE = path.join(SERVER_ROOT, 'data');
 export const DATABASES_DIR = path.join(DATA_BASE, 'databases');
-const ENV_CANDIDATES = [path.join(REPO_ROOT, '.env'), path.join(SERVER_ROOT, '.env')];
+const ENV_CANDIDATES = process.env.OPEN_QUILL_ENV_FILE
+  ? [path.resolve(process.env.OPEN_QUILL_ENV_FILE)]
+  : [path.join(REPO_ROOT, '.env'), path.join(SERVER_ROOT, '.env')];
 
 const DEFAULT_NAME = 'default';
 const RESERVED = new Set([DEFAULT_NAME, 'databases']);
@@ -197,7 +199,10 @@ export function deleteDatabase(name) {
   if (n === pendingDbName()) return { ok: false, error: 'This database is set to load on the next restart. Choose a different one first.' };
   const root = path.join(DATABASES_DIR, n);
   if (!fs.existsSync(root)) return { ok: false, error: 'That database does not exist.' };
-  try { fs.rmSync(root, { recursive: true, force: true }); } catch { return { ok: false, error: 'Could not delete the database folder.' }; }
+  try {
+    fs.rmSync(root, { recursive: true, force: true });
+    if (process.env.CODE_WORKSPACES) fs.rmSync(path.join(process.env.CODE_WORKSPACES, n), { recursive: true, force: true });
+  } catch { return { ok: false, error: 'Could not delete the database folder.' }; }
   return { ok: true };
 }
 

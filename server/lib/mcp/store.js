@@ -1,5 +1,6 @@
 import { db, getSetting, setSetting, uid } from '../../db.js';
 import { lineNames } from '../core/secrets.js';
+import { hostAddress } from '../core/localhost.js';
 import { memberRequest, memberPolicy } from './net.js';
 import { broadcastAdmins, broadcastToUser } from '../ws/broadcast.js';
 import { can, groupIdsOf } from '../authz/effective.js';
@@ -13,7 +14,7 @@ export function slugify(s) {
 
 export function list(userId = null) {
   const raw = userId ? (db.users.byId(userId) || {}).mcp_servers : getSetting('mcp_servers', []);
-  return Array.isArray(raw) ? raw : [];
+  return Array.isArray(raw) ? raw.map(s => (s.url ? { ...s, url: hostAddress(s.url) } : s)) : [];
 }
 function save(arr, userId = null) {
   if (userId) db.users.update(userId, { mcp_servers: arr });
@@ -82,6 +83,15 @@ function validate(b, existingId, userId = null) {
   if (transport === 'stdio' && !out.command) return { error: 'A command is required for stdio servers.' };
   if (transport === 'http' && !/^https?:\/\//.test(out.url)) return { error: 'A valid http(s) URL is required for HTTP servers.' };
   return out;
+}
+
+const COMMAND_FIELDS = ['transport', 'command', 'args', 'env'];
+
+export function changesCommand(b, id = null) {
+  const cur = id ? byId(id) : null;
+  const next = { ...cur, ...Object.fromEntries(Object.entries(b || {}).filter(([k, v]) => COMMAND_FIELDS.includes(k) && typeof v === 'string')) };
+  if (next.transport === 'http') return false;
+  return !cur || COMMAND_FIELDS.some(k => String(next[k] || '').trim() !== String(cur[k] || '').trim());
 }
 
 export function create(b, userId = null) {

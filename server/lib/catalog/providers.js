@@ -1,26 +1,27 @@
 import { getSetting } from '../../db.js';
 import { keyHint } from '../core/secrets.js';
+import { LOCAL_HOST, hostAddress } from '../core/localhost.js';
 
 export const PROVIDER_TYPES = {
   __proto__: null,
   llamacpp: {
-    label: 'llama.cpp server', defaultBaseUrl: 'http://localhost:9931', local: true, protocol: 'openai', keyOptional: true,
+    label: 'llama.cpp server', defaultBaseUrl: `http://${LOCAL_HOST}:9931`, local: true, protocol: 'openai', keyOptional: true,
     samplers: ['temperature', 'top_p', 'top_k', 'min_p', 'repetition_penalty', 'presence_penalty', 'frequency_penalty', 'seed', 'max_tokens', 'stop',
       'dry_multiplier', 'dry_base', 'dry_allowed_length', 'dry_penalty_last_n', 'xtc_probability', 'xtc_threshold', 'mirostat', 'mirostat_tau', 'mirostat_eta'],
     remap: { repetition_penalty: 'repeat_penalty' }, timingsPerToken: true, promptProgress: true, stopMax: 8, prefill: {}, sharedSlots: true
   },
   lmstudio: {
-    label: 'LM Studio', defaultBaseUrl: 'http://localhost:1234/v1', local: true, protocol: 'openai', keyOptional: true,
+    label: 'LM Studio', defaultBaseUrl: `http://${LOCAL_HOST}:1234/v1`, local: true, protocol: 'openai', keyOptional: true,
     samplers: ['temperature', 'top_p', 'top_k', 'min_p', 'repetition_penalty', 'presence_penalty', 'frequency_penalty', 'seed', 'max_tokens', 'stop'],
     remap: { repetition_penalty: 'repeat_penalty' }
   },
   vllm: {
-    label: 'vLLM', defaultBaseUrl: 'http://localhost:8000/v1', local: true, protocol: 'openai', keyOptional: true,
+    label: 'vLLM', defaultBaseUrl: `http://${LOCAL_HOST}:8000/v1`, local: true, protocol: 'openai', keyOptional: true,
     samplers: ['temperature', 'top_p', 'top_k', 'min_p', 'repetition_penalty', 'presence_penalty', 'frequency_penalty', 'seed', 'max_tokens', 'stop'],
     remap: {}, prefill: { body: { continue_final_message: true, add_generation_prompt: false } }
   },
   ollama: {
-    label: 'Ollama', defaultBaseUrl: 'http://localhost:11434', local: true, protocol: 'ollama', keyOptional: true,
+    label: 'Ollama', defaultBaseUrl: `http://${LOCAL_HOST}:11434`, local: true, protocol: 'ollama', keyOptional: true,
     samplers: ['temperature', 'top_p', 'top_k', 'min_p', 'repetition_penalty', 'seed', 'max_tokens', 'stop'],
     remap: { repetition_penalty: 'repeat_penalty', max_tokens: 'num_predict' }, prefill: {}
   },
@@ -92,8 +93,8 @@ export function publicProvider(p) {
 
 export function getProviders() {
   const list = getSetting('providers', null);
-  if (Array.isArray(list) && list.length) return list;
-  const base = getSetting('api_base_url') || 'http://localhost:1234/v1';
+  if (Array.isArray(list) && list.length) return list.map(p => ({ ...p, base_url: hostAddress(p.base_url) }));
+  const base = hostAddress(getSetting('api_base_url') || PROVIDER_TYPES.lmstudio.defaultBaseUrl);
   const key = getSetting('api_key') || '';
   return [{ id: 'legacy', name: 'Default', type: 'lmstudio', base_url: base, api_key: key }];
 }

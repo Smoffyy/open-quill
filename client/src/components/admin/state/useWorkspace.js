@@ -6,12 +6,14 @@ import { t } from '../../../i18n.jsx';
 import { changedKeys, pick } from './history.js';
 
 export const SETTINGS_DEFAULTS = {
+  localHost: 'localhost',
   uploadLimitAdminMb: 8, uploadLimitUserMb: 8, sandboxLimitAdminMb: 1024, sandboxLimitUserMb: 256,
   modelQueue: false,
   webSearchEnabled: false, webSearchEngine: 'searxng', searxngUrl: '', webSearchCount: 5,
   webSearchDomains: '',
   membankEnabled: false, membankHideTools: false,
   budgetUser: 0, budgetAdmin: 0, budgetWarnFraction: 0.8, budgetEnforce: false,
+  messagesPerMinute: 30, messagesPerDay: 0,
   sessionTtlDays: 30, maxSessions: 0,
   voiceMicEnabled: false, voiceCallEnabled: false,
   voiceSttEngine: 'browser', voiceSttUrl: '', voiceSttKey: '', voiceSttModel: 'whisper-1',

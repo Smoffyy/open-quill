@@ -1,7 +1,8 @@
 import { db, now } from '../db.js';
 import { sign, sessionFromRequest, createSession, sessionMaxAgeSeconds } from '../auth.js';
 import { isActive } from '../lib/authz/effective.js';
-import { logAudit, actingAs, clientIp } from '../lib/audit/audit.js';
+import { logAudit, actingAs } from '../lib/audit/audit.js';
+import { clientNetwork } from '../lib/net/clientip.js';
 import { enabledProviders, publicBase } from '../lib/identity/providers.js';
 import { startFlow, readFlow, finishFlow, resolveAccount, withQuery, FLOW_SECONDS } from '../lib/identity/sso.js';
 import { hasTotp, issueChallenge, CHALLENGE_SECONDS } from '../lib/identity/mfa.js';
@@ -11,7 +12,7 @@ import { broadcastAll } from '../lib/ws/index.js';
 import { throttle, rateLimiter } from '../lib/net/ratelimit.js';
 
 const enabledById = (id) => enabledProviders().find(p => p.id === id) || null;
-const starts = throttle(rateLimiter({ windowMs: 60000, max: 30 }), 'Too many attempts. Try again in a few minutes.', (req) => clientIp(req));
+const starts = throttle(rateLimiter({ windowMs: 60000, max: 30 }), 'Too many attempts. Try again in a few minutes.', clientNetwork);
 
 export default function registerSsoRoutes(app) {
   app.post('/api/auth/sso/:id/start', starts, async (req, res) => {

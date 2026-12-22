@@ -54,7 +54,8 @@ export const handlers = {
         live: turn.live || null,
         steers: Array.isArray(turn.steers) ? turn.steers : [],
         status: turn.status || null,
-        promptTokens: turn.promptTokens || 0
+        promptTokens: turn.promptTokens || 0,
+        startedAt: Date.now() - (Number(turn.elapsed) || 0)
       });
       if (turn.ask) ctx.actions.setAsk?.(turn.chatId, turn.ask);
       if (isActive(ctx, turn.chatId) && turn.promptTokens > 0) ctx.meta.setPromptTokens(turn.promptTokens);

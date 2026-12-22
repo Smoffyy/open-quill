@@ -88,7 +88,7 @@ export default [
   },
 
   {
-    files: ['*.mjs', '*.js'],
+    files: ['*.mjs', '*.js', 'docker/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',

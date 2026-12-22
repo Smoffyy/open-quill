@@ -24,10 +24,11 @@ export function unknownToolError(name) {
 }
 
 const HANDLERS = {
-  async bash(chatId, call, { signal } = {}) {
+  async bash(chatId, call, { signal, maxBytes, commands = 'off', userId = '' } = {}) {
+    if (commands === 'off') return { ok: false, error: 'Commands cannot run here.' };
     const t = argInt(call, 'timeout_s', 'timeout');
     const ms = Number.isFinite(t) && t > 0 ? Math.min(t, 600) * 1000 : 60000;
-    try { return await bash(chatId, argText(call, 'cmd', 'command', 'script'), ms, argText(call, 'workdir', 'cwd'), signal); }
+    try { return await bash(chatId, argText(call, 'cmd', 'command', 'script'), ms, argText(call, 'workdir', 'cwd'), signal, { isolated: commands === 'isolated', maxBytes, userId }); }
     finally { forgetSize(chatId); }
   },
 
@@ -128,14 +129,14 @@ const HANDLERS = {
   }
 };
 
-export async function execTool(chatId, call, maxBytes = 0, signal = null) {
+export async function execTool(chatId, call, maxBytes = 0, signal = null, access = {}) {
   try {
     const tool = resolveToolName(call.tool, true);
     const handler = tool && HANDLERS[tool];
     if (!handler) return unknownToolError(call.tool);
     const p = argPath(call);
     if (!p.ok) return { ok: false, error: p.error };
-    return await handler(chatId, call, { rel: p.rel, missing: p.missing, maxBytes, signal });
+    return await handler(chatId, call, { rel: p.rel, missing: p.missing, maxBytes, signal, ...access });
   } catch (e) {
     return { ok: false, error: String(e.message || e) };
   }

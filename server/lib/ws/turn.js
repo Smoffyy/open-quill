@@ -103,6 +103,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   const stopRequested = () => live.stops.has(chat.id);
   const startRow = db.chats.byId(chat.id) || chat;
   if (startRow.gen_params && typeof startRow.gen_params === 'object') model = { ...model, ...startRow.gen_params };
+  if (sandboxOn) await sandbox.refreshBoxes();
   const flags = toolState(chat, model, { sandboxOn, webSearchOn, canAsk: interactive, plan });
   const { toolsOn } = flags;
   const promptOpts = { styleText, callMode, client };

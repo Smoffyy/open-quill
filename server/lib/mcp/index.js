@@ -2,7 +2,7 @@ import * as store from './store.js';
 import { disconnect, shutdownTransports, onListChanged } from './transport.js';
 import { refreshTools } from './tools.js';
 
-export { USER_SERVER_LIMIT, slugify, list, getEnabled, scopeFor, TOOL_MODES, defaultMode, toolMode, setToolModes, byId, create, publicServer, publicTools } from './store.js';
+export { USER_SERVER_LIMIT, slugify, list, getEnabled, scopeFor, TOOL_MODES, defaultMode, toolMode, setToolModes, byId, changesCommand, create, publicServer, publicTools } from './store.js';
 export { failureText, parseEnv, splitArgs, resolveCommand, shellQuote, parseSse, pickResponse, guessUrls } from './transport.js';
 export {
   refreshTools, MCP_NAME_MAX, mcpToolName, resourceToolName, toolSchemas, isMcpTool, toolInfo, toolsText, imagesOf,

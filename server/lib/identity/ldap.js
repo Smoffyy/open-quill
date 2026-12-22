@@ -5,6 +5,7 @@ import { resolveAccount } from './sso.js';
 import { syncExternalGroups } from '../authz/groups.js';
 import { setStatus } from '../authz/accounts.js';
 import { DISABLED } from '../authz/effective.js';
+import { LOCAL_HOST, hostAddress } from '../core/localhost.js';
 
 export const LDAP_PROVIDER = 'ldap';
 const SECURITY = ['ldaps', 'starttls', 'none'];
@@ -36,7 +37,7 @@ const DEFAULTS = {
 
 export function ldapConfig() {
   const stored = getSetting('auth_ldap', null) || {};
-  return { ...DEFAULTS, ...stored, attrs: { ...DEFAULTS.attrs, ...(stored.attrs || {}) } };
+  return { ...DEFAULTS, ...stored, url: hostAddress(stored.url), attrs: { ...DEFAULTS.attrs, ...(stored.attrs || {}) } };
 }
 
 export const ldapEnabled = () => {
@@ -70,7 +71,7 @@ export function firstRdnValue(dn) {
   return out.trim();
 }
 
-const isLoopbackHost = (host) => host === 'localhost' || host === '[::1]' || /^127\./.test(host);
+const isLoopbackHost = (host) => host === 'localhost' || host === LOCAL_HOST || host === '[::1]' || /^127\./.test(host);
 
 export function publicLdap(c = ldapConfig()) {
   return {

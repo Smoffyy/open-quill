@@ -16,7 +16,7 @@ export default function UserMcpSection() {
   const [edit, setEdit] = useState(null);
   const [editError, setEditError] = useState('');
   const [busy, setBusy] = useState('');
-  const [policy, setPolicy] = useState({ allowed: true, hosts: [] });
+  const [policy, setPolicy] = useState({ allowed: true, hosts: [], localHost: 'localhost' });
 
   useEffect(() => {
     let alive = true;
@@ -26,7 +26,7 @@ export default function UserMcpSection() {
         if (!alive) return;
         setServers(d.servers || []);
         setLimit(d.limit || 0);
-        setPolicy({ allowed: d.allowed !== false, hosts: d.hosts || [] });
+        setPolicy({ allowed: d.allowed !== false, hosts: d.hosts || [], localHost: d.localHost });
       } catch {}
       if (alive) setReady(true);
     };
@@ -102,7 +102,7 @@ export default function UserMcpSection() {
               <input value={edit.name} onChange={(e) => setEdit(x => ({ ...x, name: e.target.value }))} placeholder={t("Filesystem")} />
             </div>
             <div className="field"><label>{t("URL")}</label>
-              <input value={edit.url} onChange={(e) => setEdit(x => ({ ...x, url: e.target.value }))} placeholder={t("http://localhost:8931/mcp")} />
+              <input value={edit.url} onChange={(e) => setEdit(x => ({ ...x, url: e.target.value }))} placeholder={`http://${policy.localHost}:8931/mcp`} />
             </div>
             <div className="field"><label htmlFor="mcp-timeout">{t("Timeout (seconds)")}</label>
               <input id="mcp-timeout" type="number" min={0} max={300} className="short-input" value={edit.timeout_s || ''} placeholder="30"

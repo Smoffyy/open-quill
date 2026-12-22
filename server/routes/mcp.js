@@ -4,6 +4,7 @@ import { can } from '../lib/authz/effective.js';
 import { allowedFor } from '../lib/authz/access.js';
 import * as mcp from '../lib/mcp/index.js';
 import { checkMemberUrl, memberPolicy } from '../lib/mcp/net.js';
+import { LOCAL_HOST } from '../lib/core/localhost.js';
 import { rateLimiter, throttle } from '../lib/net/ratelimit.js';
 
 const outbound = throttle(rateLimiter({ windowMs: 60000, max: 30 }), 'Too many connector requests. Wait a minute and try again.');
@@ -27,7 +28,7 @@ export default function registerUserMcpRoutes(app) {
     const policy = memberPolicy();
     const shared = can(req.user, 'tools.mcp') ? workspaceView(req.user) : [];
     const own = can(req.user, 'mcp.connect') ? mcp.list(req.user.id).map(mine) : [];
-    res.json({ servers: [...shared, ...own], limit: mcp.USER_SERVER_LIMIT, allowed: policy.allowed && can(req.user, 'mcp.connect'), hosts: policy.hosts });
+    res.json({ servers: [...shared, ...own], limit: mcp.USER_SERVER_LIMIT, allowed: policy.allowed && can(req.user, 'mcp.connect'), hosts: policy.hosts, localHost: LOCAL_HOST });
   });
 
   app.post('/api/mcp', authMiddleware, requirePermission('mcp.connect'), outbound, async (req, res) => {

@@ -6,6 +6,8 @@ This guide is for teams running Open Quill for a company: how to deploy it secur
 
 Open Quill is one Node.js server. It serves the web app, the API and the live connection from one port, and keeps everything in one folder per database: an encrypted SQLite file (SQLCipher), uploads and Code session workspaces. There is no external database, cache or queue to run.
 
+**Run it with Docker.** We strongly recommend the [Docker install](docker.md) for companies, because it is more secure: the app has no rights on the host, and commands from Code sessions run in a separate, isolated Code box. In an npm install nothing separates a command from the server, so only the owner can run them.
+
 - **Nothing leaves the machine unless you configure it.** Fonts and libraries are bundled. There is no analytics, telemetry or update check. With **Block public internet** on (the default), the server reaches only private addresses. There are two deliberate exceptions: web search, when you turn it on, and the identity providers you configure, which the server reaches only at their own hosts and the endpoints they publish, over `https`.
 - **Secrets are encrypted at rest.** Provider client secrets, the LDAP service password and two-factor secrets are sealed with AES-256-GCM under a key derived from the database key. Recovery codes and SCIM tokens are stored only as keyed hashes. Connection API keys never reach a browser.
 - **Every request is checked on the server.** Permissions, roles, sharing and group availability are enforced per request. Writes from another origin are refused, every response carries strict security headers, and the browser is confined to this origin by a Content Security Policy.
@@ -15,7 +17,8 @@ Open Quill is one Node.js server. It serves the web app, the API and the live co
 
 | Step | Why |
 | --- | --- |
-| Put Open Quill behind a reverse proxy that terminates TLS, and keep `HOST=127.0.0.1` | The server then accepts connections only from the proxy, and cookies are marked `Secure` |
+| Install with [Docker](docker.md), and check that **Overview → System health** shows Code commands as **Isolated** | Members can run code without reaching the server, the database or each other's files |
+| Put Open Quill behind a reverse proxy that terminates TLS, and keep `BIND_ADDRESS=127.0.0.1` (`HOST=127.0.0.1` with npm) | The server then accepts connections only from the proxy, and cookies are marked `Secure` |
 | Have the proxy send `X-Forwarded-Proto: https` and set `TRUST_PROXY=1` | Secure cookies and HSTS, and the real client address in the event log and rate limits |
 | Proxy WebSocket upgrades on `/ws` | Replies stream over the live connection |
 | Set `PUBLIC_URL` to the address people use | Single sign-on redirects and the SCIM base URL are built from it |
@@ -24,7 +27,7 @@ Open Quill is one Node.js server. It serves the web app, the API and the live co
 | Close **Registration** under **Users**, or limit it to your domains | Only people you provision or approve get in |
 | Connect single sign-on, and SCIM or LDAP | See [The recommended setup](provisioning.md#the-recommended-setup) |
 | Set the two-factor policy to **Admins** or **Everyone** | For any password or directory sign-ins that remain |
-| Review **Admin Panel → Quotas** | Session lifetime, devices per person, upload and spend caps |
+| Review **Admin Panel → Quotas** | Session lifetime, devices per person, message limits, upload and spend caps |
 | Review the User baseline and create groups | Decide who may use Code sessions, connectors, web search, sharing and exports |
 | Schedule an event log export into your SIEM | See [Monitoring and audit](#monitoring-and-audit) |
 | Back up the data folder and the key | See [Backups](#backups) |
@@ -64,14 +67,16 @@ Caddy sets the forwarding headers and upgrades WebSockets on its own. With eithe
 
 ## Configuration reference
 
-Identity and security settings in `.env`, besides those in [Building and running](building.md#configure):
+Identity and security settings in `.env`, besides those in [Install with Docker](docker.md#settings) and [Building and running](building.md#configure):
 
 | Variable | Meaning |
 | --- | --- |
 | `PUBLIC_URL` | The public `https` address. Locks the public address in the admin panel |
-| `TRUST_PROXY` | `1` when a proxy sets `X-Forwarded-For` |
+| `TRUST_PROXY` | How many proxies add to `X-Forwarded-For`: `1` for a single proxy. See [Real visitor addresses](public-hosting.md#real-visitor-addresses) |
 | `TRUSTED_ORIGINS` | Extra origins allowed to make changes, only for a proxy that rewrites `Host` |
 | `DB_ENCRYPTION_KEY` | The database key. A 64-character hex value is a raw key; anything else is a passphrase |
+| `DB_ENCRYPTION_KEY_FILE` | A file that holds the database key, such as a Docker secret |
+| `CODE_COMMANDS` | npm installs only: `off` stops everyone, the owner included, from running commands in Code |
 | `TRUSTED_HEADER_*` | Sign-in through a trusted proxy. See [Trusted reverse proxy](sign-in.md#trusted-reverse-proxy) |
 
 Settings that live in the admin panel and apply immediately, without a release: sign-in providers, LDAP, SCIM, the two-factor policy, registration, the User baseline, roles and groups. Security changes should never wait for a release. Everything members see, including which groups may use a model, is staged and published as described in the [Admin guide](admin-guide.md#publishing-changes).
@@ -104,15 +109,17 @@ Events worth alerting on:
 
 ## Backups
 
-Stop the server (or use your file system's snapshots), then copy the data folder: `server/data/` for the default database, `server/data/databases/<name>/` for the others. The copy is encrypted, so keep the database key with it, in a separate place: without the key a backup cannot be opened, and with the key anyone can open it. Test a restore regularly by starting a copy with `OPEN_QUILL_DB` set to its name.
+With Docker, follow [Back up and restore](docker.md#back-up-and-restore). With npm, stop the server (or use your file system's snapshots), then copy the data folder: `server/data/` for the default database, `server/data/databases/<name>/` for the others. The copy is encrypted, so keep the database key with it, in a separate place: without the key a backup cannot be opened, and with the key anyone can open it. Test a restore regularly by starting a copy with `OPEN_QUILL_DB` set to its name.
 
 ## Break-glass recovery
 
 If the owner is locked out (a lost authenticator, a broken identity provider, a forgotten password), run this on the server, with access to the database key:
 
 ```shell
-npm run auth:recover -- --email owner@example.com
+docker compose exec app node server/scripts/auth-recover.js --email owner@example.com
 ```
+
+In an npm install, run `npm run auth:recover -- --email owner@example.com` instead.
 
 It removes the account's two-factor, ends its sessions and prints a temporary password. It uses the database named in `.env`, or `OPEN_QUILL_DB` when set. The recovery is recorded in the event log as `user.recover`. Change the temporary password right after signing in, and set up two-factor again.
 

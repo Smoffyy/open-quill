@@ -2,7 +2,7 @@
 
 Open **Settings** from the profile menu, or with `Ctrl+,`. The search box at the top finds any setting by name.
 
-The left column has three groups: **Settings** (General, Interface, Security, Keybinds, Memory and Usage), **Customize** (Skills and MCP) and **About** (Version).
+The left column has three groups: **Settings** (General, Interface, Security, Keybinds, Memory and Usage), **Customize** (Skills and MCP) and, for admins and owners, **About** (Version).
 
 ## General
 
@@ -137,4 +137,4 @@ Servers listed under **From this workspace** were added by an admin and cannot b
 
 **Version**
 
-The version you are running, its release notes and a link to the changelog. **Copy details** copies the version information for a bug report.
+Admins and owners only. The version you are running, how it was installed, its release notes and a link to the changelog. **Copy details** copies this for a bug report.

@@ -52,7 +52,9 @@ function TwoFactorPolicy({ mfa, save }) {
 
 function Registration({ signup, save }) {
   const [domains, setDomains] = useState('');
+  const [perHour, setPerHour] = useState('');
   useEffect(() => { setDomains((signup?.domains || []).join('\n')); }, [signup?.domains]);
+  useEffect(() => { setPerHour(signup?.perHour ?? ''); }, [signup?.perHour]);
   if (!signup) return null;
   const policy = POLICIES.find(p => p.value === signup.policy) || POLICIES[0];
   return (
@@ -68,6 +70,11 @@ function Registration({ signup, save }) {
           <Area mono rows={3} value={domains} disabled={!signup.editable} aria-label={t('Allowed email domains')}
             onChange={(e) => setDomains(e.target.value)}
             onBlur={() => { if (signup.editable) save({ domains: domains.split(/\s+/).filter(Boolean) }); }} />
+        </Row>
+        <Row label={t('New accounts per hour')} note={t('From one network address, so one person cannot create accounts endlessly. Zero means no limit.')}>
+          <Input type="number" min="0" max="10000" step="1" value={perHour} disabled={!signup.editable} aria-label={t('New accounts per hour')}
+            onChange={(e) => setPerHour(e.target.value)}
+            onBlur={() => { if (signup.editable && Number(perHour) !== signup.perHour) save({ perHour }); }} />
         </Row>
       </Rows>
     </Card>

@@ -2,6 +2,8 @@ import { draftGet } from './draft.js';
 import { DEFAULT_SAFETY_PROMPT } from '../prompt/safety.js';
 import { autoTitleDefault } from '../prompt/autotitle.js';
 import { keyHint } from '../core/secrets.js';
+import { LOCAL_HOST, hostAddress } from '../core/localhost.js';
+import { DEFAULT_PER_MINUTE } from '../members/pace.js';
 
 const domainList = (v) => JSON.stringify([...new Set(
   String(v ?? '').slice(0, 20000)
@@ -34,6 +36,8 @@ export const SETTING_FIELDS = {
   budgetAdmin: { key: 'budget_admin', num: [0, 1e9], def: 0, perm: POLICY },
   budgetWarnFraction: { key: 'budget_warn_fraction', num: [0.1, 0.99], def: 0.8, perm: POLICY },
   budgetEnforce: { key: 'budget_enforce', bool: true, perm: POLICY },
+  messagesPerMinute: { key: 'messages_per_minute', int: [0, 10000], def: DEFAULT_PER_MINUTE, perm: POLICY },
+  messagesPerDay: { key: 'messages_per_day', int: [0, 1000000], def: 0, perm: POLICY },
   sessionTtlDays: { key: 'session_ttl_days', int: [1, 365], def: 30, perm: POLICY },
   maxSessions: { key: 'max_sessions', int: [0, 50], def: 0, perm: POLICY },
   voiceMicEnabled: { key: 'voice_mic_enabled', bool: true, perm: TOOLS },
@@ -100,7 +104,8 @@ export function maskSecrets(values) {
 
 export function adminSettings() {
   return maskSecrets({
-    apiBaseUrl: draftGet('api_base_url'), apiKey: draftGet('api_key'),
+    localHost: LOCAL_HOST,
+    apiBaseUrl: hostAddress(draftGet('api_base_url')), apiKey: draftGet('api_key'),
     uploadLimitAdminMb: Number(draftGet('upload_limit_mb_admin', 8)) || 0,
     uploadLimitUserMb: Number(draftGet('upload_limit_mb_user', 8)) || 0,
     sandboxLimitAdminMb: Number(draftGet('sandbox_limit_mb_admin', 1024)) || 0,
@@ -110,23 +115,25 @@ export function adminSettings() {
     membankHideTools: draftGet('membank_hide_tools', '0') === '1',
     webSearchEnabled: draftGet('web_search_enabled', '0') === '1',
     webSearchEngine: draftGet('web_search_engine', 'searxng'),
-    searxngUrl: draftGet('searxng_url', ''),
+    searxngUrl: hostAddress(draftGet('searxng_url', '')),
     webSearchCount: parseInt(draftGet('web_search_count', '5')) || 5,
     webSearchDomains: (() => { try { const d = JSON.parse(draftGet('web_search_domains', '[]')); return Array.isArray(d) ? d.join('\n') : ''; } catch { return ''; } })(),
     budgetUser: Number(draftGet('budget_user', 0)) || 0,
     budgetAdmin: Number(draftGet('budget_admin', 0)) || 0,
     budgetWarnFraction: Number(draftGet('budget_warn_fraction', 0.8)) || 0.8,
     budgetEnforce: draftGet('budget_enforce', '0') === '1',
+    messagesPerMinute: Number(draftGet('messages_per_minute', DEFAULT_PER_MINUTE)) || 0,
+    messagesPerDay: Number(draftGet('messages_per_day', 0)) || 0,
     sessionTtlDays: Number(draftGet('session_ttl_days', 30)) || 30,
     maxSessions: Number(draftGet('max_sessions', 0)) || 0,
     voiceMicEnabled: draftGet('voice_mic_enabled', '0') === '1',
     voiceCallEnabled: draftGet('voice_call_enabled', '0') === '1',
     voiceSttEngine: draftGet('voice_stt_engine', 'browser'),
-    voiceSttUrl: draftGet('voice_stt_url', ''),
+    voiceSttUrl: hostAddress(draftGet('voice_stt_url', '')),
     voiceSttKey: draftGet('voice_stt_key', ''),
     voiceSttModel: draftGet('voice_stt_model', 'whisper-1'),
     voiceTtsEngine: draftGet('voice_tts_engine', 'browser'),
-    voiceTtsUrl: draftGet('voice_tts_url', ''),
+    voiceTtsUrl: hostAddress(draftGet('voice_tts_url', '')),
     voiceTtsKey: draftGet('voice_tts_key', ''),
     voiceTtsModel: draftGet('voice_tts_model', 'tts-1'),
     voiceTtsVoice: draftGet('voice_tts_voice', 'alloy'),

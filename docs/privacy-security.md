@@ -50,7 +50,7 @@ Open Quill runs entirely on your own hardware. By default nothing is sent anywhe
 - **Web search** is off unless an admin sets it up. Then it reaches only their SearXNG instance and the result pages it reads.
 - **MCP servers** run or connect only where an admin, or you under **Settings → MCP**, pointed them.
 - **Sign-in** with single sign-on or a directory reaches only the identity provider or directory an admin configured.
-- **The sandbox** runs code with the machine's network access, so a script it runs can make its own requests.
+- **Code sessions** run commands without network access when the server was installed with Docker, unless an admin turned internet access on. In an npm install, only the owner can run commands, and those have the machine's own network access.
 
 Requests to public internet addresses are blocked by default. An admin can see every outbound attempt, and allow specific hosts, under **Admin Panel → Network**.
 

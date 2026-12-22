@@ -12,6 +12,8 @@ import { ensureChain, activePath } from '../chats/tree.js';
 import { resolveModel } from '../catalog/models.js';
 import { applyKwargs } from '../catalog/kwargs.js';
 import { budgetStatus } from '../members/budget.js';
+import { messageRefusal } from '../members/pace.js';
+import { screenPrompt, blockedMessage } from '../prompt/safety.js';
 import { runQueued } from '../core/queue.js';
 import { styleTextFor } from '../context/convo.js';
 import { cleanClient, rememberClient } from '../prompt/memberctx.js';
@@ -170,15 +172,19 @@ export function initWs(server) {
         if (!ownsChat(msg.chatId)) return;
         if (msg.skip === true) { live.answerQuestion(msg.chatId, { skipped: true }); return; }
         const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, MAX_ANSWER_CHARS) : '';
-        if (text) live.answerQuestion(msg.chatId, { answer: text });
+        if (!text) return;
+        const { allowed: passes } = await screenPrompt(u, text, msg.modelId);
+        live.answerQuestion(msg.chatId, passes ? { answer: text } : { skipped: true });
         return;
       }
       if (msg.type === 'steer') {
         if (!allowed('chats.create')) return;
         const text = String(msg.text || '').trim().slice(0, MAX_STEER_CHARS);
         const own = msg.chatId === INCOGNITO ? state : (ownsChat(msg.chatId) ? liveState : null);
-        const controller = text && own ? own.aborts.get(msg.chatId) : null;
-        if (!controller || u.prefs?.steering !== true) return;
+        if (!text || !own || u.prefs?.steering !== true) return;
+        if (!(await screenPrompt(u, text, msg.modelId)).allowed) return;
+        const controller = own.aborts.get(msg.chatId);
+        if (!controller) return;
         const list = own.steers.get(msg.chatId) || [];
         if (list.length >= MAX_STEER_NOTES) return;
         list.push(text);
@@ -224,6 +230,10 @@ export function initWs(server) {
         if (chat.ended) return fail(msg.chatId, 'This conversation was ended by the assistant and can no longer be continued.');
         const budget = budgetStatus(u);
         if (budget.enforce && budget.state === 'over') return fail(msg.chatId, 'You have reached your monthly usage budget. It resets at the start of next month.');
+        const tooMany = messageRefusal(u);
+        if (tooMany) return fail(chat.id, tooMany);
+        const verdict = await screenPrompt(u, msg.type === 'chat' || msg.type === 'edit' ? content : db.messages.lastUserText(chat.id), msg.modelId);
+        if (!verdict.allowed) return fail(chat.id, blockedMessage(verdict));
         if (live.activeTurn(chat.id)) return fail(chat.id, 'A reply is already being generated in this chat. Wait for it to finish, or stop it first.');
 
         const sandboxLimit = sandboxCap(u);

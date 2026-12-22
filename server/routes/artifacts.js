@@ -8,8 +8,11 @@ import { workspaceFor } from '../lib/projects/projectfiles.js';
 import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText, freePath } from '../lib/files/workspacefiles.js';
 import { workspaceOfProject } from '../lib/projects/projectfiles.js';
 import { listArtifacts } from '../lib/files/artifacts.js';
+import { turnChanges, undoChanges } from '../lib/files/turnchanges.js';
+import { activePath } from '../lib/chats/tree.js';
 import { activeTurn } from '../lib/ws/live.js';
 import { access } from '../lib/authz/acl.js';
+import { commandAccess } from '../lib/authz/commands.js';
 
 const wsOf = (c) => workspaceFor(c);
 const artOf = (c) => sandbox.artifactKey(c.id);
@@ -26,6 +29,12 @@ function viewChat(req, res) {
   const r = access(req.user, 'chat', req.params.id);
   if (r.error) { res.status(r.status).json({ error: r.error }); return null; }
   return r.resource;
+}
+
+function openWorkspace(req, res) {
+  const c = ownChat(req, res); if (!c) return null;
+  if (sandbox.isBusy(sandbox.wsKey(c))) { res.status(409).json({ error: 'A command is still running in this session. Wait for it to finish.' }); return null; }
+  return c;
 }
 
 const LIBRARY_PAGE = 60;
@@ -143,9 +152,15 @@ export default function registerArtifactRoutes(app) {
   });
 
   app.post('/api/chats/:id/files/save', authMiddleware, requirePermission('code.use'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = openWorkspace(req, res); if (!c) return;
     if (c.mode !== 'code') return res.status(404).json({ error: 'not found' });
     saveToProject(req, res, c, wsOf(c));
+  });
+
+  app.get('/api/code/access', authMiddleware, requirePermission('code.use'), async (req, res) => {
+    await sandbox.refreshBoxes();
+    const commands = commandAccess(req.user);
+    res.json({ commands, internet: commands === 'isolated' && sandbox.boxStatus().internet });
   });
 
   app.get('/api/chats/:id/files', authMiddleware, (req, res) => {
@@ -192,13 +207,13 @@ export default function registerArtifactRoutes(app) {
   });
 
   app.get('/api/chats/:id/file', authMiddleware, (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = openWorkspace(req, res); if (!c) return;
     const r = fileInfo(wsOf(c), String(req.query.path || ''), parseInt(req.query.v), `/api/chats/${c.id}`);
     res.status(r.status).json(r.body);
   });
 
   app.get('/api/chats/:id/download', authMiddleware, (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = openWorkspace(req, res); if (!c) return;
     sendDownload(res, wsOf(c), String(req.query.path || ''), parseInt(req.query.v));
   });
 
@@ -215,8 +230,25 @@ export default function registerArtifactRoutes(app) {
     res.status(r.status).json(r.body);
   });
 
-  app.get('/api/chats/:id/zip', authMiddleware, (req, res) => {
+  app.post('/api/chats/:id/messages/:mid/undo-files', authMiddleware, requirePermission('code.use'), (req, res) => {
     const c = ownChat(req, res); if (!c) return;
+    if (c.mode !== 'code') return res.status(404).json({ error: 'not found' });
+    if (activeTurn(c.id)) return res.status(409).json({ error: BUSY });
+    const last = activePath(c.id).at(-1);
+    if (!last || last.id !== req.params.mid || last.role !== 'assistant') return res.status(409).json({ error: 'Only the changes of the latest reply can be undone.' });
+    const changes = turnChanges(last.content);
+    if (last.files_undone || !changes.reversible) return res.status(400).json({ error: 'The changes of this reply cannot be undone.' });
+    const ws = wsOf(c);
+    const outcome = undoChanges(ws, changes.files);
+    if (outcome === 'changed') return res.status(409).json({ error: 'A file changed after this reply, so its changes cannot be undone.' });
+    if (outcome === 'missing') return res.status(409).json({ error: 'An earlier version of a file is no longer kept, so these changes cannot be undone.' });
+    db.messages.update(last.id, { files_undone: 1 });
+    db.chats.update(c.id, { updated_at: now() });
+    res.json({ files: sandbox.list(ws) });
+  });
+
+  app.get('/api/chats/:id/zip', authMiddleware, (req, res) => {
+    const c = openWorkspace(req, res); if (!c) return;
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${attachName((c.title || 'sandbox').replace(/[^a-zA-Z0-9_-]/g, '_'))}.zip"`);
     res.send(sandbox.zipAll(wsOf(c)));

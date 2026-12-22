@@ -17,7 +17,8 @@ import { consultTargets, consultTargetsText } from '../../tools/consult.js';
 import { sandboxHostText, sandboxWorkspaceText, conversationTiming, pinnedFilesText } from './sections.js';
 import { promptVars, summaryText } from '../context/convo.js';
 import { buildTools } from '../../tools/index.js';
-import { hostEnvInfo } from '../../sandbox.js';
+import { commandEnv } from '../../sandbox.js';
+import { commandAccess } from '../authz/commands.js';
 import { webSearchAvailable } from '../../tools/websearch.js';
 import { codeToolState, codePrompt } from './codeprompt.js';
 import { can } from '../authz/effective.js';
@@ -58,7 +59,7 @@ export function syncAllModels(before, after) {
 export function toolsFor(flags) {
   if (!flags.toolsOn) return [];
   const consultNames = flags.consultOn ? flags.consultWith.map(t => t.display_name || t.internal_name) : [];
-  return buildTools({ ...flags, consultNames, hostEnv: flags.sandboxOn ? hostEnvInfo() : null, readOnly: flags.planMode });
+  return buildTools({ ...flags, consultNames, hostEnv: flags.commandsOn ? commandEnv() : null, readOnly: flags.planMode });
 }
 
 export function toolState(chat, model, { sandboxOn = false, webSearchOn = false, canAsk = false, plan = false } = {}) {
@@ -66,7 +67,7 @@ export function toolState(chat, model, { sandboxOn = false, webSearchOn = false,
   const userId = chat?.user_id || null;
   const user = userId ? db.users.byId(userId) : null;
   const searchOn = webSearchOn && can(user, 'tools.web_search');
-  if (row?.mode === 'code') return codeToolState(row, { webSearchOn: searchOn, canAsk, plan });
+  if (row?.mode === 'code') return codeToolState(row, { webSearchOn: searchOn, canAsk, plan, commandsOn: commandAccess(user) !== 'off' });
   const membankOn = can(user, 'tools.reference_files') && getSetting('membank_enabled', '0') === '1' && referenceFiles.count() > 0;
   const chatSearchOn = can(user, 'tools.chat_search') && !!model.chat_search_allowed && getSetting('chat_search_enabled', '0') === '1';
   const userSkills = userId ? userskills.enabledFor(userId).map(s => ({ name: s.name, description: s.description, content: s.body })) : [];

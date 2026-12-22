@@ -1,6 +1,13 @@
 # Building and running
 
-This page covers installing Open Quill from source or from a release, configuring it, building the client, running it and updating it. For every npm script, see [Commands](commands.md).
+This page covers installing Open Quill with npm, from source or from a release: configuring it, building the client, running it and updating it. For every npm script, see [Commands](commands.md).
+
+There are two ways to run Open Quill. Both are the same app with the same features.
+
+- **npm**, on this page: lighter, and a good fit for one person on their own computer and for development.
+- **[Docker](docker.md)**: one command to install and update, and recommended whenever several people use the server.
+
+The main difference is [Code sessions](artifacts-sandbox.md#code-mode). With npm, commands run directly on the machine, so only the owner can run them and everyone else can only create and edit files. With Docker, commands run in an isolated box, so everyone allowed to use Code can run them. [Docker or npm](docker.md#docker-or-npm) compares the two in full.
 
 ## Requirements
 
@@ -72,7 +79,9 @@ The server reads a `.env` file in the project root. If there is none, it creates
 | `PORT` | `3001` | The port the server listens on |
 | `HOST` | `127.0.0.1` | The network address to listen on. Set `0.0.0.0` so other devices on your network can connect |
 | `DB_ENCRYPTION_KEY` | empty | One key for every database. Empty means each database uses its own key, stored beside its data |
-| `TRUST_PROXY` | off | Set to `1` only when a reverse proxy sets `X-Forwarded-For`. Otherwise the header can be forged |
+| `DB_ENCRYPTION_KEY_FILE` | empty | A file to read the database key from, instead of `DB_ENCRYPTION_KEY` |
+| `CODE_COMMANDS` | owner | Set to `off` so nobody can run commands in Code, the owner included |
+| `TRUST_PROXY` | off | How many reverse proxies add to `X-Forwarded-For`, so `1` for a single proxy. Leave it off without one, or the header can be forged |
 | `TRUSTED_ORIGINS` | empty | Extra origins allowed to make changes, comma separated. Only needed when a proxy rewrites the `Host` header and the browser is old |
 | `PUBLIC_URL` | empty | The `https` address people reach the server at. Single sign-on and SCIM build their addresses from it. See [Sign-in methods](sign-in.md#the-public-address) |
 | `TRUSTED_HEADER_*` | off | Sign-in through an authenticating reverse proxy. See [Trusted reverse proxy](sign-in.md#trusted-reverse-proxy) |
@@ -86,6 +95,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
 A 64-character hex value is used as a raw key. Any other text is used as a passphrase.
+
+`CODE_RUNNER_DIR`, `CODE_WORKSPACES`, `LOCALHOST_ADDRESS`, `OPEN_QUILL_ENV_FILE` and `OPEN_QUILL_INSTALL` are set by the Docker images. Leave them empty in an npm install.
 
 For a company deployment behind HTTPS, with single sign-on and provisioning, follow [Enterprise deployment](enterprise.md).
 
@@ -125,9 +136,9 @@ Work goes into `dev` through pull requests. A release is cut by merging `dev` in
 
 1. Add a `## [28.4.0] - TBD` section at the top of `CHANGELOG.md`, with a bare version number. This heading is the only place the version is written.
 2. Run `npm run release:sync`, which copies it into the root, `server/` and `client/` `package.json` files and their lockfiles.
-3. For a new major only, add a `release/<major>/` folder, such as `release/29/`, with `release.json` (`{ "codename": "..." }`) and `notes.md`. Minor and patch releases reuse the folder of their major.
+3. For a new major only, change the default version in `compose.yaml` and add a `release/<major>/` folder, such as `release/29/`, with `release.json` (`{ "codename": "..." }`) and `notes.md`. Minor and patch releases reuse the folder of their major.
 4. When it ships, replace `TBD` with the date (`2026-12-20`), which the Version panel shows as the Released date. Run `npm run check:release`, and add `-- --final` before merging into `main`, which also requires the date.
 5. Open a pull request into `main`. The version guard fails unless the version is newer than `main`.
-6. When it merges, the Release workflow drafts a GitHub release with the zipped app and the changelog section. Publish the draft, which creates the tag.
+6. When it merges, the Release workflow drafts a GitHub release with the zipped app, `compose.yaml` and the changelog section. Publish the draft, which creates the tag. Publishing also builds the Docker images and pushes them to the GitHub Container Registry.
 
 Do not create tags by hand. The tag guard rejects tags with a `v` prefix.

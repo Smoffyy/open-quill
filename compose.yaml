@@ -1,0 +1,71 @@
+name: open-quill
+
+services:
+  app:
+    image: ghcr.io/smoffyy/open-quill:${OPEN_QUILL_VERSION:-29}
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3001}:3001"
+    environment:
+      DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:-}
+      DB_ENCRYPTION_KEY_FILE: ${DB_ENCRYPTION_KEY_FILE:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      OPEN_QUILL_SETUP_TOKEN: ${OPEN_QUILL_SETUP_TOKEN:-}
+      TRUSTED_HEADER_AUTH: ${TRUSTED_HEADER_AUTH:-}
+      TRUSTED_HEADER_PROXIES: ${TRUSTED_HEADER_PROXIES:-}
+      TRUSTED_HEADER_SECRET: ${TRUSTED_HEADER_SECRET:-}
+      TRUSTED_HEADER_EMAIL: ${TRUSTED_HEADER_EMAIL:-}
+      TRUSTED_HEADER_NAME: ${TRUSTED_HEADER_NAME:-}
+      TRUSTED_HEADER_GROUPS: ${TRUSTED_HEADER_GROUPS:-}
+      TRUSTED_HEADER_PROVISION: ${TRUSTED_HEADER_PROVISION:-}
+      TRUSTED_HEADER_LINK: ${TRUSTED_HEADER_LINK:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - data:/app/server/data
+      - workspaces:/workspaces
+      - code:/run/open-quill
+    read_only: true
+    tmpfs:
+      - /tmp:exec,size=1g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  code:
+    image: ghcr.io/smoffyy/open-quill-code:${OPEN_QUILL_VERSION:-29}
+    init: true
+    restart: unless-stopped
+    network_mode: ${CODE_NETWORK:-none}
+    deploy:
+      replicas: ${CODE_BOXES:-4}
+    volumes:
+      - workspaces:/workspaces
+      - code:/run/open-quill
+    read_only: true
+    tmpfs:
+      - /tmp:exec,size=1g,mode=1777
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - NET_ADMIN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${CODE_MEMORY:-2g}
+    memswap_limit: ${CODE_MEMORY:-2g}
+    cpus: ${CODE_CPUS:-1}
+    pids_limit: 512
+
+volumes:
+  data:
+  workspaces:
+  code:

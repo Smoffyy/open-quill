@@ -14,8 +14,10 @@ const HEX_KEY = /^[0-9a-fA-F]{64}$/;
 const BUSY_TIMEOUT_MS = 5000;
 
 function loadKey() {
-  const env = process.env.DB_ENCRYPTION_KEY;
+  const file = String(process.env.DB_ENCRYPTION_KEY_FILE || '').trim();
+  const env = file ? fs.readFileSync(file, 'utf8') : process.env.DB_ENCRYPTION_KEY;
   if (env && env.trim()) return env.trim();
+  if (file) throw new Error(`[db] ${file} is empty. DB_ENCRYPTION_KEY_FILE must name a file that holds the database key.`);
   try {
     const k = fs.readFileSync(KEYFILE, 'utf8').trim();
     if (k) return k;

@@ -88,9 +88,9 @@ export const NAV = [
       find: tk('egress privacy offline local only allowlist firewall'),
       index: [tk('Block public internet'), tk('Host allowlist'), tk('Connection log')] },
     { id: 'quotas', label: tk('Quotas'), Icon: Gear, title: tk('Quotas'),
-      blurb: tk('Upload ceilings, sandbox storage, request queueing, spend caps, and automatic chat titles.'),
-      find: tk('limits budgets caps uploads sandbox queue sessions chat titles auto-title'),
-      index: [tk('Attachments'), tk('Sandbox storage'), tk('Scheduling'), tk('Spend caps'), tk('Sessions'), tk('Chat titles')] }
+      blurb: tk('Upload ceilings, sandbox storage, message limits, spend caps, request queueing, and automatic chat titles.'),
+      find: tk('limits budgets caps uploads sandbox queue sessions messages rate limit spam chat titles auto-title'),
+      index: [tk('Attachments'), tk('Sandbox storage'), tk('Scheduling'), tk('Spend caps'), tk('Message limits'), tk('Sessions'), tk('Chat titles')] }
   ] },
   { group: tk('Quality'), items: [
     { id: 'evaluations', label: tk('Evaluations'), Icon: Flask, title: tk('Evaluations'),

@@ -1,7 +1,9 @@
 import { db, getSetting } from '../db.js';
-import { oneShot, oneShotFull } from './oneshot.js';
+import { oneShotFull } from './oneshot.js';
 import { canPrefill } from './stream.js';
 import { stripRecords } from '../lib/context/records.js';
+
+const TITLE_TOKENS = 1000;
 
 export function resolveTitleModel(chattingModel) {
   if (getSetting('auto_title_model_mode', 'current') !== 'specific') return chattingModel;
@@ -18,11 +20,11 @@ export function stripThink(model, raw) {
 
 export async function generateTitle(model, userText, assistantText) {
   try {
-    let raw = await oneShot(model, [
+    let raw = await oneShotAnswer(model, [
       { role: 'system', content: 'Generate a short 2-5 word title for this conversation. Respond with ONLY a single JSON object in exactly this format and nothing else: {"title": "your concise title here"}. No markdown, no code fences, no commentary. The title must be plain text with no surrounding quotes or trailing punctuation.' },
       { role: 'user', content: `User: ${userText}\nAssistant: ${assistantText}`.slice(0, 1500) }
-    ]);
-    raw = stripThink(model, raw).replace(/```(?:json)?/gi, '').trim();
+    ], { maxTokens: canPrefill(model) ? TITLE_TOKENS : 0 });
+    raw = raw.replace(/```(?:json)?/gi, '').trim();
     let t = '';
     const match = raw.match(/\{[\s\S]*?\}/);
     if (match) { try { const parsed = JSON.parse(match[0]); if (parsed && typeof parsed.title === 'string') t = parsed.title; } catch {} }

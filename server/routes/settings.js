@@ -1,42 +1,21 @@
-import { db, uid, getSetting, setSetting } from '../db.js';
+import { db, uid, setSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission, requireAnyPermission, DENIED } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
-import { oneShot } from '../llm/index.js';
 import { PROVIDER_TYPES, getProviders, typesForClient, isProviderType, publicProvider } from '../lib/catalog/providers.js';
 import { llamaEngine } from '../lib/catalog/llamacpp.js';
 import { logAudit } from '../lib/audit/audit.js';
 import { draftGet, draftSet } from '../lib/releases/draft.js';
-import { DEFAULT_SAFETY_PROMPT, SAFETY_REASON_SUFFIX, resolveSafetyModel, parseSafetyVerdict } from '../lib/prompt/safety.js';
+import { screenPrompt } from '../lib/prompt/safety.js';
+import { modelCalls } from '../lib/members/pace.js';
 import { draftFeatures, syncAllModels } from '../lib/prompt/systemprompt.js';
 import { SETTING_FIELDS, coerceSetting, adminSettings } from '../lib/releases/settingfields.js';
 import { staged } from '../lib/releases/releases.js';
 
 export default function registerSettingsRoutes(app) {
-  app.post('/api/safety-check', authMiddleware, requirePermission('chats.create'), async (req, res) => {
-    if (getSetting('safety_enabled', '0') !== '1') return res.json({ allowed: true });
-    const text = String(req.body?.text || '').slice(0, 32000);
-    if (!text.trim()) return res.json({ allowed: true });
-    const model = resolveSafetyModel(String(req.body?.modelId || ''), req.user);
-    if (!model) return res.json({ allowed: true });
-    let sys = getSetting('safety_prompt', DEFAULT_SAFETY_PROMPT) || DEFAULT_SAFETY_PROMPT;
-    const wantReason = getSetting('safety_reason_enabled', '0') === '1';
-    if (wantReason) sys = sys.replace(/\s+$/, '') + '\n' + SAFETY_REASON_SUFFIX;
-    try {
-      const raw = await oneShot(model, [{ role: 'system', content: sys }, { role: 'user', content: text }]);
-      if (!raw) return res.json({ allowed: true });
-      const r = parseSafetyVerdict(model, raw);
-      if (r.allowed) return res.json({ allowed: true });
-      try {
-        db.feedback.insert({
-          id: uid(), ts: Date.now(), user_id: req.user.id, kind: 'safety',
-          model_id: model.id || null, snippet: text.slice(0, 400), comment: r.reason || '', rating: 0
-        });
-      } catch {}
-      res.json({ allowed: false, reason: wantReason ? r.reason : '' });
-    } catch {
-      res.json({ allowed: true });
-    }
+  app.post('/api/safety-check', authMiddleware, requirePermission('chats.create'), modelCalls, async (req, res) => {
+    const verdict = await screenPrompt(req.user, req.body?.text, req.body?.modelId);
+    res.json(verdict.allowed ? { allowed: true } : verdict);
   });
 
   app.get('/api/admin/settings', authMiddleware, requirePermission('admin.panel'), (req, res) => res.json(adminSettings()));

@@ -24,7 +24,6 @@ Inside a project you get:
 - **Knowledge**: documents for the assistant to work from. Upload files or folders, drag them in, or create and edit text files in place. Every chat in the project can search and read them, PDFs and Office documents included, and says which document it used. Only you change them. A bar shows how much of the storage is used, and **Download all** saves everything as a zip.
 - **Notes**: a shared document every chat in the project reads. The assistant adds decisions, facts and open questions here as you work, so a new chat knows what earlier ones settled, and you can edit the notes yourself.
 - **Earlier chats**: the assistant can search the project's other chats and read one when you refer back to it.
-- **Code**: when a project turns into building something, the **+** on this card starts a Code session with a copy of the project's files, where the assistant can edit and run them. The project itself is not changed. The sessions started from the project are listed on the card, and each one shows the project's name in its top bar. **Add to project** on a file in the session copies it back into the project's knowledge.
 - A composer for starting a new chat in the project, and the list of chats already in it.
 
 Move a chat in or out with **Add to project** in its menu or in the composer's **+** menu. Deleting a project deletes its knowledge and notes but keeps its chats.

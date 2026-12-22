@@ -11,7 +11,7 @@ import { classifyToolError } from '../lib/audit/toolstats.js';
 import { sanitizeDocsConfig, readDocsConfig, sanitizePairs, sanitizeCards, sanitizeStrList, DOCS_DEFAULTS, docsVars } from '../lib/catalog/modeldocs.js';
 import { parseParamCount, formatParamCount, modelSize, sizeLabel } from '../lib/shared/modelsize.js';
 import { parseSkillFile, buildSkillFile, normalizeName, validate } from '../lib/skills/skillfile.js';
-import { cutOffError } from '../tools/calls.js';
+import { cleanCall, cutOffError } from '../tools/calls.js';
 import { makeToolTextFilter, makeEmitter } from '../llm/emitter.js';
 import { trimInTurn } from '../lib/context/convo.js';
 import { scanTools } from '../lib/shared/toolproto.js';
@@ -50,6 +50,13 @@ import { bash } from '../sandbox/shell.js';
 import { wireToolCalls, normalizeMessages } from '../llm/wire.js';
 import { unzipBuffer, zipBuffer } from '../sandbox/zip.js';
 import * as sandboxFiles from '../sandbox/files.js';
+import { versionOf, readVersion } from '../sandbox/meta.js';
+import { resolveSafe, dirFor } from '../sandbox/paths.js';
+import { lockWorkspace, unlockWorkspace, isBusy } from '../sandbox/lock.js';
+import { createCapture, posixScript, FLOOD_BYTES } from '../sandbox/capture.js';
+import { changesCommand } from '../lib/mcp/index.js';
+import { turnChanges, undoChanges } from '../lib/files/turnchanges.js';
+import { encodeRecord } from '../lib/context/records.js';
 import { mcpToolName, MCP_NAME_MAX } from '../lib/mcp/index.js';
 import { normalizeSchedule, nextRun, isDue } from '../lib/tasks/tasks.js';
 import { changelogEntries, latestEntry, entryFor } from '../lib/core/changelog.js';
@@ -1100,7 +1107,7 @@ const SBOX = 'oq-test-sandbox';
 
 async function sbox(call) {
   const { execTool } = await import('../sandbox.js');
-  return execTool(SBOX, call);
+  return execTool(SBOX, call, 0, null, { commands: 'direct' });
 }
 async function sboxReset() {
   const { remove } = await import('../sandbox.js');
@@ -1695,6 +1702,43 @@ test('parseManifest keeps the known fields and warns about the rest', () => {
   const m = parseManifest('{"codename":"Cascade"}', (w) => warns.push(w));
   assert.deepEqual(m, { codename: 'Cascade' });
   assert.deepEqual(warns, []);
+});
+
+test('a visitor cannot choose the address the server believes', async () => {
+  const { clientIp, networkOf, proxyCount } = await import('../lib/net/clientip.js');
+  const from = (forwarded, proxies, peer = '172.18.0.1') => clientIp({ headers: forwarded ? { 'x-forwarded-for': forwarded } : {}, socket: { remoteAddress: peer } }, proxies);
+  assert.equal(from('6.6.6.6', 0), '172.18.0.1', 'without a proxy the header is ignored');
+  assert.equal(from('203.0.113.7', 1), '203.0.113.7');
+  assert.equal(from('6.6.6.6, 203.0.113.7', 1), '203.0.113.7', 'an address the visitor sent along comes before the real one');
+  assert.equal(from('6.6.6.6, 203.0.113.7, 198.51.100.2', 2), '203.0.113.7', 'a load balancer in front of a proxy');
+  assert.equal(from('203.0.113.7', 2), '203.0.113.7');
+  assert.equal(from('', 1), '172.18.0.1');
+  assert.equal(from('6.6.6.6, 203.0.113.7:51234', 1), '203.0.113.7', 'a port does not make a new visitor');
+  assert.equal(from('[2001:db8::1]:443', 1), '2001:db8::1');
+  assert.equal(from('', 0, '::ffff:127.0.0.1'), '127.0.0.1');
+  assert.equal(clientIp({}, 1), '');
+  assert.deepEqual(['1', 'true', 'on', '2', '', 'off', '0', '-1', 'x'].map(proxyCount), [1, 1, 1, 2, 0, 0, 0, 0, 0]);
+  assert.equal(networkOf('203.0.113.7'), '203.0.113.7');
+  assert.equal(networkOf('2001:DB8:1:2:3:4:5:6'), networkOf('2001:db8:1:2::9'), 'one home or server has a whole IPv6 block');
+  assert.notEqual(networkOf('2001:db8:1:2::9'), networkOf('2001:db8:1:3::9'));
+  assert.equal(networkOf('fe80::1%eth0'), 'fe80:0:0:0::/64');
+});
+
+test('a Docker install reaches services on its host when an address says localhost', async () => {
+  const { hostAddress } = await import('../lib/core/localhost.js');
+  const inDocker = (url) => hostAddress(url, 'host.docker.internal');
+  assert.equal(inDocker('http://localhost:9931'), 'http://host.docker.internal:9931');
+  assert.equal(inDocker('http://127.0.0.1:1234/v1'), 'http://host.docker.internal:1234/v1');
+  assert.equal(inDocker('HTTPS://LOCALHOST/mcp?x=localhost'), 'HTTPS://host.docker.internal/mcp?x=localhost');
+  assert.equal(inDocker('http://[::1]:8888/'), 'http://host.docker.internal:8888/');
+  assert.equal(inDocker('http://0.0.0.0:11434'), 'http://host.docker.internal:11434');
+  assert.equal(inDocker('http://me:pw@localhost:8000/v1'), 'http://me:pw@host.docker.internal:8000/v1');
+  assert.equal(inDocker('ldap://localhost'), 'ldap://host.docker.internal');
+  for (const url of ['http://localhost.example.com', 'http://notlocalhost:1', 'http://192.168.1.5:9931', 'https://api.openai.com/v1', 'http://example.com/localhost', '']) {
+    assert.equal(inDocker(url), url);
+  }
+  assert.equal(inDocker(undefined), '');
+  assert.equal(hostAddress('http://127.0.0.1:9931'), 'http://127.0.0.1:9931', 'an npm install changes nothing');
 });
 
 test('parseManifest names a misspelled field instead of rendering a blank panel', () => {
@@ -2295,6 +2339,147 @@ test('extractZip: an ordinary archive still extracts whole', async () => {
     assert.equal(r.deps, 1, 'the dependency file was written but hidden');
     assert.equal(sandboxFiles.readText(chatId, 'a.txt'), 'hello');
     assert.equal(sandboxFiles.readText(chatId, 'node_modules/dep/i.js'), 'dep');
+  } finally {
+    sandboxFiles.remove(chatId);
+  }
+});
+
+test('an edit made outside the file tools is kept as its own version before the next write', () => {
+  const chatId = 'outside-' + Date.now();
+  try {
+    sandboxFiles.createFile(chatId, 'a.txt', 'one');
+    fs.writeFileSync(resolveSafe(chatId, 'a.txt'), 'two', 'utf8');
+    const r = sandboxFiles.createFile(chatId, 'a.txt', 'three');
+    assert.equal(r.v, 3);
+    assert.equal(r.created, false);
+    assert.equal(readVersion(chatId, 'a.txt', 2), 'two');
+    fs.writeFileSync(resolveSafe(chatId, 'made-by-command.txt'), 'x\ny', 'utf8');
+    assert.equal(sandboxFiles.strReplace(chatId, 'made-by-command.txt', 'x', 'z').v, 2);
+    assert.equal(readVersion(chatId, 'made-by-command.txt', 1), 'x\ny');
+  } finally {
+    sandboxFiles.remove(chatId);
+  }
+});
+
+test('a command runs only when the caller says it may', async () => {
+  const chatId = 'nocommands-' + Date.now();
+  try {
+    for (const tool of ['bash', 'run', 'shell']) {
+      const r = await execTool(chatId, { tool, cmd: 'echo hi', commands: 'direct' });
+      assert.deepEqual([r.ok, r.error], [false, 'Commands cannot run here.'], tool);
+    }
+    assert.equal((await execTool(chatId, { tool: 'create_file', path: 'a.txt', content: 'x' })).ok, true, 'files still work');
+    assert.match((await execTool(chatId, { tool: 'bash', cmd: 'echo hi' }, 0, null, { commands: 'direct' })).output, /hi/);
+  } finally {
+    sandboxFiles.remove(chatId);
+  }
+});
+
+test('a link inside a workspace never opens something outside it', (t) => {
+  const chatId = 'links-' + Date.now();
+  const secret = path.join(path.dirname(dirFor(chatId)), 'secret-' + Date.now());
+  fs.mkdirSync(secret, { recursive: true });
+  fs.writeFileSync(path.join(secret, 'key.txt'), 'top secret');
+  try {
+    sandboxFiles.createFile(chatId, 'inside.txt', 'mine');
+    const root = dirFor(chatId);
+    try {
+      fs.symlinkSync(secret, path.join(root, 'out'), 'junction');
+      if (process.platform !== 'win32') {
+        fs.symlinkSync(path.join(secret, 'key.txt'), path.join(root, 'key.txt'));
+        fs.symlinkSync('inside.txt', path.join(root, 'ok.txt'));
+        fs.symlinkSync('/nowhere/at/all', path.join(root, 'dangling.txt'));
+      }
+    } catch (e) { t.skip('links cannot be made here: ' + e.code); return; }
+    const outside = process.platform === 'win32' ? ['out/key.txt', 'out/new.txt'] : ['out/key.txt', 'out/new.txt', 'key.txt', 'dangling.txt'];
+    for (const p of outside) {
+      assert.throws(() => sandboxFiles.readBuffer(chatId, p), /link to somewhere outside/, p);
+      assert.throws(() => sandboxFiles.createFile(chatId, p, 'x'), /link to somewhere outside/, p);
+      assert.throws(() => sandboxFiles.view(chatId, p), /link to somewhere outside/, p);
+    }
+    const listed = sandboxFiles.list(chatId, { all: true }).map(f => f.path);
+    assert.deepEqual(listed, process.platform === 'win32' ? ['inside.txt'] : ['inside.txt', 'ok.txt']);
+    assert.ok(!sandboxFiles.zipAll(chatId).includes('top secret'), 'a download never carries it');
+    assert.equal(sandboxFiles.deleteFile(chatId, 'out').ok, true, 'the link itself can be removed');
+    assert.equal(fs.readFileSync(path.join(secret, 'key.txt'), 'utf8'), 'top secret', 'and what it pointed at is untouched');
+  } finally {
+    sandboxFiles.remove(chatId);
+    fs.rmSync(secret, { recursive: true, force: true });
+  }
+});
+
+test('a workspace is closed to the app while a command runs in it', () => {
+  const chatId = 'locked-' + Date.now();
+  try {
+    sandboxFiles.createFile(chatId, 'a.txt', 'x');
+    const before = sandboxFiles.list(chatId);
+    lockWorkspace(chatId, before);
+    assert.equal(isBusy(chatId), true);
+    assert.throws(() => lockWorkspace(chatId, []), /still running/);
+    assert.throws(() => sandboxFiles.readBuffer(chatId, 'a.txt'), /still running/);
+    assert.throws(() => sandboxFiles.createFile(chatId, 'b.txt', 'y'), /still running/);
+    assert.deepEqual(sandboxFiles.list(chatId), before, 'the listing is the one from before the command');
+    sandboxFiles.remove(chatId);
+    assert.equal(fs.existsSync(dirFor(chatId)), true, 'deleting waits for the command');
+    unlockWorkspace(chatId);
+    assert.equal(fs.existsSync(dirFor(chatId)), false);
+  } finally {
+    unlockWorkspace(chatId);
+    sandboxFiles.remove(chatId);
+  }
+});
+
+test('command output keeps its start and end and stops a flood', () => {
+  let floods = 0;
+  const c = createCapture(() => { floods++; });
+  c.push('out', Buffer.from('start'));
+  c.push('err', Buffer.from('oops'));
+  assert.deepEqual(c.read(), { transcript: 'startoops', stderr: 'oops' });
+  c.push('out', Buffer.alloc(FLOOD_BYTES, 'x'));
+  c.push('out', Buffer.from('ignored'));
+  assert.equal(floods, 1);
+  const { transcript } = c.read();
+  assert.ok(transcript.startsWith('startoops') && transcript.length < 30000);
+  assert.match(posixScript("/w/it's", 'ls', { cpuSeconds: 5 }), /cd '\/w\/it'\\''s' \|\| exit 1/);
+});
+
+test('changing what an MCP server runs is told apart from everything else', () => {
+  assert.equal(changesCommand({ name: 'x', command: 'npx thing' }), true, 'a new server runs a command unless it says http');
+  assert.equal(changesCommand({ name: 'x', transport: 'http', url: 'http://localhost:1/mcp' }), false);
+  assert.equal(changesCommand({}), true);
+});
+
+test('a saved call keeps the text it wrote, up to a limit', () => {
+  assert.deepEqual(cleanCall({ tool: 'str_replace', path: 'a.js', old_str: 'x', new_str: 'y' }), { tool: 'str_replace', path: 'a.js', old_str: 'x', new_str: 'y' });
+  const long = cleanCall({ tool: 'create_file', path: 'a.js', content: 'z'.repeat(9000) });
+  assert.equal(long.content.length, 6000);
+  assert.equal(long.clipped, true);
+  assert.equal(cleanCall({ tool: 'view', path: 'a.js', content: 'ignored' }).content, undefined);
+});
+
+test('undoing a reply deletes what it created and restores what it edited', () => {
+  const chatId = 'undo-' + Date.now();
+  const run = (tool, path, r) => encodeRecord({ call: { tool, path }, result: r });
+  try {
+    sandboxFiles.createFile(chatId, 'kept.txt', 'before');
+    const content = run('create_file', 'new.txt', sandboxFiles.createFile(chatId, 'new.txt', 'fresh'))
+      + run('str_replace', 'kept.txt', sandboxFiles.strReplace(chatId, 'kept.txt', 'before', 'middle'))
+      + run('str_replace', 'kept.txt', sandboxFiles.strReplace(chatId, 'kept.txt', 'middle', 'after'));
+    const { files, reversible } = turnChanges(content);
+    assert.equal(reversible, true);
+    assert.deepEqual(files, [
+      { path: 'new.txt', created: true, before: 0, after: 1 },
+      { path: 'kept.txt', created: false, before: 1, after: 3 }
+    ]);
+    sandboxFiles.createFile(chatId, 'kept.txt', 'edited by hand');
+    assert.equal(undoChanges(chatId, files), 'changed');
+    assert.equal(sandboxFiles.readText(chatId, 'new.txt'), 'fresh', 'a refused undo touches nothing');
+    const now = files.map(f => (f.path === 'kept.txt' ? { ...f, after: versionOf(chatId, 'kept.txt') } : f));
+    assert.equal(undoChanges(chatId, now), 'undone');
+    assert.equal(sandboxFiles.readText(chatId, 'kept.txt'), 'before');
+    assert.deepEqual(sandboxFiles.list(chatId).map(f => f.path), ['kept.txt']);
+    assert.equal(turnChanges(content + run('delete_file', 'x', { ok: true })).reversible, false);
+    assert.equal(turnChanges('no tools here').reversible, false);
   } finally {
     sandboxFiles.remove(chatId);
   }

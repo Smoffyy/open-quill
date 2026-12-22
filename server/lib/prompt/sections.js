@@ -33,7 +33,7 @@ function workspaceStateSection(ws, files) {
 }
 
 export function sandboxHostText() {
-  const env = sandbox.hostEnvInfo();
+  const env = sandbox.commandEnv();
   const L = [];
   L.push(`- Operating system: **${env.osName}** (${env.arch}). Shell used by \`bash\`: \`${env.shellName}\`.`);
   if (env.probed) {
@@ -48,6 +48,13 @@ export function sandboxHostText() {
     if (env.pythonCmd && env.pythonCmd !== 'python3') L.push(`- The Python command here is \`${env.pythonCmd}\`. \`python3\` does NOT exist on this host.`);
     if (!env.pythonCmd) L.push('- Python is NOT installed here. Do not write `python`, `python3` or `pip` commands.');
     if (!env.runtimes.node) L.push('- Node.js is NOT installed here. Do not write `node` or `npm` commands.');
+  }
+  if (env.isolated) {
+    L.push(env.internet
+      ? '- Commands run in an isolated box that can reach the public internet but not private networks, this server or other machines near it.'
+      : '- **Commands run in an isolated box with no network access.** Package installs, downloads and `git clone` cannot work, so do not try them. Use what is installed and the standard library, and tell the user if a task needs a package that is missing.');
+    L.push('- Every process ends when its command ends, background processes included. To try a server, start it, call it and stop it in one command.');
+    L.push('- Programs and packages can only be installed inside the workspace. There is no root access.');
   }
   if (!env.unix) {
     L.push('- This is **cmd.exe on Windows, not a Unix shell.** `find`, `sort` and `more` exist but are the Windows commands with different syntax, not the Unix ones.');

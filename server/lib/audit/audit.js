@@ -1,16 +1,7 @@
 import { db, uid, now } from '../../db.js';
+import { clientIp } from '../net/clientip.js';
 
 const AUDIT_RETENTION_MS = 120 * 24 * 60 * 60 * 1000;
-
-const TRUST_PROXY = /^(1|true|yes|on)$/i.test(String(process.env.TRUST_PROXY || ''));
-
-export function clientIp(req) {
-  if (TRUST_PROXY) {
-    const fwd = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-    if (fwd) return fwd.slice(0, 64);
-  }
-  return String(req?.socket?.remoteAddress || '').trim().slice(0, 64);
-}
 
 export const actingAs = (req, user) => ({ user, headers: req.headers, socket: req.socket });
 

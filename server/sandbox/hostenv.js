@@ -160,8 +160,7 @@ export function probeHostEnv() {
   return ENV_CACHE;
 }
 
-export function missingCommandHint() {
-  const env = hostEnvInfo();
+export function missingCommandHint(env = hostEnvInfo()) {
   const have = env.interpreters.length ? env.interpreters.map(i => i.name).join(', ') : 'none';
   const parts = [`that program is not installed on this host (${env.osName}, ${env.shellName}).`];
   if (env.probed) parts.push(`Commands available here: ${have}.`);

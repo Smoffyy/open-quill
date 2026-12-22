@@ -96,6 +96,10 @@
 :root[data-layout="card"] .active-composer .composer .model-select { grid-row: 4; grid-column: 5; justify-self: end; }
 :root[data-layout="card"] .active-composer .composer .chat-ring { grid-row: 4; grid-column: 6; justify-self: end; width: 24px; height: 24px; border-radius: 6px; }
 :root[data-layout="card"] .active-composer .composer .model-trigger { height: 24px; padding: 0 6px; border-radius: 6px; }
+:root[data-layout="card"] .active-composer .cx-dock .composer { grid-template-columns: auto 24px 20px 1fr auto auto 24px; }
+:root[data-layout="card"] .active-composer .cx-dock .composer textarea { grid-column: 1 / 7; }
+:root[data-layout="card"] .active-composer .cx-dock .composer .send, :root[data-layout="card"] .active-composer .cx-dock .composer .chat-ring { grid-column: 7; }
+:root[data-layout="card"] .active-composer .cx-dock .composer .cx-mode { grid-row: 4; grid-column: 6; }
 :root[data-layout="card"] .active-composer .composer .disclaimer {
   grid-row: 4; grid-column: 1 / -1; justify-self: center; min-width: 0; pointer-events: none;
   transform: translateX(var(--foot-shift, 0px));

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Dialog from '../ui/Dialog.jsx';
 import CloseButton from '../ui/CloseButton.jsx';
-import SettingsNav, { TAB_LABELS } from './SettingsNav.jsx';
+import SettingsNav, { TAB_LABELS, tabFor } from './SettingsNav.jsx';
 import GeneralTab from './GeneralTab.jsx';
 import InterfaceTab from './InterfaceTab.jsx';
 import SecurityTab from './SecurityTab.jsx';
@@ -24,7 +24,8 @@ function findRow(body, text) {
   return rows.find(el => said(el) === want) || rows.find(el => said(el).startsWith(want)) || null;
 }
 
-export default function SettingsModal({ user, cfg, tab, onTab, browseSkills = false, onClose, onUpdated, onDeleted, onExportChats, onImportChats, onTrySkill, onChangelog }) {
+export default function SettingsModal({ user, cfg, tab: asked, onTab, browseSkills = false, onClose, onUpdated, onDeleted, onExportChats, onImportChats, onTrySkill, onChangelog }) {
+  const tab = tabFor(asked, user);
   const [reveal, setReveal] = useState(null);
   const [browse, setBrowse] = useState(browseSkills);
   const bodyRef = useRef(null);
@@ -64,7 +65,7 @@ export default function SettingsModal({ user, cfg, tab, onTab, browseSkills = fa
   const flush = FLUSH_TABS.has(tab);
   return (
     <Dialog className="modal" label={t('Settings')} onClose={onClose} focusSelf>
-      <SettingsNav tab={tab} cfg={cfg} onPick={pick} />
+      <SettingsNav tab={tab} user={user} onPick={pick} />
       <div className="modal-main">
         {flush ? content : (
           <>

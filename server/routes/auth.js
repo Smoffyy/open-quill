@@ -4,13 +4,15 @@ import { requirePermission } from '../lib/authz/middleware.js';
 import { can, isActive, isManaged, roleOf } from '../lib/authz/effective.js';
 import { isLastOwner } from '../lib/authz/rules.js';
 import { PENDING, USER, OWNER } from '../lib/authz/roles.js';
-import { signupPolicy, domainAllowed, setupTokenMatches } from '../lib/identity/signup.js';
+import { signupPolicy, domainAllowed, setupTokenMatches, signupAllowedFrom } from '../lib/identity/signup.js';
 import { oneShot, stripThink } from '../llm/index.js';
 import { randomSecret } from '../lib/identity/totp.js';
 import { hasTotp, startEnrollment, confirmEnrollment, regenerateCodes, removeFactors, verifySecondFactor, issueChallenge, readChallenge, spendChallenge, CHALLENGE_SECONDS } from '../lib/identity/mfa.js';
 import { mfaRequired } from '../lib/authz/effective.js';
 import { broadcastToUser } from '../lib/ws/broadcast.js';
-import { logAudit, actingAs, clientIp } from '../lib/audit/audit.js';
+import { logAudit, actingAs } from '../lib/audit/audit.js';
+import { clientNetwork } from '../lib/net/clientip.js';
+import { modelCalls } from '../lib/members/pace.js';
 import { plainSnippet } from '../lib/context/history.js';
 import { purgeUserChats, purgeUser } from '../lib/chats/purge.js';
 import { resolveModelOrDefault } from '../lib/catalog/models.js';
@@ -52,8 +54,8 @@ function noteLoginFail(key) {
   }
 }
 
-const limitKeys = (req, email) => [`ip:${clientIp(req)}`, ...(email ? [`user:${email}`] : [])];
-const registerKeys = (req, email) => [`ip:${clientIp(req)}`, ...(email ? [`reg:${email}`] : [])];
+const limitKeys = (req, email) => [`ip:${clientNetwork(req)}`, ...(email ? [`user:${email}`] : [])];
+const registerKeys = (req, email) => [`ip:${clientNetwork(req)}`, ...(email ? [`reg:${email}`] : [])];
 const anyLimited = (keys) => keys.some(loginLimited);
 const TOO_MANY = 'Too many attempts. Try again in a few minutes.';
 
@@ -189,6 +191,7 @@ export default function registerAuthRoutes(app) {
       return null;
     };
     if (refused()) return;
+    if (db.users.count() > 0 && !signupAllowedFrom(clientNetwork(req))) return res.status(429).json({ error: 'Too many accounts were created from your network. Try again later, or ask an admin to add you.' });
     const passwordHash = await hash(pw);
     if (refused()) return;
     const owner = db.users.count() === 0;
@@ -259,7 +262,7 @@ export default function registerAuthRoutes(app) {
     res.json({ styles: list });
   });
 
-  app.post('/api/styles/generate', authMiddleware, requirePermission('chats.create'), async (req, res) => {
+  app.post('/api/styles/generate', authMiddleware, requirePermission('chats.create'), modelCalls, async (req, res) => {
     const sample = String(req.body?.sample || '').slice(0, 12000);
     if (!sample.trim()) return res.status(400).json({ error: 'A writing sample is required.' });
     const model = resolveModelOrDefault(String(req.body?.modelId || ''), req.user);

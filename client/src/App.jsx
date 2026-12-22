@@ -288,7 +288,9 @@ export default function App() {
   };
   const [collapsed, setCollapsed] = useState(false);
   const [mobileDrawer, setMobileDrawer] = useState(false);
-  const { settings, setSettings, docModal, setDocModal, settingsOpen, applyHash } = useOverlays();
+  const { settings, setSettings, docModal: askedDoc, setDocModal, settingsOpen, applyHash } = useOverlays();
+  const docModal = askedDoc === 'changelog' && !can(user, 'admin.panel') ? null : askedDoc;
+  useEffect(() => { if (user && askedDoc && !docModal) setDocModal(null); }, [user, askedDoc, docModal, setDocModal]);
   const screenReturn = useRef(HOME_PATH);
   const kbHandlers = useRef({});
   const [chordHint, setChordHint] = useState(null);
@@ -351,7 +353,7 @@ export default function App() {
   useEffect(() => { codeModeRef.current = codeMode; }, [codeMode]);
   const [codePanel, setCodePanel] = useState(() => {
     if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) return false;
-    try { return localStorage.getItem('oq-code-panel') !== '0'; } catch { return true; }
+    try { return localStorage.getItem('oq-code-panel') === '1'; } catch { return false; }
   });
   const [planMode, setPlanMode] = useState(false);
   const modeChats = useMemo(() => chats.filter(c => (c.mode === 'code') === codeMode), [chats, codeMode]);
@@ -486,7 +488,8 @@ export default function App() {
   const draftDue = useRef(new Set());
   useEffect(() => () => { clearTimeout(configTimer.current); clearTimeout(draftTimer.current); }, []);
   const getCurrentModelId = useCallback(() => currentIdRef.current, []);
-  const { busyChats, syncBusy, peek, queueRec, dropRec, recFor, resumeRec } = useGenMirror(getCurrentModelId);
+  const mirror = useGenMirror(getCurrentModelId);
+  const { busyChats, peek, queueRec, dropRec } = mirror;
   const replyActivity = useRef(new Map());
   const replyFinished = useRef(new Set());
   useEffect(() => {
@@ -697,6 +700,25 @@ export default function App() {
     setCodePanel(true);
     setArtifactFocus(f => ({ path: p, n: (f?.n || 0) + 1 }));
   }, []);
+  const undoFiles = useCallback(async (messageId, changes) => {
+    const chatId = activeIdRef.current;
+    if (!chatId) return;
+    const ok = await askConfirm({
+      title: t('Undo the changes from this reply?'),
+      message: changes.some(c => c.created)
+        ? t('New files are deleted and edited files go back to how they were. Changes made by commands stay.')
+        : t('Edited files go back to how they were. Changes made by commands stay.'),
+      confirm: t('Undo changes'), danger: true
+    });
+    if (!ok) return;
+    try {
+      const r = await api.post('/api/chats/' + chatId + '/messages/' + messageId + '/undo-files');
+      if (activeIdRef.current !== chatId) return;
+      setFiles(r.files || []);
+      setMessages(ms => ms.map(m => (m.id === messageId ? { ...m, filesUndone: true } : m)));
+      notify(t('Changes undone'), { kind: 'success' });
+    } catch (e) { notify(e?.message || t('Could not undo the changes.'), { kind: 'warn' }); }
+  }, []);
   const openChatArtifact = useCallback((p) => {
     if (!activeIdRef.current) return;
     setArtPanel(true);
@@ -862,7 +884,7 @@ export default function App() {
   const wsCtx = {
     activeKey,
     refs: { activeIdRef, currentIdRef, compareRef, nextTurnPending, refreshSeq },
-    mirror: { recFor, peek, dropRec, syncBusy, resumeRec },
+    mirror,
     stream,
     meta: turnMeta,
     tools: liveTools,
@@ -1519,20 +1541,6 @@ export default function App() {
     if (full && full.name !== currentProject.name) setCurrentProject(full);
   }, [projects, currentProject]);
 
-  async function openProjectInCode(project) {
-    const job = notify(t('Copying {name} into a Code session', { name: project.name }), { progress: true });
-    try {
-      const c = await api.post('/api/projects/' + project.id + '/code', {});
-      setChats(cs => [{ id: c.id, title: c.title, updated_at: c.updated_at, starred: false, mode: 'code', originProjectId: project.id }, ...cs]);
-      setShowProjects(false); setProjectOpenId(null);
-      setLibPage(null); setCallOpen(false);
-      modeViews.current.chat = { path: '/' };
-      codeModeRef.current = true;
-      openChat(c.id);
-      job.done(c.copied ? t('Opened in Code with a copy of the project files') : t('Opened in Code. The project has no files to copy yet.'));
-    } catch (e) { job.fail(e?.message || t('Could not open the project in Code.')); }
-  }
-
   function openProjectChat(chatId, project) {
     setShowProjects(false); setProjectOpenId(null);
     if (project) setCurrentProject(project);
@@ -1784,7 +1792,7 @@ export default function App() {
     ...(can(user, 'admin.panel') ? [{ id: 'admin', label: t('Open admin panel'), keywords: 'models users connection providers', action: onAdminCb }] : []),
     ...(can(user, 'admin.interface') ? [{ id: 'build', label: t('Enter build mode'), keywords: 'theme builder design layout customise interface', action: () => { try { localStorage.setItem('oq-build-mode', '1'); } catch {} window.location.reload(); } }] : []),
     ...(can(user, 'admin.models') ? [{ id: 'playground', label: t('Open playground'), keywords: 'test model tune sampling kwargs prompt', action: onPlaygroundCb }] : []),
-    { id: 'changelog', label: t('View changelog'), keywords: 'updates version', action: () => setDocModal('changelog') },
+    ...(can(user, 'admin.panel') ? [{ id: 'changelog', label: t('View changelog'), keywords: 'updates version', action: () => setDocModal('changelog') }] : []),
     { id: 'credits', label: t('View credits'), keywords: 'about', action: () => setDocModal('credits') },
     { id: 'license', label: t('View licensing'), keywords: 'legal', action: () => setDocModal('license') },
     { id: 'privacy', label: t('View privacy & security'), keywords: 'legal data incognito gdpr cookies', action: () => setDocModal('privacy') },
@@ -1818,8 +1826,8 @@ export default function App() {
 
   const streamKey = assistantIdRef.current || '_stream';
   const codeLive = !codeMode ? null
-    : streaming ? { id: streamKey, _k: messages.find(m => m.id === streamKey)?._k || '_live', role: 'assistant', content: dispContent, reasoning: dispReason, reasoningSegs: dispSegs, model_id: streamModelRef.current || currentId, _streaming: true }
-    : queued ? { id: '_queued', _k: '_live', role: 'assistant', content: '', _streaming: true } : null;
+    : streaming ? { id: streamKey, _k: messages.find(m => m.id === streamKey)?._k || '_live', role: 'assistant', content: dispContent, reasoning: dispReason, reasoningSegs: dispSegs, model_id: streamModelRef.current || currentId, startedAt: peek(activeId)?.startedAt, _streaming: true }
+    : queued ? { id: '_queued', _k: '_live', role: 'assistant', content: '', startedAt: peek(activeId)?.startedAt, _streaming: true } : null;
   const codeView = codeMode ? (
     <CodeView userName={user?.displayName} modelIcon={model?.staticIcon || ''} chatIcon={model?.showIcon === false ? '' : model?.staticIcon || ''} chat={activeChat} chatId={activeId} booting={booting} loading={threadLoading}
       messages={messages} live={codeLive} liveCalls={liveCalls} phase={phase} status={modelStatus} statusDelay={statusDelay} streaming={streaming || queued}
@@ -1841,7 +1849,7 @@ export default function App() {
       scroll={{ scrollRef, onScroll, onWheel, onTouchMove, showJump, jumpDown }}
       error={chatErrors[activeKey()]} onDismissError={() => dismissError()}
       onRename={renameChat} onToggleStar={() => { if (activeId) toggleStar(activeId); }} onDelete={() => { if (activeId) confirmDeleteChat(activeId); }}
-      onRetry={regenerate} onContinue={continueReply} onOpenFile={openCodeFile}
+      onRetry={regenerate} onContinue={continueReply} onUndo={undoFiles} onOpenFile={openCodeFile}
       onBuildPlan={() => { setPlanMode(false); send([], t('Go ahead and build the plan.'), { plan: false }); }}
       panelOpen={codePanel} onTogglePanel={toggleCodePanel} onOpenMenu={() => setMobileDrawer(true)} />
   ) : null;
@@ -1904,8 +1912,7 @@ export default function App() {
             {pageMenuBtn}
             <ProjectsPanel openId={projectOpenId} composerProps={composerProps}
               startCreate={projectCreate} onCreateHandled={() => setProjectCreate(false)}
-              onOpenChat={openProjectChat} onStartChat={startProjectChat} onOpenInCode={openProjectInCode}
-              onOpenSession={(id) => { setProjectOpenId(null); openChat(id); }}
+              onOpenChat={openProjectChat} onStartChat={startProjectChat}
               onOpenProject={(id) => { setProjectOpenId(id); history.replaceState({}, '', pathForProject(id)); loadProjects(); }} />
           </div>
         ) : libPage === 'artifacts' ? (

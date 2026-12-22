@@ -73,3 +73,21 @@ jobs:
       - name: Clean up CI database
         if: always()
         run: rm -rf server/data
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci --prefix server
+
+      - name: Docker install and Code box isolation
+        run: npm run docker:test

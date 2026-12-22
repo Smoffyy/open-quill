@@ -77,8 +77,6 @@
 .pj-notes-body > :last-child { margin-bottom: 0; }
 .pj-notes-edit { min-height: 200px; }
 .pj-notes-when { margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--text-faint); }
-.pj-code-sub { cursor: default; }
-.pj-session-row { padding-right: 8px; transition: background var(--fx-t, .12s); }
 .pj-instr-edit { width: 100%; margin-top: 10px; min-height: 110px; resize: vertical; padding: 8px 12px; background: color-mix(in srgb, var(--text) 5%, transparent); border: 0; border-radius: 8px; color: var(--text); font-size: 14px; line-height: 20px; font-family: var(--font-sans); outline: none; }
 .pj-cap { margin-top: 8px; font-size: 12px; line-height: 17px; color: var(--sidebar-label, var(--text-faint)); }
 .pj-file-tree { margin-top: 12px; display: flex; flex-direction: column; }

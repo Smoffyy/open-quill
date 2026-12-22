@@ -35,6 +35,7 @@ function bashDescription(env) {
     lines.push('This host is Windows cmd.exe, NOT a Unix shell: Unix flags (`-p`, `-rf`, `-r`, `-la`) fail even on commands that do exist, and `find`, `sort` and `more` are the Windows versions, not the Unix ones.');
     lines.push('cmd.exe builtins (`mkdir`, `del`, `copy`, `move`, `ren`, `rmdir`, `dir`, `type`) read a `/` inside a path as a switch, not a separator, so `mkdir a/b` fails — use backslashes in these commands, e.g. `mkdir a\\b`. This does not apply to the file tools\' own `path` argument, which always takes forward slashes.');
   }
+  if (env && env.isolated) lines.push(env.internet ? 'It can reach the public internet, but not private networks.' : 'It has no network access, so installs and downloads fail.', 'Background processes end when the command ends.');
   if (env && env.pythonCmd && env.pythonCmd !== 'python3') lines.push(`The Python command here is \`${env.pythonCmd}\`, not \`python3\`.`);
   lines.push('The shell is confined to the workspace: absolute paths, "~", ".." above the root, and host administration commands (sudo, systemctl, reg, apt, docker, ssh, shutdown, ...) are blocked.');
   lines.push('Your current directory PERSISTS between calls, so "cd sub" affects later commands. stdout, stderr and the real exit code are returned to you.');
@@ -46,6 +47,7 @@ export function sandboxToolSchemas(env = null) {
   return [
     fn('bash', bashDescription(env), {
       cmd: str('The shell command to run. May span multiple lines. Every path in it must be relative to the workspace root.'),
+      description: str('A few plain words saying what this command does, shown to the user as the step title, for example "Run the test suite".'),
       workdir: str('Optional directory to run in for this call, relative to the workspace root. PREFER THIS over writing "cd <dir> && ..." — the shell keeps its directory between calls, so a cd you repeat every time compounds into <dir>/<dir> and fails. workdir is absolute from the workspace root and gives the same result no matter where the shell happens to be.'),
       timeout_s: int('Optional timeout in seconds (default 60, max 600). Raise it for slow installs or long builds.')
     }, ['cmd']),
@@ -135,7 +137,7 @@ const ARTIFACT_NAME = str('The artifact\'s file name, with an extension that say
 
 export function artifactSchemas() {
   return [
-    fn('artifact', 'Create an artifact, a document the user sees in a panel beside the chat, or replace one completely. Use it for substantial, self-contained content the user will want to keep, reuse, download or keep refining: a document, report, plan, letter, a program or script, a web page (.html, shown rendered), an SVG image or a Mermaid diagram (.mmd). Keep short answers, explanations and snippets under about 15 lines in the reply instead. Every write is a new version the user can compare and restore.', {
+    fn('artifact', 'Create an artifact, a document the user sees in a panel beside the chat, or replace one completely. Use it for substantial, self-contained content the user will want to keep, reuse, download or keep refining: a document, report, plan, letter, a single script, a web page, dashboard or small app (one self-contained .html file, shown running), an SVG image or a Mermaid diagram (.mmd). Each artifact stands on its own; a project of several files that work together, or code that has to be run, belongs in Code mode, so tell the user that instead. Keep short answers, explanations and snippets under about 15 lines in the reply instead. Every write is a new version the user can compare and restore.', {
       name: ARTIFACT_NAME,
       content: str('The COMPLETE content of the artifact. Never truncate it or write placeholders such as "rest unchanged".')
     }, ['name', 'content']),
@@ -248,9 +250,9 @@ export function recallSchema() {
   }, ['query']);
 }
 
-export function buildTools({ sandboxOn, webSearchOn, membankOn, chatSearchOn, skillsOn, mcpSchemas, endChatOn, memoryOn = false, calculatorOn = false, todoOn = false, askUserOn = false, recallOn = false, projectOn = false, projectNotesOn = true, artifactsOn = false, consultNames = [], hostEnv = null, readOnly = false }) {
+export function buildTools({ sandboxOn, commandsOn = false, webSearchOn, membankOn, chatSearchOn, skillsOn, mcpSchemas, endChatOn, memoryOn = false, calculatorOn = false, todoOn = false, askUserOn = false, recallOn = false, projectOn = false, projectNotesOn = true, artifactsOn = false, consultNames = [], hostEnv = null, readOnly = false }) {
   const out = [];
-  if (sandboxOn) out.push(...sandboxToolSchemas(hostEnv).filter(s => !readOnly || SANDBOX_READONLY.has(s.function.name)));
+  if (sandboxOn) out.push(...sandboxToolSchemas(hostEnv).filter(s => (commandsOn || s.function.name !== 'bash') && (!readOnly || SANDBOX_READONLY.has(s.function.name))));
   if (projectOn) out.push(...projectSchemas().filter(s => projectNotesOn || s.function.name !== 'project_notes'));
   if (artifactsOn) out.push(...artifactSchemas());
   if (webSearchOn) out.push(webSearchSchema());

@@ -35,11 +35,13 @@ function mfaView(user) {
     owing: active.filter(u => gateOf(u) === 'mfa').length
   };
 }
-import { SIGNUP_POLICIES, signupPolicy, signupDomains, cleanDomains } from '../lib/identity/signup.js';
+import { SIGNUP_POLICIES, signupPolicy, signupDomains, cleanDomains, signupsPerHour, cleanSignupsPerHour } from '../lib/identity/signup.js';
+
+const signupView = (editable) => ({ policy: signupPolicy(), domains: signupDomains(), perHour: signupsPerHour(), editable });
 
 export default function registerIdentityRoutes(app) {
   app.get('/api/admin/auth/signup', authMiddleware, requirePermission('admin.users'), (req, res) => {
-    res.json({ policy: signupPolicy(), domains: signupDomains(), editable: isOwner(req.user) });
+    res.json(signupView(isOwner(req.user)));
   });
 
   app.put('/api/admin/auth/signup', authMiddleware, requireOwner, (req, res) => {
@@ -49,8 +51,9 @@ export default function registerIdentityRoutes(app) {
       setSetting('auth_signup_policy', b.policy);
     }
     if ('domains' in b) setSetting('auth_signup_domains', cleanDomains(b.domains));
-    logAudit(req, 'auth.signup_policy', { meta: { policy: signupPolicy(), domains: signupDomains().length } });
-    res.json({ policy: signupPolicy(), domains: signupDomains(), editable: true });
+    if ('perHour' in b) setSetting('auth_signup_per_hour', cleanSignupsPerHour(b.perHour));
+    logAudit(req, 'auth.signup_policy', { meta: { policy: signupPolicy(), domains: signupDomains().length, perHour: signupsPerHour() } });
+    res.json(signupView(true));
   });
 
   app.get('/api/admin/auth/providers', authMiddleware, requirePermission('admin.users'), (req, res) => {

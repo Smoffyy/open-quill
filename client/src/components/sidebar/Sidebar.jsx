@@ -95,7 +95,7 @@ function ProfileMenu({ user, anchorRef, onSettings, onAdmin, onPlayground, onCre
       {can(user, 'admin.models') && <button onClick={onPlayground}><Flask /> {t('Playground')}</button>}
       <button onClick={onSettings}><Gear /> {t('Settings')}</button>
       <button onClick={onCredits}><Heart /> {t('Credits')}</button>
-      <button onClick={onChangelog}><Sparkles /> {t('Changelog')}</button>
+      {can(user, 'admin.panel') && <button onClick={onChangelog}><Sparkles /> {t('Changelog')}</button>}
       <button onClick={onLicense}><Paper /> {t('Licensing')}</button>
       <button onClick={onPrivacy}><Ghost /> {t('Privacy & security')}</button>
       <hr />
@@ -438,11 +438,13 @@ function Sidebar({
           <ChevDown className="profile-caret" aria-hidden="true" />
         </button>
         <span className="profile-tools">
-          <Tip label={verText ? t('Version {v}', { v: verText }) : t('Version')}>
-            <button className="profile-apps" onClick={() => onVersion && onVersion()} aria-label={t('Version')}>
-              <Info />
-            </button>
-          </Tip>
+          {can(user, 'admin.panel') && (
+            <Tip label={verText ? t('Version {v}', { v: verText }) : t('Version')}>
+              <button className="profile-apps" onClick={() => onVersion && onVersion()} aria-label={t('Version')}>
+                <Info />
+              </button>
+            </Tip>
+          )}
           <Tip label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')} keys={sidebarCombo}>
             <button className="icon-btn collapse-btn" onClick={onToggle}
               aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}><Panel /></button>

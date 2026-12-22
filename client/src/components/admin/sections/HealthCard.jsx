@@ -29,6 +29,13 @@ function checkLine(check, detail) {
   return <><StatusBadge status={check.status} />{detail ? <span className="dim"> {detail}</span> : null}{check.error ? <span className="dim"> {check.error}</span> : null}</>;
 }
 
+function codeLine({ policy, boxes, busy, internet }) {
+  if (policy === 'off') return <Badge tone="warn">{t('Files only')}</Badge>;
+  if (policy === 'owner') return <><Badge tone="warn">{t('Not isolated')}</Badge><span className="dim"> {t('Only the owner runs commands, directly on this server. Everyone else edits files. Install with Docker to isolate commands for the whole team.')}</span></>;
+  if (!boxes) return <><Badge tone="bad">{t('Unreachable')}</Badge><span className="dim"> {t('No Code box is running, so nobody can run commands.')}</span></>;
+  return <><Badge tone="good">{t('Isolated')}</Badge><span className="dim"> {t('{busy} of {boxes} boxes in use', { busy: fmtInt(busy), boxes: fmtInt(boxes) })} · {internet ? t('Internet on') : t('Internet off')}</span></>;
+}
+
 export default function HealthCard() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
@@ -69,9 +76,10 @@ export default function HealthCard() {
             [t('Storage'), checkLine(checks.storage, storage.freeBytes != null ? t('{free} free of {total}', { free: fmtBytes(storage.freeBytes), total: fmtBytes(storage.totalBytes) }) : '')],
             [t('Live connections'), checkLine(checks.websocket, fmtInt(checks.websocket.clients || 0))],
             [t('Interface'), checks.interface.status === 'ok' ? <><StatusBadge status="ok" /><span className="dim"> {t('Built bundle')}</span></> : <StatusBadge status="skipped" />],
+            [t('Code commands'), codeLine(report.code)],
             [t('Replies in progress'), fmtInt(report.activeTurns)],
             [t('Uptime'), uptime(report.uptimeMs)],
-            [t('Version'), `${report.version} · Node ${report.node} · ${report.platform}`, true],
+            [t('Version'), `${report.version} · ${report.install} · Node ${report.node} · ${report.platform}`, true],
             [t('Memory'), fmtBytes(report.memory.rssBytes)],
             [t('Event loop busy'), fmtNumber(report.eventLoop.utilization, { style: 'percent', maximumFractionDigits: 1 })]
           ]} />

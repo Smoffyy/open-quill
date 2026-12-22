@@ -8,6 +8,9 @@ export {
 } from './sandbox/files.js';
 export { zipBuffer } from './sandbox/zip.js';
 export { hostEnvInfo, primeHostEnv, probeHostEnv } from './sandbox/hostenv.js';
-export { bash, winTranslate, childEnv } from './sandbox/shell.js';
+export { bash, winTranslate, childEnv, commandEnv } from './sandbox/shell.js';
 export { execTool, unknownToolError } from './sandbox/exec.js';
+export { isBusy, BUSY_MESSAGE } from './sandbox/lock.js';
+export { isolatedCommands, boxStatus, boxEnv, refreshBoxes, watchBoxes } from './sandbox/boxes.js';
+export { prepareWorkspaces } from './sandbox/setup.js';
 export { screenCommand, normalizeRel } from './sandbox/guard.js';

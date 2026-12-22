@@ -1,6 +1,7 @@
 import { db, now } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
+import { isOwner } from '../lib/authz/effective.js';
 import * as workspaceSkills from '../lib/skills/workspaceskills.js';
 import * as mcp from '../lib/mcp/index.js';
 import { memberPolicy, setMemberPolicy } from '../lib/mcp/net.js';
@@ -10,6 +11,12 @@ import * as dataroot from '../lib/core/dataroot.js';
 import { toolStatsReport } from '../lib/audit/toolstats.js';
 import { AUDIT_CATEGORIES, auditCategory } from '../lib/audit/auditcategory.js';
 import { USAGE_WINDOWS } from './auth.js';
+
+function ownsCommands(req, res) {
+  if (isOwner(req.user) || !mcp.changesCommand(req.body, req.params.id)) return true;
+  res.status(403).json({ error: 'Only an owner can add or change an MCP server that runs a command on this server.' });
+  return false;
+}
 
 export default function registerAdminRoutes(app) {
   app.get('/api/admin/skills', authMiddleware, requirePermission('admin.tools'), (req, res) => res.json({ skills: workspaceSkills.list() }));
@@ -38,6 +45,7 @@ export default function registerAdminRoutes(app) {
     res.json({ policy });
   });
   app.post('/api/admin/mcp', authMiddleware, requirePermission('admin.tools'), async (req, res) => {
+    if (!ownsCommands(req, res)) return;
     const r = mcp.create(req.body || {});
     if (r.error) return res.status(400).json({ error: r.error });
     logAudit(req, 'mcp.create', { meta: { name: r.server.name } });
@@ -45,6 +53,7 @@ export default function registerAdminRoutes(app) {
     res.json({ server: mcp.publicServer(refreshed.server || r.server), warning: refreshed.error || undefined });
   });
   app.patch('/api/admin/mcp/:id', authMiddleware, requirePermission('admin.tools'), async (req, res) => {
+    if (!ownsCommands(req, res)) return;
     const r = mcp.update(req.params.id, req.body || {});
     if (r.error) return res.status(400).json({ error: r.error });
     logAudit(req, 'mcp.update', { meta: { name: r.server.name } });

@@ -88,7 +88,7 @@ jobs:
         run: |
           mkdir -p out
           zip -r "out/open-quill-${VERSION}.zip" \
-            package.json package-lock.json README.md LICENSE CREDITS.md AGENTS.md CHANGELOG.md \
+            package.json package-lock.json README.md LICENSE CREDITS.md AGENTS.md CHANGELOG.md compose.yaml \
             server client/dist release docs \
             -x "server/node_modules/*" "server/data/*"
 
@@ -121,7 +121,9 @@ jobs:
           prerelease: false
           generate_release_notes: true
           body_path: ${{ runner.temp }}/release-notes.md
-          files: out/*.zip
+          files: |
+            out/*.zip
+            compose.yaml
 
       - name: Clean up
         if: always()

@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { StringDecoder } from 'string_decoder';
-import { dirFor, resolveSafe, relOf } from './paths.js';
-import { readMeta, versionOf, bumpVersion, bumpVersions, dropVersion, moveVersion, saveSnapshot, forgetMeta, histRoot, metaPath } from './meta.js';
+import { dirFor, holderFor, resolveSafe, relOf, safeId, staysInside } from './paths.js';
+import { isBusy, busyListing, whenFree, BUSY_MESSAGE } from './lock.js';
+import { readMeta, versionOf, readVersion, bumpVersion, bumpVersions, dropVersion, moveVersion, saveSnapshot, forgetMeta, histRoot, metaPath } from './meta.js';
 import { extOf, isText, isIgnoredDir, isIgnoredRel, globToRe, gitignoreCacheDrop } from './ignore.js';
 import { zipBuffer, unzipBuffer } from './zip.js';
 import { compileSearchPattern } from './guard.js';
@@ -10,26 +11,32 @@ import { runRegexSearch } from './regexsearch.js';
 import { looksTextual, extractDocument } from '../lib/files/extract.js';
 import { LruMap } from '../lib/core/lru.js';
 
+const WALK_MAX = 20000;
+const WALK_MAX_ALL = 200000;
 const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 
 function walkFiles(chatId, { includeIgnored = false, under = '', countHidden = false } = {}) {
+  if (isBusy(safeId(chatId))) throw new Error(BUSY_MESSAGE);
   const root = dirFor(chatId);
   const start = under ? resolveSafe(chatId, under) : root;
   const out = [];
   const rels = [];
   let hidden = 0;
+  const most = includeIgnored ? WALK_MAX_ALL : WALK_MAX;
   const stack = [[start, under ? relOf(chatId, start) : '']];
-  while (stack.length) {
+  while (stack.length && out.length < most) {
     const [dir, prefix] = stack.pop();
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
     for (const e of entries) {
+      if (out.length >= most) break;
       const abs = path.join(dir, e.name);
       const rel = prefix ? prefix + '/' + e.name : e.name;
       if (e.isDirectory()) {
         if (!includeIgnored && (isIgnoredDir(e.name) || isIgnoredRel(chatId, rel))) { if (countHidden) hidden += countUnder(abs); continue; }
         stack.push([abs, rel]);
       } else {
+        if (!e.isFile() && !(e.isSymbolicLink() && linksToFile(root, abs))) continue;
         if (!includeIgnored && isIgnoredRel(chatId, rel)) { hidden++; continue; }
         out.push(abs);
         rels.push(rel);
@@ -37,6 +44,9 @@ function walkFiles(chatId, { includeIgnored = false, under = '', countHidden = f
     }
   }
   return { files: out, rels, hidden };
+}
+function linksToFile(root, abs) {
+  try { return staysInside(root, abs) && fs.statSync(abs).isFile(); } catch { return false; }
 }
 function countUnder(dir) {
   let n = 0;
@@ -51,6 +61,7 @@ function countUnder(dir) {
 }
 
 export function list(chatId, opts = {}) {
+  if (isBusy(safeId(chatId))) return opts.withHidden ? { files: busyListing(safeId(chatId)), hidden: 0 } : busyListing(safeId(chatId));
   const includeIgnored = !!(opts.includeIgnored || opts.all);
   const meta = readMeta(chatId).files || {};
   const { files, rels, hidden } = walkFiles(chatId, { includeIgnored, under: opts.under, countHidden: !!opts.withHidden });
@@ -86,8 +97,19 @@ const sizeOf = (p) => { try { return fs.statSync(p).size; } catch { return 0; } 
 export function capError(maxBytes) { return { ok: false, error: `Sandbox storage limit reached (${Math.round(maxBytes / 1048576)} MB). Delete files to free space.` }; }
 export function overCap(chatId, incomingBytes, maxBytes) { if (!maxBytes || maxBytes <= 0) return false; return dirSize(chatId) + incomingBytes > maxBytes; }
 
+let releaseFolder = null;
+export function onStubbornFolder(fn) { releaseFolder = fn; }
+
+function removeFolder(chatId) {
+  const dir = holderFor(chatId);
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  if (releaseFolder && fs.existsSync(dir)) {
+    releaseFolder(chatId).then(() => fs.rmSync(dir, { recursive: true, force: true })).catch(e => console.error('[sandbox] could not remove', dir, e.message));
+  }
+}
+
 export function remove(chatId) {
-  try { fs.rmSync(dirFor(chatId), { recursive: true, force: true }); } catch {}
+  whenFree(safeId(chatId), () => removeFolder(chatId));
   try { fs.rmSync(metaPath(chatId), { force: true }); } catch {}
   try { fs.rmSync(histRoot(chatId), { recursive: true, force: true }); } catch {}
   forgetMeta(chatId);
@@ -95,6 +117,7 @@ export function remove(chatId) {
   gitignoreCacheDrop(chatId);
 }
 export function clearAll(chatId) {
+  if (isBusy(safeId(chatId))) return { ok: false, error: BUSY_MESSAGE };
   const root = dirFor(chatId);
   let cleared = 0;
   try { for (const e of fs.readdirSync(root)) { fs.rmSync(path.join(root, e), { recursive: true, force: true }); cleared++; } } catch {}
@@ -145,6 +168,12 @@ export function isViewableText(chatId, rel) {
   } catch { return false; }
 }
 
+function keepOutsideEdit(chatId, rel, text) {
+  const v = readMeta(chatId).files?.[rel]?.v;
+  if (v && readVersion(chatId, rel, v) === text) return;
+  saveSnapshot(chatId, rel, bumpVersion(chatId, rel), text);
+}
+
 export function createFile(chatId, rel, content) {
   const p = resolveSafe(chatId, rel);
   let st = null;
@@ -153,13 +182,14 @@ export function createFile(chatId, rel, content) {
   const prev = (st && isText(rel)) ? fs.readFileSync(p, 'utf8') : null;
   const body = content ?? '';
   if (prev != null && prev === body) return { ok: true, path: rel, bytes: Buffer.byteLength(body), v: versionOf(chatId, rel), adds: 0, dels: 0, unchanged: true };
+  if (prev != null) keepOutsideEdit(chatId, rel, prev);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, body, 'utf8');
   adjustSize(chatId, Buffer.byteLength(body) - (st ? st.size : 0));
   const v = bumpVersion(chatId, rel);
   if (isText(rel)) saveSnapshot(chatId, rel, v, body);
   const { adds, dels } = lineDelta(prev, body);
-  return { ok: true, path: rel, bytes: Buffer.byteLength(body), v, adds, dels };
+  return { ok: true, path: rel, bytes: Buffer.byteLength(body), v, adds, dels, created: !st };
 }
 
 function countOccurrences(hay, needle) { let n = 0, i = 0; while ((i = hay.indexOf(needle, i)) !== -1) { n++; i += needle.length; } return n; }
@@ -250,6 +280,7 @@ export function strReplace(chatId, rel, oldStr, newStr, replaceAll = false) {
   const text = fs.readFileSync(p, 'utf8');
 
   const commit = (next, extra) => {
+    keepOutsideEdit(chatId, rel, text);
     fs.writeFileSync(p, next, 'utf8');
     adjustSize(chatId, Buffer.byteLength(next) - Buffer.byteLength(text));
     const v = bumpVersion(chatId, rel);
@@ -300,6 +331,7 @@ export function insertLines(chatId, rel, atLine, content) {
   const at = Number.isInteger(atLine) ? Math.max(0, Math.min(lines.length, atLine)) : lines.length;
   lines.splice(at, 0, ...insert);
   const next = lines.join('\n');
+  keepOutsideEdit(chatId, rel, text);
   fs.writeFileSync(p, next, 'utf8');
   adjustSize(chatId, Buffer.byteLength(next) - Buffer.byteLength(text));
   const v = bumpVersion(chatId, rel);
@@ -325,6 +357,7 @@ export function treeString(chatId, under, includeIgnored, cap = 400) {
         lines.push(`${prefix}${e.name}/`); shown++;
         walk(abs, prefix + '  ');
       } else {
+        if (e.isSymbolicLink() && !linksToFile(root, abs)) continue;
         if (!includeIgnored && isIgnoredRel(chatId, rel)) { hidden++; continue; }
         let size = 0; try { size = fs.statSync(abs).size; } catch {}
         lines.push(`${prefix}${e.name}  (${size}b)`); shown++;
@@ -382,9 +415,10 @@ export function pageText(rel, text, start, end) {
 }
 
 export function deleteFile(chatId, rel) {
-  const p = resolveSafe(chatId, rel);
-  if (!fs.existsSync(p)) return { ok: false, error: `Not found: ${rel}` };
-  const wasDir = fs.statSync(p).isDirectory();
+  const p = resolveSafe(chatId, rel, { entry: true });
+  const st = fs.lstatSync(p, { throwIfNoEntry: false });
+  if (!st) return { ok: false, error: `Not found: ${rel}` };
+  const wasDir = st.isDirectory();
   if (wasDir) for (const f of list(chatId, { all: true, under: rel })) dropVersion(chatId, f.path);
   fs.rmSync(p, { recursive: true, force: true });
   forgetSize(chatId);

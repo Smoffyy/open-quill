@@ -44,6 +44,7 @@ export function chatHistory(chat, model, skipId = null) {
 }
 
 export const CUT_NOTE = '[This reply was cut off here before it was finished.]';
+const UNDONE_NOTE = '[The user undid the file changes of this reply: files it created are gone and files it edited are back to how they were before it. View a file before editing it.]';
 const ACTIVITY_NOTE = '[What happened during this reply, in order. Times are UTC.]';
 
 function stamp(ms) {
@@ -66,6 +67,7 @@ function historyMessage(m, model, replay) {
   if (m.role === 'assistant' && Array.isArray(m.activity) && m.activity.length) {
     text = ACTIVITY_NOTE + '\n\n' + activityText(m.activity) + (text.trim() ? '\n\nReply:\n' + text : '');
   }
+  if (m.role === 'assistant' && m.files_undone) text = (text.trim() ? text.trimEnd() + '\n\n' : '') + UNDONE_NOTE;
   const atts = m.attachments || [];
   const images = [];
   if (atts.length) {

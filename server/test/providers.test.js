@@ -15,7 +15,7 @@ process.env.OPEN_QUILL_DB = 'oqprovtest';
 fs.rmSync(DB_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 const { setSetting, closeDb } = await import('../db.js');
 const { PROVIDER_TYPES } = await import('../lib/catalog/providers.js');
-const { streamCompletion, oneShotFull, listAnthropicModels, anthropicModelInfo } = await import('../llm/index.js');
+const { streamCompletion, oneShotFull, generateTitle, listAnthropicModels, anthropicModelInfo } = await import('../llm/index.js');
 const { toAnthropic, buildParams, legacyThinking, toolUseId } = await import('../llm/anthropic.js');
 const { resetMemo, upstreamMessage, fixOpenAiBody, memoFor } = await import('../llm/compat.js');
 const { usageCost } = await import('../lib/members/budget.js');
@@ -566,6 +566,17 @@ test('a llama.cpp error inside the stream fails the step instead of ending it qu
   );
   assert.equal(events.filter(e => e.type === 'reasoning').map(e => e.text).join(''), 'Let me think about this for a while.', 'what arrived before the error is still delivered');
   assert.equal(events.some(e => e.type === 'finish'), false);
+});
+
+test('a model that thinks until its limit still gives the chat a title', async () => {
+  const thought = (body) => /<\/think>/.test(body.messages.at(-1).content);
+  const mock = await openai({ key: 'k', respond: (body) => ({ text: thought(body) ? '{"title": "Expense tracker"}' : '' }) });
+  const model = { id: 'titler', provider_id: useProvider('llamacpp', mock.url, 'k'), internal_name: 'titler' };
+  assert.equal(await generateTitle(model, 'Build an expense tracker', 'Done.'), 'Expense tracker');
+  assert.ok(mock.requests.every(r => r.body.max_tokens > 0), 'a local model cannot think about a title without end');
+  const other = { id: 'other', provider_id: useProvider('gemini', mock.url, 'k'), internal_name: 'other' };
+  await generateTitle(other, 'Build an expense tracker', 'Done.');
+  assert.equal(mock.requests.at(-1).body.max_tokens, undefined, 'a connection that cannot skip the thinking is not cut short');
 });
 
 test('requests to one llama.cpp model wait their turn unless parallel requests are allowed', async () => {

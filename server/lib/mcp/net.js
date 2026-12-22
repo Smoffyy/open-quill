@@ -3,6 +3,7 @@ import os from 'os';
 import dns from 'dns';
 import { Agent, buildConnector } from 'undici';
 import { getSetting, setSetting } from '../../db.js';
+import { LOCAL_HOST, hostAddress } from '../core/localhost.js';
 import { connectLookup, hostAllowed, EgressBlockedError } from '../net/egress.js';
 
 const HOSTS_MAX = 100;
@@ -88,7 +89,7 @@ function screenTarget(host, port) {
   if (!policy.allowed) return 'An admin has turned off member connectors.';
   if (policy.hosts.length && !hostAllowed(host, policy.hosts)) return 'An admin limits member connectors to approved hosts, and this host is not one of them.';
   if (net.isIP(host)) return screenAddress(host, port);
-  if (host === 'localhost' && port === ownPort()) return 'Member connectors cannot point at this server itself.';
+  if ((host === 'localhost' || host === LOCAL_HOST) && port === ownPort()) return 'Member connectors cannot point at this server itself.';
   return '';
 }
 
@@ -101,7 +102,7 @@ export function memberRequest(raw) {
 
 export async function checkMemberUrl(raw) {
   let url;
-  try { url = new URL(String(raw)); } catch { return 'A valid http(s) URL is required for HTTP servers.'; }
+  try { url = new URL(hostAddress(raw)); } catch { return 'A valid http(s) URL is required for HTTP servers.'; }
   const host = hostOf(url);
   const early = screenTarget(host, portOf(url));
   if (early || net.isIP(host)) return early;

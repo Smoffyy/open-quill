@@ -7,6 +7,7 @@ function blankRecord(modelId, phase) {
     content: '',
     reasoning: '',
     phase,
+    startedAt: Date.now(),
     done: false,
     assistantId: null,
     model_id: modelId,

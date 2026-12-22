@@ -518,12 +518,26 @@ test('a code session always has the workspace and never the chat-only tools', ()
 });
 
 test('the code prompt carries the workspace block and drops empty sections', () => {
-  const { text } = codePrompt(codeVars, codeToolState({ id: 'c1' }));
+  const { text } = codePrompt(codeVars, codeToolState({ id: 'c1' }, { commandsOn: true }));
   assert.match(text, /^You are Sonata, a coding agent/);
   assert.match(text, /<tool name="sandbox">[\s\S]*host facts[\s\S]*workspace facts/);
   assert.match(text, /<tool name="todo">/);
   assert.doesNotMatch(text, /<tool name="ask_user">|<tool name="web_search">|<section name="user_instructions">|\{\{/);
   assert.doesNotMatch(text, /Plan mode is ON/);
+});
+
+test('without commands the code prompt has no shell and the bash tool is not offered', () => {
+  const state = codeToolState({ id: 'c1' });
+  assert.equal(state.commandsOn, false);
+  const { text } = codePrompt(codeVars, state);
+  assert.match(text, /You cannot run anything here/);
+  assert.match(text, /workspace facts/);
+  assert.doesNotMatch(text, /`bash`|host facts|<tool name="sandbox">|\{\{/);
+  const names = (flags) => buildTools({ sandboxOn: true, ...flags }).map(s => s.function.name);
+  assert.ok(!names({}).includes('bash'));
+  assert.ok(names({}).includes('create_file'));
+  assert.ok(names({ commandsOn: true }).includes('bash'));
+  assert.ok(!names({ commandsOn: true, readOnly: true }).includes('bash'));
 });
 
 test('plan mode says so in the prompt and only offers tools that read', () => {

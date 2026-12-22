@@ -43,6 +43,13 @@ export default function QuotasSection() {
         </Rows>
       </Card>
 
+      <Card title={t('Message limits')} sub={t('How many messages a member may send, new replies and edits included. Zero means no limit. Admins are never limited.')}>
+        <Fields cols={2}>
+          <Field label={t('Messages per minute')} hint={t('Far more than anyone types, so it only stops scripts.')}>{num('messagesPerMinute', 30, { max: '10000' })}</Field>
+          <Field label={t('Messages per day')} hint={t('Counts again from zero when the server restarts.')}>{num('messagesPerDay', 0, { max: '1000000' })}</Field>
+        </Fields>
+      </Card>
+
       <Card title={t('Sessions')} sub={t('How long a sign-in survives, and how many a member may hold at once.')}>
         <Fields cols={2}>
           <Field label={t('Idle lifetime (days)')} hint={t('Activity resets the clock.')}>

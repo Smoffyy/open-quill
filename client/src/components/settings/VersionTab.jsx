@@ -66,6 +66,7 @@ export default function VersionTab({ cfg, onChangelog }) {
     const head = `${appName} ${vp ? vp.full : ''}`.trim();
     const lines = [release?.codename ? `${head} (${release.codename})` : head];
     if (release?.released) lines.push(`Released ${release.released}`);
+    if (release?.install) lines.push(`Installed with ${release.install}`);
     if (!await copyText(lines.join('\n'))) return;
     setCopied(true);
     clearTimeout(copyTimer.current);
@@ -82,6 +83,7 @@ export default function VersionTab({ cfg, onChangelog }) {
           <div className="vh-meta">
             {release?.codename && <span className="vh-code">{release.codename}</span>}
             <span>{t("Version")} {vp ? vp.full : '—'}</span>
+            {release?.install && <span className="vh-pill">{release.install}</span>}
             {channel && <span className="vh-pill">{channel}{vp.build ? ' ' + vp.build : ''}</span>}
           </div>
           {released && <div className="vh-sub">{t("Released")} {released}</div>}

@@ -9,7 +9,7 @@ import { ensureCommon, highlight } from '../src/lib/hljs.js';
 import { dirOf, baseName as fileBaseName } from '../src/lib/files.js';
 import { previewKind, uploadFileOf, isVisionImage, needsConversion } from '../src/lib/filepreview.js';
 import { isAnimatedImage } from '../src/lib/animatedimage.js';
-import { splitTurn, withLive, groupCounts, fileChanges, totals, stepTarget, canonTool } from '../src/lib/codeview.js';
+import { splitTurn, withLive, groupCounts, groupTotals, fileChanges, sessionChanges, reversible, changeBar, fileRefMatcher, totals, stepTarget, canonTool } from '../src/lib/codeview.js';
 import { agentPanelState, groupPlans, isNewPlan, planRecords, latestPlanRef } from '../src/lib/agentpanel.js';
 import { oqrRecords } from '../src/lib/oqr.js';
 import { baseName, extOf, fmtSize, escHtml, diffLines, stableLineDiff, collapseRuns as collapseDiffRuns, splitHighlightedLines, markLine, buildTree as buildFileTree, findMatches, countFiles, allDirPaths, ancestorDirs } from '../src/lib/artifacts.js';
@@ -286,6 +286,11 @@ test('a group is summarised by kind, in a fixed order, with failures counted', (
   assert.equal(failed, 1);
 });
 
+test('several edits to one file count as one edited file', () => {
+  const edit = (path) => ({ call: { tool: 'str_replace', path }, result: { ok: true } });
+  assert.deepEqual(groupCounts([edit('a.js'), edit('a.js'), edit('b.js')]).list, [{ kind: 'edit', n: 2 }]);
+});
+
 test('file changes add up per path and follow moves and deletes', () => {
   const parts = splitTurn([
     toolRun({ tool: 'create_file', path: 'a.py' }, { ok: true, adds: 5, v: 1 }),
@@ -296,12 +301,56 @@ test('file changes add up per path and follow moves and deletes', () => {
     toolRun({ tool: 'delete_file', path: 'c.py' }, { ok: true })
   ].join(''));
   const changes = fileChanges(parts);
-  assert.deepEqual(changes, [{ path: 'src/a.py', adds: 7, dels: 1, created: true, v: 2 }]);
+  assert.deepEqual(changes, [{ path: 'src/a.py', adds: 7, dels: 1, created: true, from: 0, v: 2 }]);
   assert.deepEqual(totals(changes), { adds: 7, dels: 1 });
 });
 
+test('session changes run from the first version to the last and leave out undone replies', () => {
+  const first = toolRun({ tool: 'create_file', path: './a.py' }, { ok: true, path: 'a.py', adds: 5, v: 1, created: true });
+  const second = toolRun({ tool: 'str_replace', path: 'b.py' }, { ok: true, path: 'b.py', adds: 1, dels: 1, v: 4 });
+  const third = toolRun({ tool: 'str_replace', path: 'b.py' }, { ok: true, path: 'b.py', adds: 2, v: 5 });
+  const messages = [{ role: 'user', content: 'go' }, { role: 'assistant', content: first }, { role: 'assistant', content: second }];
+  assert.deepEqual(sessionChanges(messages, third), [
+    { path: 'a.py', adds: 5, dels: 0, created: true, from: 0, v: 1 },
+    { path: 'b.py', adds: 3, dels: 1, created: false, from: 3, v: 5 }
+  ]);
+  assert.deepEqual(sessionChanges([messages[1], { ...messages[2], filesUndone: true }]).map(c => c.path), ['a.py']);
+  assert.deepEqual(sessionChanges(null), []);
+});
+
+test('a reply can be undone only when every write can be put back', () => {
+  const check = (...runs) => { const parts = splitTurn(runs.join('')); return reversible(parts, fileChanges(parts)); };
+  const write = toolRun({ tool: 'create_file', path: 'a.py' }, { ok: true, v: 1, created: true });
+  assert.equal(check(write), true);
+  assert.equal(check(write, toolRun({ tool: 'bash', cmd: 'npm test' }, { ok: true })), true);
+  assert.equal(check(write, toolRun({ tool: 'delete_file', path: 'old.py' }, { ok: true })), false);
+  assert.equal(check(toolRun({ tool: 'str_replace', path: 'a.py' }, { ok: true, v: 1 })), false, 'nothing was kept from before the edit');
+  assert.equal(check(toolRun({ tool: 'view', path: 'a.py' }, { ok: true })), false);
+});
+
+test('change bars scale to the largest change and keep a small one visible', () => {
+  assert.deepEqual(changeBar({ adds: 100, dels: 0 }, 100), { add: 64, del: 0 });
+  assert.deepEqual(changeBar({ adds: 1, dels: 1 }, 1000), { add: 2, del: 2 });
+  assert.deepEqual(changeBar({ adds: 0, dels: 0 }, 0), { add: 0, del: 0 });
+});
+
+test('a file named in a reply resolves to one workspace file or to nothing', () => {
+  const match = fileRefMatcher(['src/app.js', 'test/app.js', 'README.md', 'src/store.js']);
+  assert.equal(match('src/app.js'), 'src/app.js');
+  assert.equal(match('./src/app.js:12'), 'src/app.js');
+  assert.equal(match('store.js'), 'src/store.js');
+  assert.equal(match('app.js'), null, 'two files share the name');
+  assert.equal(match('npm test'), null);
+});
+
+test('group totals count only the calls that worked', () => {
+  assert.deepEqual(groupTotals([{ result: { ok: true, adds: 3, dels: 1 } }, { result: { ok: false, adds: 9 } }, { result: null }]), { adds: 3, dels: 1 });
+});
+
 test('a step names what it acted on', () => {
+  assert.equal(stepTarget({ tool: 'bash', cmd: 'npm test', description: 'Run the test suite' }), 'Run the test suite');
   assert.equal(stepTarget({ tool: 'bash', cmd: 'npm test\necho done' }), 'npm test');
+  assert.equal(stepTarget({ tool: 'view', path: 'a.js', start: 10, end: 20 }), 'a.js:10-20');
   assert.equal(stepTarget({ tool: 'move_file', path: 'a', new_path: 'b' }), 'a → b');
   assert.equal(stepTarget({ tool: 'search', query: 'x' }), '"x"');
   assert.equal(stepTarget({ tool: 'create_file', partialPath: 'sr' }), 'sr');

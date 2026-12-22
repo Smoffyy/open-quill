@@ -26,6 +26,7 @@ export function livePreview(name, argsText) {
     else Object.assign(live, partial(path));
     const query = get('query'); if (p.query && p.query.closed && query) live.query = String(query).slice(0, 300);
     const cmd = get('cmd'); if (cmd != null) live.cmd = String(cmd).slice(0, 300);
+    const about = get('description'); if (tool === 'bash' && p.description && p.description.closed && about) live.description = String(about).slice(0, 120);
     const nm = get('name'); if (p.name && p.name.closed && nm) live.name = String(nm).slice(0, 120);
     return live;
   }

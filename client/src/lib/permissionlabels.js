@@ -18,7 +18,7 @@ export const PERMISSION_LABELS = {
   'chats.advanced': { label: 'Advanced chat controls', note: 'Per-chat sampling, a system prompt override and admin-only request options.' },
   'chats.share': { label: 'Share chats', note: 'Let people and groups read their chats.' },
   'models.unavailable': { label: 'Use unavailable models', note: 'Pick models an admin has marked unavailable.' },
-  'code.use': { label: 'Code sessions', note: 'Run Code sessions with a workspace and a command line.' },
+  'code.use': { label: 'Code sessions', note: 'Build in Code sessions with a private workspace. Running commands also depends on how the server is installed.' },
   'projects.create': { label: 'Create projects', note: 'Start projects and add knowledge to them.' },
   'projects.share': { label: 'Share projects', note: 'Give people and groups access to their projects.' },
   'uploads.create': { label: 'Upload files', note: 'Attach files and images, and upload to projects and workspaces.' },

@@ -125,6 +125,7 @@ export function snapshotsFor(userId) {
       steers: rec.steers.slice(),
       status: rec.status,
       promptTokens: rec.promptTokens,
+      elapsed: Date.now() - rec.startedAt,
       ask: rec.ask
     });
   }

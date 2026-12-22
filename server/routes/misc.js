@@ -10,12 +10,15 @@ import { staged, liveVersion } from '../lib/releases/releases.js';
 import { draftGet, draftSet } from '../lib/releases/draft.js';
 import { egressLog, clearEgressLog } from '../lib/net/egress.js';
 import { releaseInfo } from '../lib/core/release.js';
+import { INSTALL } from '../lib/core/appversion.js';
 import { sanitizeDocsConfig } from '../lib/catalog/modeldocs.js';
 
 const APP_FONTS = new Set(['literata', 'newsreader', 'sans']);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DOCS = { __proto__: null, credits: 'CREDITS.md', changelog: 'CHANGELOG.md', license: 'LICENSE', privacy: 'docs/privacy-security.md' };
+
+const ADMIN_DOCS = new Set(['changelog']);
 
 const FIELD_PERMISSIONS = {
   __proto__: null,
@@ -90,11 +93,11 @@ export default function registerMiscRoutes(app) {
   app.get('/api/admin/egress-log', authMiddleware, requirePermission('admin.policy'), (req, res) => res.json(egressLog()));
   app.delete('/api/admin/egress-log', authMiddleware, requirePermission('admin.policy'), (req, res) => { clearEgressLog(); res.json({ ok: true }); });
 
-  app.get('/api/release', authMiddleware, (req, res) => res.json(releaseInfo()));
+  app.get('/api/release', authMiddleware, requirePermission('admin.panel'), (req, res) => res.json({ ...releaseInfo(), install: `${INSTALL}, ${process.platform} ${process.arch}` }));
 
   app.get('/api/docs/:name', authMiddleware, async (req, res) => {
     const file = DOCS[req.params.name];
-    if (!file) return res.status(404).json({ error: 'not found' });
+    if (!file || (ADMIN_DOCS.has(req.params.name) && !can(req.user, 'admin.panel'))) return res.status(404).json({ error: 'not found' });
     let content;
     try { content = await fs.promises.readFile(path.join(__dirname, '..', '..', file), 'utf8'); }
     catch { content = `# ${req.params.name}\n\n_Create \`${file}\` in the project root to populate this._`; }

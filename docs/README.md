@@ -14,7 +14,8 @@
 
 ## Running Open Quill
 
-- [Building and running](building.md): install, configure, build, run and update
+- [Install with Docker](docker.md): the recommended way for teams, how it compares with npm, updates, backups and security
+- [Building and running](building.md): install from source with npm, configure, build, run and update
 - [Commands](commands.md): every npm script and what CI checks
 - [Databases](databases.md): running several isolated databases
 
@@ -29,3 +30,4 @@
 - [Sign-in methods](sign-in.md): passwords, single sign-on, LDAP and Active Directory, a trusted proxy and two-factor
 - [SCIM provisioning](provisioning.md): let Okta, Microsoft Entra ID or another identity provider manage accounts and groups
 - [Enterprise deployment](enterprise.md): a secure deployment checklist, monitoring, backups and recovery
+- [Hosting for the public](public-hosting.md): what to change before people you do not know can sign up

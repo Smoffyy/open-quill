@@ -7,7 +7,7 @@ import { can } from '../lib/authz/effective.js';
 import { access, atLeast, sharedWith, forgetResource } from '../lib/authz/acl.js';
 import * as sandbox from '../sandbox.js';
 import * as projectfiles from '../lib/projects/projectfiles.js';
-import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText, copyFiles } from '../lib/files/workspacefiles.js';
+import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText } from '../lib/files/workspacefiles.js';
 import { NOTES_MAX } from '../lib/projects/projecttools.js';
 
 function projectAt(req, res, needed = 'view') {
@@ -59,11 +59,9 @@ export default function registerProjectRoutes(app) {
     const r = projectAt(req, res); if (!r) return;
     const p = r.resource;
     const row = c => ({ id: c.id, title: c.title, updated_at: c.updated_at, starred: !!c.starred });
-    const all = db.chats.listByUser(req.user.id);
-    const chats = all.filter(c => c.project_id === p.id).map(row);
-    const sessions = all.filter(c => c.mode === 'code' && c.origin_project_id === p.id && !c.archived).map(row);
+    const chats = db.chats.listByUser(req.user.id).filter(c => c.project_id === p.id).map(row);
     const canShare = atLeast(r.level, 'manage') && can(req.user, 'projects.share');
-    res.json({ ...projectView(p, db.chats.projectCounts(req.user.id), r.level), canShare, chats, sessions });
+    res.json({ ...projectView(p, db.chats.projectCounts(req.user.id), r.level), canShare, chats });
   });
 
   app.patch('/api/projects/:id', authMiddleware, (req, res) => {
@@ -152,14 +150,6 @@ export default function registerProjectRoutes(app) {
     const ws = projectfiles.workspaceOfProject(pr.id);
     const r = restoreVersion(ws, String(req.body?.path || ''), parseInt(req.body?.v));
     res.status(r.status).json(r.status === 200 ? { ...r.body, files: fileView(ws), cap: capFor(req.user) } : r.body);
-  });
-
-  app.post('/api/projects/:id/code', authMiddleware, requirePermission('code.use', 'chats.create'), (req, res) => {
-    const pr = projectAt(req, res)?.resource; if (!pr) return;
-    const t = now();
-    const chat = db.chats.insert({ id: uid(), user_id: req.user.id, project_id: null, title: String(pr.name || 'Project').slice(0, 120), starred: 0, sandbox: 0, mode: 'code', origin_project_id: pr.id, created_at: t, updated_at: t });
-    const copied = copyFiles(projectfiles.workspaceOfProject(pr.id), sandbox.wsKey(chat), capFor(req.user));
-    res.json({ id: chat.id, title: chat.title, mode: 'code', originProjectId: pr.id, updated_at: t, copied });
   });
 
   app.delete('/api/projects/:id', authMiddleware, (req, res) => {

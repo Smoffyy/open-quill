@@ -35,6 +35,7 @@ export const SETTINGS = {
   sandbox_limit_mb_admin: tk('Sandbox storage for admins'), sandbox_limit_mb_user: tk('Sandbox storage for members'),
   model_queue: tk('Scheduling'), budget_user: tk('Member spend cap'), budget_admin: tk('Admin spend cap'),
   budget_warn_fraction: tk('Spend warning'), budget_enforce: tk('Enforce spend caps'),
+  messages_per_minute: tk('Messages per minute'), messages_per_day: tk('Messages per day'),
   session_ttl_days: tk('Session length'), max_sessions: tk('Sessions per account'),
   auto_title_enabled: tk('Chat titles'), auto_title_model_mode: tk('Title model'), auto_title_model_id: tk('Title model'),
   membank_enabled: tk('Expose the file set'), membank_hide_tools: tk('Hide tool calls'),

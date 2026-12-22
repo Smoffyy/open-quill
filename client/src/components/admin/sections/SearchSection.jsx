@@ -26,7 +26,7 @@ export default function SearchSection() {
               </Field>
               <Field label={t('Query URL')}
                 hint={t('The server calls {path} on this base. JSON output must be enabled in your SearXNG settings.py.', { path: '/search?format=json' })}>
-                <Input mono value={settings.searxngUrl || ''} placeholder="http://localhost:8888"
+                <Input mono value={settings.searxngUrl || ''} placeholder={`http://${settings.localHost}:8888`}
                   onChange={(e) => set('searxngUrl', e.target.value)} />
               </Field>
             </Fields>

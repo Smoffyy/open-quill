@@ -3,6 +3,7 @@ import dns from 'dns';
 import net from 'net';
 import { unguardedFetch, webSearchEgressAllowed, isPrivateAddress } from '../lib/net/egress.js';
 import { safeUrl } from '../lib/shared/safeurl.js';
+import { hostAddress } from '../lib/core/localhost.js';
 
 export function webSearchConfig() {
   let domains = [];
@@ -10,7 +11,7 @@ export function webSearchConfig() {
   return {
     enabled: getSetting('web_search_enabled', '0') === '1',
     engine: getSetting('web_search_engine', 'searxng'),
-    url: (getSetting('searxng_url', '') || '').trim().replace(/\/$/, ''),
+    url: hostAddress(getSetting('searxng_url', '')).trim().replace(/\/$/, ''),
     count: Math.max(1, Math.min(20, parseInt(getSetting('web_search_count', '5')) || 5)),
     domains
   };

@@ -17,6 +17,7 @@ import { foldInlineHtml, htmlBlockText } from '../../lib/rawhtml.js';
 import ReasoningBlock from './ReasoningBlock.jsx';
 
 export const ReasonSegs = React.createContext(null);
+export const FileRefs = React.createContext(null);
 const LiveSource = React.createContext(null);
 
 function isFenceLine(line) {
@@ -138,6 +139,13 @@ function CodeFence({ lang, code, at }) {
   return <CodeBlock lang={lang} code={code} />;
 }
 
+function InlineCode({ className, children }) {
+  const refs = React.useContext(FileRefs);
+  const path = refs && !className && typeof children === 'string' ? refs.match(children) : null;
+  if (!path) return <code className={className}>{children}</code>;
+  return <button type="button" className="md-file-ref" onClick={() => refs.open(path)} data-tip={path}><code>{children}</code></button>;
+}
+
 const mdComponents = {
   pre({ node, children }) {
     const el = Array.isArray(children) ? children[0] : children;
@@ -153,9 +161,7 @@ const mdComponents = {
     }
     return <CodeFence lang={m ? m[1] : ''} code={raw} at={node?.position} />;
   },
-  code({ className, children }) {
-    return <code className={className}>{children}</code>;
-  },
+  code: InlineCode,
   a({ node, title, ...props }) {
     return <a {...props} data-tip={title || undefined} />;
   },

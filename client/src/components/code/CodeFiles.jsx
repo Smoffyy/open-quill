@@ -3,7 +3,10 @@ import Viewer from '../artifacts/Viewer.jsx';
 import SaveToProject from '../artifacts/SaveToProject.jsx';
 import CodeMenu, { MenuItem, MenuSep } from './CodeMenu.jsx';
 import Tip from '../ui/Tip.jsx';
-import { Menu, Search, FilePlus, Upload, Download, Expand, Collapse, X, Dots, ChevDown, Folder, FileText, CodeTag, Pencil, Trash, Copy } from '../ui/icons.jsx';
+import CodeDiff, { Counts } from './CodeDiff.jsx';
+import { FileIcon } from './CodeTranscript.jsx';
+import { totals } from '../../lib/codeview.js';
+import { Search, FilePlus, Upload, Download, Expand, Collapse, X, Dots, Chevron, ChevDown, Folder, FolderOpen, FileText, ListChecks, Pencil, Trash, Copy } from '../ui/icons.jsx';
 import { api } from '../../lib/api.js';
 import { notify } from '../../lib/notify.js';
 import { copyText } from '../../lib/clipboard.js';
@@ -12,11 +15,13 @@ import { buildTree, extOf, baseName, ancestorDirs } from '../../lib/artifacts.js
 import { t } from '../../i18n.jsx';
 
 const TREE_KEY = 'oq-code-tree';
-const CODE_EXT = new Set(['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'c', 'h', 'cpp', 'cs', 'php', 'swift', 'sh', 'bash', 'html', 'htm', 'css', 'scss', 'json', 'yml', 'yaml', 'toml', 'sql', 'lua', 'vue', 'xml', 'svg']);
+const MAX_TABS = 8;
+export const CHANGES_VIEW = '*changes';
+export const FILES_VIEW = '*files';
 const MemoViewer = React.memo(Viewer);
 
 function readTreePref() {
-  try { return localStorage.getItem(TREE_KEY) !== '0'; } catch { return true; }
+  try { return localStorage.getItem(TREE_KEY) === '1'; } catch { return false; }
 }
 
 function RenameInput({ initial, onDone }) {
@@ -54,7 +59,7 @@ function FileRow({ f, depth, selected, writing, saving, renaming, onOpen, onActi
       onClick={() => onOpen(f.path)}
       onKeyDown={(e) => { if (e.key === 'Enter') onOpen(f.path); else if (e.key === 'F2') onAction('rename', f.path); else if (e.key === 'Delete') onAction('delete', f.path); }}
       onContextMenu={(e) => { e.preventDefault(); openMenu(true); }}>
-      <span className="cx-frow-ic">{CODE_EXT.has(extOf(f.path)) ? <CodeTag /> : <FileText />}</span>
+      <span className="cx-frow-ic"><FileIcon path={f.path} /></span>
       {renaming ? <RenameInput initial={name} onDone={(v) => onAction('renamed', f.path, v)} /> : <span className="cx-frow-name">{name}</span>}
       {(writing || saving) && <span className="cx-frow-live" aria-label={writing ? t('Writing…') : t('Saving…')} />}
       {!renaming && (
@@ -115,16 +120,69 @@ function Tree({ node, depth, closed, onToggle, ...rest }) {
   );
 }
 
-export default function CodeFiles({ chatId, files, live, pending = {}, busy, focus, projects = [], projectId = null, onFilesChanged, onClose, wide, onToggleWide }) {
-  const [active, setActive] = useState(null);
+function ChangeRow({ chatId, change, onOpenFile }) {
+  const [open, setOpen] = useState(false);
+  const dir = change.path.includes('/') ? change.path.slice(0, change.path.lastIndexOf('/')) : '';
+  return (
+    <li className={'cx-cv-item' + (open ? ' open' : '')}>
+      <div className="cx-cv-head">
+        <button type="button" className="cx-cv-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)} data-tip={change.path}>
+          <Chevron className={'cx-chev' + (open ? ' down' : '')} />
+          <span className="cx-ch-ic"><FileIcon path={change.path} /></span>
+          <span className="cx-ch-name">{baseName(change.path)}</span>
+          {dir && <span className="cx-ch-dir">{dir}</span>}
+          {change.created && <span className="cx-cv-new">{t('New')}</span>}
+          <Counts adds={change.adds} dels={change.dels} />
+        </button>
+        <button type="button" className="cx-ibtn" onClick={() => onOpenFile(change.path)} data-tip={t('Open file')} aria-label={t('Open {name}', { name: baseName(change.path) })}><FileText /></button>
+      </div>
+      {open && <CodeDiff chatId={chatId} path={change.path} from={change.from} to={change.v} />}
+    </li>
+  );
+}
+
+function ChangesView({ chatId, changes, onOpenFile }) {
+  if (!changes.length) {
+    return (
+      <div className="cx-empty">
+        <span className="cx-empty-ic"><ListChecks /></span>
+        <span className="cx-empty-title">{t('No changes to show')}</span>
+        <span className="cx-empty-text">{t('Files the assistant writes in this session are listed here with their differences.')}</span>
+      </div>
+    );
+  }
+  const sum = totals(changes);
+  return (
+    <div className="cx-cv">
+      <div className="cx-cv-sum">{changes.length === 1 ? t('1 file changed') : t('{n} files changed', { n: changes.length })}<Counts adds={sum.adds} dels={sum.dels} /></div>
+      <ul>{changes.map(c => <ChangeRow key={c.path} chatId={chatId} change={c} onOpenFile={onOpenFile} />)}</ul>
+    </div>
+  );
+}
+
+function PanelTab({ on, icon, label, count, onSelect, onClose, tip }) {
+  return (
+    <span className={'cx-tab' + (on ? ' on' : '')}>
+      <button type="button" role="tab" aria-selected={on} className="cx-tab-main" onClick={onSelect} data-tip={tip}>
+        {icon}<span className="cx-tab-label">{label}</span>{count > 0 && <span className="cx-count">{count}</span>}
+      </button>
+      {onClose && <button type="button" className="cx-tab-x" onClick={onClose} aria-label={t('Close {name}', { name: label })}><X /></button>}
+    </span>
+  );
+}
+
+export default function CodeFiles({ chatId, files, changes = [], live, pending = {}, busy, focus, projects = [], projectId = null, onFilesChanged, onClose, wide, onToggleWide }) {
+  const [view, setView] = useState(FILES_VIEW);
+  const [tabs, setTabs] = useState([]);
   const [showTree, setShowTree] = useState(readTreePref);
   const [filter, setFilter] = useState('');
-  const [searching, setSearching] = useState(false);
   const [closed, setClosed] = useState(() => new Set());
   const [renaming, setRenaming] = useState(null);
   const [creating, setCreating] = useState(null);
   const uploadRef = useRef(null);
+  const dirty = useRef(false);
   const base = '/api/chats/' + chatId;
+  const active = view === FILES_VIEW || view === CHANGES_VIEW ? null : view;
 
   const byPath = useMemo(() => {
     const m = new Map(files.map(f => [f.path, f]));
@@ -134,21 +192,49 @@ export default function CodeFiles({ chatId, files, live, pending = {}, busy, foc
   }, [files, pending, live]);
   const all = useMemo(() => [...byPath.values()], [byPath]);
 
-  useEffect(() => { setActive(null); setClosed(new Set()); setRenaming(null); setCreating(null); setFilter(''); }, [chatId]);
-  useEffect(() => { if (focus && focus.path) setActive(focus.path); }, [focus]);
-  useEffect(() => { setActive(a => (a && byPath.has(a) ? a : null)); }, [byPath]);
-  const livePath = live && live.path;
+  const openFile = useCallback((p) => {
+    setTabs(list => (list.includes(p) ? list : [...list, p].slice(-MAX_TABS)));
+    setView(p);
+  }, []);
+  const settled = async () => {
+    if (!dirty.current) return true;
+    const ok = await askConfirm({ title: t('Discard unsaved changes?'), message: t('Your edits to {name} have not been saved.', { name: baseName(active) }), confirm: t('Discard'), danger: true });
+    if (ok) dirty.current = false;
+    return ok;
+  };
+  const select = async (next) => {
+    if (next === view || !await settled()) return;
+    if (next === FILES_VIEW || next === CHANGES_VIEW) setView(next); else openFile(next);
+  };
+  const closeTab = async (p) => {
+    if (p === view && !await settled()) return;
+    const at = tabs.indexOf(p);
+    const rest = tabs.filter(x => x !== p);
+    setTabs(rest);
+    if (p === view) setView(rest[Math.min(at, rest.length - 1)] || FILES_VIEW);
+  };
+  const close = async () => { if (await settled()) onClose(); };
+  const selectRef = useRef(select);
+  selectRef.current = select;
+
+  useEffect(() => { setView(FILES_VIEW); setTabs([]); setClosed(new Set()); setRenaming(null); setCreating(null); setFilter(''); dirty.current = false; }, [chatId]);
+  useEffect(() => { if (focus && focus.path) selectRef.current(focus.path); }, [focus]);
   useEffect(() => {
-    if (!livePath) return;
-    setActive(a => a || livePath);
+    setTabs(list => (list.every(p => byPath.has(p)) ? list : list.filter(p => byPath.has(p))));
+    setView(v => (v === FILES_VIEW || v === CHANGES_VIEW || byPath.has(v) ? v : FILES_VIEW));
+  }, [byPath]);
+  useEffect(() => { dirty.current = false; }, [view]);
+  const shownPath = active || (live && live.path);
+  useEffect(() => {
+    if (!shownPath) return;
     setClosed(c => {
-      const anc = ancestorDirs(livePath).filter(d => c.has(d));
+      const anc = ancestorDirs(shownPath).filter(d => c.has(d));
       if (!anc.length) return c;
       const next = new Set(c);
       for (const d of anc) next.delete(d);
       return next;
     });
-  }, [livePath]);
+  }, [shownPath]);
 
   const q = filter.trim().toLowerCase();
   const shown = q ? all.filter(f => f.path.toLowerCase().includes(q)) : all;
@@ -167,12 +253,17 @@ export default function CodeFiles({ chatId, files, live, pending = {}, busy, foc
       const name = String(extra || '').trim();
       if (!name || name === baseName(path)) return;
       const to = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) + name : name;
-      try { const r = await api.post(base + '/files/rename', { path, to }); apply(r); if (active === path) setActive(r.path); } catch (e) { fail(e); }
+      try {
+        const r = await api.post(base + '/files/rename', { path, to });
+        setTabs(list => list.map(p => (p === path ? r.path : p)));
+        setView(v => (v === path ? r.path : v));
+        apply(r);
+      } catch (e) { fail(e); }
       return;
     }
     if (kind === 'download') { window.location.href = base + '/download?path=' + encodeURIComponent(path); return; }
     if (kind === 'copy') { if (await copyText(path)) notify(t('Path copied'), { icon: 'copy' }); return; }
-    if (kind === 'new') { setCreating(path || ''); setShowTree(true); return; }
+    if (kind === 'new') { setCreating(path || ''); return; }
     if (kind === 'delete') {
       if (busy) { notify(t('Wait for the reply to finish before changing files.')); return; }
       const ok = await askConfirm({
@@ -189,7 +280,7 @@ export default function CodeFiles({ chatId, files, live, pending = {}, busy, foc
     setCreating(null);
     const p = String(raw || '').trim();
     if (!p) return;
-    try { const r = await api.post(base + '/files/new', { path: p }); apply(r); setActive(r.path); } catch (e) { fail(e); }
+    try { const r = await api.post(base + '/files/new', { path: p }); apply(r); selectRef.current(r.path); } catch (e) { fail(e); }
   }
 
   async function upload(e) {
@@ -203,98 +294,87 @@ export default function CodeFiles({ chatId, files, live, pending = {}, busy, foc
   }
 
   const onSaved = useCallback((d) => { if (Array.isArray(d?.files)) onFilesChanged(d.files); }, [onFilesChanged]);
+  const onDirtyChange = useCallback((d) => { dirty.current = d; }, []);
   const crumbs = active ? active.split('/') : [];
   const empty = all.length === 0;
-  const treeVisible = showTree || !active;
+  const treeVisible = view === FILES_VIEW || (!!active && showTree);
 
   return (
     <section className={'cx-panel' + (wide ? ' wide' : '')} aria-label={t('Files')}>
       <div className="cx-panel-head">
-        <div className="cx-ph-left">
-          <Tip label={showTree ? t('Hide files') : t('Show files')}>
-            <button type="button" className={'cx-ibtn' + (showTree && active ? ' on' : '')} onClick={toggleTree}
-              aria-label={showTree ? t('Hide files') : t('Show files')} aria-pressed={showTree}><Menu /></button>
-          </Tip>
-          {active ? (
-            <span className="cx-crumbs" data-tip={active}>
-              {crumbs.slice(0, -1).map((c, i) => <span key={i} className="cx-crumb dim">{c}<span className="cx-crumb-sep">/</span></span>)}
-              <span className="cx-crumb">{crumbs[crumbs.length - 1]}</span>
-            </span>
-          ) : (
-            <span className="cx-crumbs"><span className="cx-crumb">{t('Files')}</span>{all.length > 0 && <span className="cx-count">{all.length}</span>}</span>
-          )}
+        <div className="cx-tabs" role="tablist" aria-label={t('Open files')}>
+          <PanelTab on={view === CHANGES_VIEW} icon={<ListChecks />} label={t('Changes')} count={changes.length} onSelect={() => select(CHANGES_VIEW)} />
+          <PanelTab on={view === FILES_VIEW} icon={<Folder />} label={t('Files')} count={all.length} onSelect={() => select(FILES_VIEW)} />
+          {tabs.map(p => (
+            <PanelTab key={p} on={view === p} icon={<FileIcon path={p} />} label={baseName(p)} tip={p} onSelect={() => select(p)} onClose={() => closeTab(p)} />
+          ))}
         </div>
         <div className="cx-ph-right">
-          <Tip label={t('Go to file')}>
-            <button type="button" className={'cx-ibtn' + (searching ? ' on' : '')} aria-label={t('Go to file')} aria-pressed={searching}
-              onClick={() => { setSearching(s => !s); setFilter(''); setShowTree(true); }}><Search /></button>
-          </Tip>
-          <Tip label={t('New file')}>
-            <button type="button" className="cx-ibtn" aria-label={t('New file')} disabled={busy} onClick={() => onAction('new', '')}><FilePlus /></button>
-          </Tip>
-          <Tip label={t('Upload files')}>
-            <button type="button" className="cx-ibtn" aria-label={t('Upload files')} disabled={busy} onClick={() => uploadRef.current?.click()}><Upload /></button>
-          </Tip>
-          <Tip label={t('Download all')}>
-            <a className={'cx-ibtn' + (empty ? ' off' : '')} href={empty ? undefined : base + '/zip'} aria-label={t('Download all')} aria-disabled={empty}><Download /></a>
-          </Tip>
+          {active && (
+            <Tip label={showTree ? t('Hide file tree') : t('Show file tree')}>
+              <button type="button" className={'cx-ibtn cx-tree-btn' + (showTree ? ' on' : '')} onClick={toggleTree}
+                aria-label={showTree ? t('Hide file tree') : t('Show file tree')} aria-pressed={showTree}><FolderOpen /></button>
+            </Tip>
+          )}
           <Tip label={wide ? t('Collapse') : t('Expand')}>
-            <button type="button" className="cx-ibtn" aria-label={wide ? t('Collapse') : t('Expand')} onClick={onToggleWide}>{wide ? <Collapse /> : <Expand />}</button>
+            <button type="button" className="cx-ibtn cx-wide-btn" aria-label={wide ? t('Collapse') : t('Expand')} onClick={onToggleWide}>{wide ? <Collapse /> : <Expand />}</button>
           </Tip>
           <Tip label={t('Close')}>
-            <button type="button" className="cx-ibtn" aria-label={t('Close')} onClick={onClose}><X /></button>
+            <button type="button" className="cx-ibtn" aria-label={t('Close')} onClick={close}><X /></button>
           </Tip>
         </div>
       </div>
-      <div className={'cx-panel-body' + (active ? ' viewing' : '') + (treeVisible ? ' with-tree' : '')}>
-        {treeVisible && (
-          <div className="cx-tree" role="tree" aria-label={t('Workspace files')}>
-            {searching && (
-              <div className="cx-tree-search">
-                <Search />
-                <input autoFocus value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('Go to file')} spellCheck={false}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { setSearching(false); setFilter(''); } else if (e.key === 'Enter' && shown[0]) setActive(shown[0].path); }} />
-              </div>
-            )}
-            {creating != null && (
-              <div className="cx-frow creating" style={{ '--depth': 0 }}>
-                <span className="cx-frow-ic"><FilePlus /></span>
-                <RenameInput initial={creating} onDone={(v) => (v == null ? setCreating(null) : createFile(v))} />
-              </div>
-            )}
-            {empty && creating == null ? (
-              <div className="cx-empty">
-                <span className="cx-empty-ic"><Folder /></span>
-                <span className="cx-empty-title">{t('No files yet')}</span>
-                <span className="cx-empty-text">{t('Files the assistant creates or edits appear here as it works.')}</span>
-                <div className="cx-empty-acts">
-                  <button type="button" className="cx-pill" disabled={busy} onClick={() => onAction('new', '')}><FilePlus />{t('New file')}</button>
-                  <button type="button" className="cx-pill" disabled={busy} onClick={() => uploadRef.current?.click()}><Upload />{t('Upload')}</button>
-                </div>
-              </div>
-            ) : shown.length === 0 && q ? (
-              <div className="cx-tree-none">{t('No files match “{q}”.', { q: filter })}</div>
-            ) : (
-              <Tree node={root} depth={0} closed={closed} onToggle={toggleDir} active={active} live={live} pending={pending}
-                renaming={renaming} onOpen={setActive} onAction={onAction} />
-            )}
-          </div>
-        )}
+      <div className={'cx-panel-body' + (active ? ' viewing' : '')}>
+        {view === CHANGES_VIEW && <ChangesView chatId={chatId} changes={changes} onOpenFile={select} />}
         {active && (
           <div className="cx-view">
-            <MemoViewer chatId={chatId} path={active}
+            <div className="cx-crumbs" data-tip={active}>
+              {crumbs.slice(0, -1).map((c, i) => <span key={i} className="cx-crumb dim">{c}<span className="cx-crumb-sep">/</span></span>)}
+              <span className="cx-crumb">{crumbs[crumbs.length - 1]}</span>
+            </div>
+            <MemoViewer key={active} chatId={chatId} path={active}
               liveText={live && live.path === active ? live.content : null}
               liveInfo={live && live.path === active ? live : null}
               committed={files.some(f => f.path === active)}
               fileV={byPath.get(active)?.v || 0}
               pendingText={active in pending ? pending[active] : null}
-              editable={!busy}
-              onSaved={onSaved}
-              canBack={!showTree} onBack={() => setActive(null)}
-              headerExtra={<>
-                {files.some(f => f.path === active) && <SaveToProject saveUrl={base + '/files/save'} path={active} projectId={projectId} projects={projects} />}
-                <button type="button" className="art-btn icon" onClick={() => setActive(null)} data-tip={t('Close file')} aria-label={t('Close file')}><X style={{ width: 14 }} /></button>
-              </>} />
+              editable={!busy} preferPreview={extOf(active) === 'md'}
+              onSaved={onSaved} onDirtyChange={onDirtyChange}
+              headerExtra={files.some(f => f.path === active) && <SaveToProject saveUrl={base + '/files/save'} path={active} projectId={projectId} projects={projects} />} />
+          </div>
+        )}
+        {treeVisible && (
+          <div className="cx-tree-col">
+            <div className="cx-tree-bar">
+              <label className="cx-tree-search">
+                <Search />
+                <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('Filter files…')} aria-label={t('Filter files…')} spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && filter) { e.preventDefault(); setFilter(''); } else if (e.key === 'Enter' && shown[0]) select(shown[0].path); }} />
+              </label>
+              <button type="button" className="cx-ibtn" data-tip={t('New file')} aria-label={t('New file')} disabled={busy} onClick={() => onAction('new', '')}><FilePlus /></button>
+              <button type="button" className="cx-ibtn" data-tip={t('Upload files')} aria-label={t('Upload files')} disabled={busy} onClick={() => uploadRef.current?.click()}><Upload /></button>
+              <a className={'cx-ibtn' + (empty ? ' off' : '')} href={empty ? undefined : base + '/zip'} data-tip={t('Download all')} aria-label={t('Download all')} aria-disabled={empty}><Download /></a>
+            </div>
+            <div className="cx-tree" role="tree" aria-label={t('Workspace files')}>
+              {creating != null && (
+                <div className="cx-frow creating" style={{ '--depth': 0 }}>
+                  <span className="cx-frow-ic"><FilePlus /></span>
+                  <RenameInput initial={creating} onDone={(v) => (v == null ? setCreating(null) : createFile(v))} />
+                </div>
+              )}
+              {empty && creating == null ? (
+                <div className="cx-empty">
+                  <span className="cx-empty-ic"><Folder /></span>
+                  <span className="cx-empty-title">{t('No files yet')}</span>
+                  <span className="cx-empty-text">{t('Files the assistant creates or edits appear here as it works.')}</span>
+                </div>
+              ) : shown.length === 0 && q ? (
+                <div className="cx-tree-none">{t('No files match “{q}”.', { q: filter })}</div>
+              ) : (
+                <Tree node={root} depth={0} closed={closed} onToggle={toggleDir} active={active} live={live} pending={pending}
+                  renaming={renaming} onOpen={select} onAction={onAction} />
+              )}
+            </div>
           </div>
         )}
       </div>

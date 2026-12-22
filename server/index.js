@@ -50,6 +50,7 @@ import { migratePromptBlocks } from './lib/prompt/systemprompt.js';
 import { ensureInitialRelease } from './lib/releases/releases.js';
 import { configureHealth } from './lib/core/health.js';
 import { errorHandler, notFound } from './lib/core/httperrors.js';
+import { prepareWorkspaces, watchBoxes, isolatedCommands } from './sandbox.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3001;
@@ -66,6 +67,7 @@ const ROUTES = [
   registerSharingRoutes, registerMiscRoutes
 ];
 
+prepareWorkspaces();
 installEgressGuard();
 migratePromptBlocks();
 ensureInitialRelease();
@@ -166,7 +168,8 @@ function startBackgroundWork() {
   const pruneOld = () => { pruneAudit(); pruneToolStats(); pruneSessions(); };
   pruneOld();
   setInterval(pruneOld, DAY_MS).unref();
-  warmHostEnv();
+  if (isolatedCommands) watchBoxes();
+  else warmHostEnv();
   startTaskScheduler();
   mcp.startHealthChecks();
   startLdapSync();

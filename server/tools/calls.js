@@ -1,9 +1,21 @@
 import { canonicalTool, BASH_TOOLS } from './aliases.js';
 
+const SAVED_TEXT_MAX = 6000;
+const SAVED_TEXT = { __proto__: null, create_file: ['content'], insert_lines: ['content'], str_replace: ['old_str', 'new_str'] };
+
+function saveText(o, call) {
+  for (const key of SAVED_TEXT[o.tool] || []) {
+    if (typeof call[key] !== 'string') continue;
+    o[key] = call[key].slice(0, SAVED_TEXT_MAX);
+    if (call[key].length > SAVED_TEXT_MAX) o.clipped = true;
+  }
+}
+
 export function cleanCall(call) {
   const o = { tool: canonicalTool(call.tool) };
   if (call.path != null) o.path = call.path;
-  if (BASH_TOOLS.has(o.tool)) { o.cmd = call.cmd ?? call.command ?? ''; if (call.workdir ?? call.cwd) o.workdir = call.workdir ?? call.cwd; }
+  saveText(o, call);
+  if (BASH_TOOLS.has(o.tool)) { o.cmd = call.cmd ?? call.command ?? ''; if (call.workdir ?? call.cwd) o.workdir = call.workdir ?? call.cwd; if (call.description) o.description = String(call.description).replace(/\s+/g, ' ').trim().slice(0, 120); }
   if (call.new_path != null || call.to != null) o.new_path = call.new_path ?? call.to;
   if (call.query != null) o.query = call.query;
   if (call.pattern != null) o.pattern = call.pattern;

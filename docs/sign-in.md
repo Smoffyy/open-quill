@@ -18,6 +18,7 @@ It must be `https`, except on `localhost` for testing. Each provider's dialog th
 - **Registration** under **Admin Panel → Users** is **Open**, **Approval** (new accounts wait as Pending until an admin approves them) or **Closed**. **Allowed email domains** limits sign-up to your company's domains.
 - Passwords are at least 8 characters and stored as Argon2id hashes. They are never logged or sent anywhere.
 - Sign-in is rate limited per account and per address. A wrong email and a wrong password give the same answer in the same time, so the form never reveals which accounts exist. Every failed attempt is recorded as `auth.login_fail`.
+- **New accounts per hour** limits how many accounts one network address can create, 30 by default. Raise it before a whole office signs up at once from the same address.
 - An account created by single sign-on, LDAP, SCIM or the proxy has no password and cannot sign in with one.
 
 Closing registration does not affect single sign-on, LDAP, the proxy or SCIM. Each of those has its own **New accounts** setting.

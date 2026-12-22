@@ -55,7 +55,7 @@ export default function VoiceSection() {
             : (
               <>
                 <Endpoint settings={settings} set={set} prefix="voiceStt" path="/audio/transcriptions"
-                  urlPlaceholder="http://localhost:8000/v1" modelPlaceholder="whisper-1" />
+                  urlPlaceholder={`http://${settings.localHost}:8000/v1`} modelPlaceholder="whisper-1" />
                 <Note>{t('Any OpenAI-compatible transcription endpoint works: whisper.cpp server, faster-whisper-server, Speaches, or OpenAI itself.')}</Note>
               </>
             )}
@@ -72,7 +72,7 @@ export default function VoiceSection() {
           {tts === 'browser'
             ? <Note>{t('Uses the voices Chrome exposes. A locally installed system voice is preferred automatically; Chrome network voices are synthesised by Google and need internet.')}</Note>
             : <Endpoint settings={settings} set={set} prefix="voiceTts" path="/audio/speech"
-              urlPlaceholder="http://localhost:8880/v1" modelPlaceholder="tts-1" />}
+              urlPlaceholder={`http://${settings.localHost}:8880/v1`} modelPlaceholder="tts-1" />}
           <Fields cols={2}>
             <Field label={t('Voice')}
               hint={tts === 'server'

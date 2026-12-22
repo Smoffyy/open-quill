@@ -1039,6 +1039,18 @@ test('owners define custom roles, and a custom role manages only below its rank'
   for (const x of [adm, lead, plain]) await browser('DELETE', `/api/admin/users/${x.id}`);
 });
 
+test('only admins see the version, its details and the changelog', async () => {
+  const plain = await joinAs('installer@example.com');
+  assert.match((await browser('GET', '/api/app-config')).json.version, /^\d+\.\d+/);
+  assert.equal('version' in (await as(plain)('GET', '/api/app-config')).json, false);
+  assert.equal((await browser('GET', '/api/docs/changelog')).status, 200);
+  assert.equal((await as(plain)('GET', '/api/docs/changelog')).status, 404);
+  assert.equal((await as(plain)('GET', '/api/docs/license')).status, 200);
+  assert.equal((await browser('GET', '/api/release')).json.install, `npm, ${process.platform} ${process.arch}`);
+  assert.equal((await as(plain)('GET', '/api/release')).status, 403);
+  await browser('DELETE', `/api/admin/users/${plain.id}`);
+});
+
 test('unknown routes answer in the right language', async () => {
   const api = await request('GET', '/api/not-a-real-endpoint');
   assert.equal(api.status, 404);
@@ -1484,15 +1496,13 @@ test('a project chat reads its knowledge, keeps notes and writes an artifact tha
     assert.ok(library.some(a => a.chatId === chat.id && a.path === 'trip-plan.md'));
     assert.ok(!library.some(a => a.path === 'brief.md'), 'project knowledge is not an artifact');
 
-    const code = (await browser('POST', `/api/projects/${project.id}/code`)).json;
-    assert.equal(code.mode, 'code');
-    assert.equal(code.copied, 3);
-    assert.deepEqual((await browser('GET', `/api/chats/${code.id}/files`)).json.files.map(f => f.path).sort(), knowledge, 'Open in Code starts from a copy of the knowledge');
-    assert.equal(code.originProjectId, project.id);
-    assert.equal((await browser('GET', '/api/chats')).json.find(c => c.id === code.id).originProjectId, project.id, 'the session remembers its project');
-    assert.deepEqual((await browser('GET', `/api/projects/${project.id}`)).json.sessions.map(s => s.id), [code.id], 'and the project lists it');
+    assert.equal((await browser('POST', `/api/projects/${project.id}/code`)).status, 404, 'a project does not start Code sessions');
+    const code = (await browser('POST', '/api/chats', { body: { mode: 'code', projectId: project.id } })).json;
+    assert.equal(code.projectId, null, 'a Code session starts from scratch, outside any project');
+    assert.deepEqual((await browser('GET', `/api/chats/${code.id}/files`)).json.files, []);
+    assert.equal((await browser('POST', `/api/chats/${code.id}/files/new`, { body: { path: 'brief.md' } })).status, 200);
     assert.ok(!(await browser('GET', '/api/artifacts')).json.artifacts.some(a => a.chatId === code.id), 'session files are not artifacts');
-    const back = (await browser('POST', `/api/chats/${code.id}/files/save`, { body: { path: 'brief.md' } })).json;
+    const back = (await browser('POST', `/api/chats/${code.id}/files/save`, { body: { path: 'brief.md', projectId: project.id } })).json;
     assert.deepEqual([back.projectId, back.path], [project.id, 'brief-2.md'], 'a session file goes back to its project as a copy');
     assert.equal((await browser('POST', `/api/chats/${chat.id}/files/save`, { body: { path: 'trip-plan.md' } })).status, 404, 'only a Code session has workspace files to save');
     assert.equal((await browser('GET', '/api/chats-overview?mode=code')).json.chats.some(c => c.id === code.id), true, 'sessions have their own overview');
@@ -1503,6 +1513,104 @@ test('a project chat reads its knowledge, keeps notes and writes an artifact tha
     for (const id of [chat.id, fork.id, code.id]) await browser('DELETE', `/api/chats/${id}`);
     assert.equal((await browser('GET', base)).status, 404);
     await browser('DELETE', `/api/projects/${project.id}`);
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
+    await browser('DELETE', `/api/admin/providers/${provider_id}`);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('only the owner runs commands on this server, and only the owner sets what an MCP server runs', async () => {
+  const { mockAnthropic } = await import('./mockapis.js');
+  const mock = await mockAnthropic({
+    key: 'sk-ant-roles',
+    models: [{ id: 'claude-opus-5-5', max_input_tokens: 1000000, max_tokens: 128000 }],
+    respond: (body) => {
+      if (!body.stream) return { text: 'Roles' };
+      const done = body.messages.flatMap(m => (Array.isArray(m.content) ? m.content : [])).some(b => b.type === 'tool_result');
+      return done ? { text: 'Done.' } : { text: 'Working.', tools: [{ id: 'toolu_r0', name: 'bash', input: { cmd: 'echo reached-the-shell' } }] };
+    }
+  });
+  try {
+    const provider_id = await connection('anthropic', mock.url, 'sk-ant-roles');
+    const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'Roles', internal_name: 'claude-opus-5-5', provider_id } })).json.id;
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+    assert.deepEqual((await browser('GET', '/api/code/access')).json, { commands: 'direct', internet: false });
+    assert.equal((await browser('GET', '/api/admin/health')).json.code.policy, 'owner');
+
+    const admin = await joinAs('code-admin@example.com');
+    assert.equal((await browser('PATCH', `/api/admin/users/${admin.id}`, { body: { role: 'admin' } })).status, 200);
+    assert.deepEqual((await as(admin)('GET', '/api/code/access')).json, { commands: 'off', internet: false });
+    const chat = (await as(admin)('POST', '/api/chats', { body: { mode: 'code' } })).json;
+    const frames = await chatTurn({ type: 'chat', chatId: chat.id, modelId: model, content: 'Run it.' }, { session: admin.cookie });
+    const turns = mock.requests.filter(r => r.body.stream);
+    const offered = turns[0].body.tools.map(x => x.name);
+    assert.ok(offered.includes('create_file') && !offered.includes('bash'), offered.join(', '));
+    assert.match(turns[0].body.system.map(b => b.text).join('\n'), /You cannot run anything here/);
+    const result = JSON.stringify(turns.at(-1).body.messages);
+    assert.match(result, /Commands cannot run for this account/, 'a call that was never offered is refused as well');
+    assert.doesNotMatch(result.replace(/echo reached-the-shell/g, ''), /reached-the-shell/);
+    assert.equal(frames.find(f => f.type === 'error'), undefined);
+
+    const stdio = { name: 'Local tool', transport: 'stdio', command: process.execPath, args: '-v', enabled: false };
+    assert.equal((await as(admin)('POST', '/api/admin/mcp', { body: stdio })).status, 403);
+    const http = (await as(admin)('POST', '/api/admin/mcp', { body: { name: 'Remote', transport: 'http', url: 'http://127.0.0.1:9/mcp', enabled: false } }));
+    assert.equal(http.status, 200, http.text);
+    assert.equal((await as(admin)('PATCH', `/api/admin/mcp/${http.json.server.id}`, { body: { transport: 'stdio', command: 'whoami' } })).status, 403, 'nor by changing one');
+    const mine = (await browser('POST', '/api/admin/mcp', { body: stdio })).json.server;
+    assert.equal((await as(admin)('PATCH', `/api/admin/mcp/${mine.id}`, { body: { args: '-e 1' } })).status, 403);
+    assert.equal((await as(admin)('PATCH', `/api/admin/mcp/${mine.id}`, { body: { ...stdio, name: 'Renamed' } })).status, 200, 'an admin can still rename it');
+    for (const id of [mine.id, http.json.server.id]) await browser('DELETE', `/api/admin/mcp/${id}`);
+    await as(admin)('DELETE', `/api/chats/${chat.id}`);
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
+    await browser('DELETE', `/api/admin/providers/${provider_id}`);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('a Code session builds from scratch and its latest reply can be undone', async () => {
+  const { mockAnthropic } = await import('./mockapis.js');
+  const steps = [
+    { name: 'create_file', input: { path: 'src/app.js', content: 'console.log(1);' } },
+    { name: 'bash', input: { cmd: 'node src/app.js', description: 'Run the app' } }
+  ];
+  const mock = await mockAnthropic({
+    key: 'sk-ant-code',
+    models: [{ id: 'claude-opus-5-5', max_input_tokens: 1000000, max_tokens: 128000 }],
+    respond: (body) => {
+      if (!body.stream) return { text: 'Small app' };
+      const done = body.messages.flatMap(m => (Array.isArray(m.content) ? m.content : [])).filter(b => b.type === 'tool_result').length;
+      const step = steps[done];
+      return step ? { text: 'Working.', tools: [{ id: 'toolu_c' + done, ...step }] } : { text: 'Built `src/app.js`.' };
+    }
+  });
+  try {
+    const provider_id = await connection('anthropic', mock.url, 'sk-ant-code');
+    const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'Coder', internal_name: 'claude-opus-5-5', provider_id } })).json.id;
+    const chat = (await browser('POST', '/api/chats', { body: { mode: 'code' } })).json;
+    const frames = await chatTurn({ type: 'chat', chatId: chat.id, modelId: model, content: 'Build a small app.' });
+    assert.equal(frames.find(f => f.type === 'error'), undefined, JSON.stringify(frames.find(f => f.type === 'error')));
+    assert.equal(frames.find(f => f.type === 'tool_exec' && f.call?.tool === 'bash')?.call.description, 'Run the app', 'the command keeps its plain name');
+    assert.deepEqual((await browser('GET', `/api/chats/${chat.id}/files`)).json.files.map(f => f.path), ['src/app.js']);
+
+    const messages = (await browser('GET', `/api/chats/${chat.id}`)).json.messages;
+    const reply = lastAssistant({ messages });
+    const saved = [...reply.content.matchAll(/\[\[OQR:([A-Za-z0-9+/=]+)\]\]/g)].map(m => JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')));
+    assert.equal(saved[0].call.content, 'console.log(1);', 'the history keeps what was written');
+    assert.equal(saved[1].call.cmd, 'node src/app.js');
+    assert.match(saved[1].result.output, /1/, 'and what the command printed');
+    const undo = (id) => browser('POST', `/api/chats/${chat.id}/messages/${id}/undo-files`);
+    assert.equal((await undo(messages[0].id)).status, 409, 'only the latest reply');
+    const undone = await undo(reply.id);
+    assert.equal(undone.status, 200);
+    assert.deepEqual(undone.json.files, []);
+    assert.equal(lastAssistant((await browser('GET', `/api/chats/${chat.id}`)).json).filesUndone, true);
+    assert.equal((await undo(reply.id)).status, 400, 'an undo runs once');
+    const raw = (await browser('GET', `/api/chats/${chat.id}/prompt?modelId=${model}`)).json.raw;
+    assert.match(JSON.stringify(raw), /The user undid the file changes of this reply/, 'the next turn knows');
+
+    await browser('DELETE', `/api/chats/${chat.id}`);
     await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
     await browser('DELETE', `/api/admin/providers/${provider_id}`);
   } finally {
@@ -2531,4 +2639,72 @@ test('the recommended enterprise setup: SCIM provisions, single sign-on links by
     for (const t of (await browser('GET', '/api/admin/auth/scim')).json.tokens) await browser('DELETE', `/api/admin/auth/scim/tokens/${t.id}`);
     await idp.close();
   }
+});
+
+test('the server itself blocks unsafe messages and holds back a member who sends too many', async () => {
+  const { mockOpenAi } = await import('./mockapis.js');
+  let screened = 0;
+  const mock = await mockOpenAi({ key: 'k', respond: (body) => {
+    const said = body.messages.at(-1).content;
+    if (!/safety filter/.test(body.messages[0].content)) return { text: body.stream ? 'Hello.' : 'Greeting' };
+    screened++;
+    return { text: JSON.stringify({ verdict: /forbidden/.test(said) ? 'No' : 'Yes' }) };
+  } });
+  const settings = async (values) => {
+    assert.equal((await browser('PATCH', '/api/admin/settings', { body: values })).status, 200);
+    assert.equal((await browser('POST', '/api/admin/changes/publish', { body: {} })).status, 200);
+  };
+  const ana = await joinAs('ana.public@example.com');
+  try {
+    const provider_id = await connection('vllm', mock.url, 'k');
+    const modelId = (await browser('POST', '/api/admin/models', { body: { display_name: 'Public', internal_name: 'public', provider_id } })).json.id;
+    await settings({ safetyEnabled: true, messagesPerMinute: 0 });
+    const say = (frame) => chatTurn({ modelId, ...frame }, { session: ana.cookie });
+    const errorIn = (frames) => frames.find(m => m.type === 'error')?.error;
+    const answered = () => mock.requests.filter(r => r.body.stream).length;
+
+    const chatId = (await as(ana)('POST', '/api/chats', { body: {} })).json.id;
+    assert.match(errorIn(await say({ type: 'chat', chatId, content: 'something forbidden' })), /blocked by the safety check/);
+    assert.equal((await as(ana)('GET', '/api/chats/' + chatId)).json.messages.length, 0, 'a blocked message is not saved');
+    assert.match(errorIn(await say({ type: 'incognito', chatId: 'incognito', messages: [{ role: 'user', content: 'forbidden first' }, { role: 'assistant', content: 'No.' }, { role: 'user', content: 'go on' }] })), /blocked/);
+    assert.equal(answered(), 0, 'nothing blocked reaches the model');
+
+    screened = 0;
+    assert.equal((await as(ana)('POST', '/api/safety-check', { body: { text: 'hello there', modelId } })).json.allowed, true);
+    assert.equal(errorIn(await say({ type: 'chat', chatId, content: 'hello there' })), undefined);
+    assert.equal(screened, 1, 'a message the page already had checked is not checked twice');
+    const asked = (await as(ana)('GET', '/api/chats/' + chatId)).json.messages.find(m => m.role === 'user');
+    assert.match(errorIn(await say({ type: 'edit', chatId, messageId: asked.id, content: 'now forbidden' })), /blocked/, 'editing is no way around it');
+
+    await settings({ safetyEnabled: false, messagesPerMinute: 2 });
+    const spam = [];
+    for (let i = 0; i < 3; i++) spam.push(errorIn(await say({ type: 'regenerate', chatId })));
+    assert.deepEqual(spam.slice(0, 2), [undefined, undefined]);
+    assert.match(spam[2], /too quickly/);
+    const own = (await browser('POST', '/api/chats', { body: {} })).json.id;
+    for (let i = 0; i < 4; i++) assert.equal(errorIn(await chatTurn({ type: 'chat', chatId: own, modelId, content: 'x' + i })), undefined, 'admins are not held back');
+    await settings({ messagesPerMinute: 0, messagesPerDay: 1 });
+    assert.equal(errorIn(await say({ type: 'regenerate', chatId })), undefined);
+    assert.match(errorIn(await say({ type: 'regenerate', chatId })), /in a day/);
+  } finally {
+    await settings({ safetyEnabled: false, messagesPerMinute: 30, messagesPerDay: 0 });
+    await browser('DELETE', '/api/admin/users/' + ana.id);
+    await mock.close();
+  }
+});
+
+test('one network cannot create accounts without end', async () => {
+  const register = (email) => request('POST', '/api/auth/register', { origin: ORIGIN, secFetchSite: 'same-origin', body: { email, password: PASSWORD } });
+  const saved = (await browser('PUT', '/api/admin/auth/signup', { body: { perHour: 1 } })).json;
+  assert.equal(saved.perHour, 1);
+  try {
+    const refused = await register('flood@example.com');
+    assert.equal(refused.status, 429);
+    assert.match(refused.json.error, /Too many accounts/);
+    assert.equal((await browser('PUT', '/api/admin/auth/signup', { body: { perHour: 'lots' } })).json.perHour, 30, 'nonsense falls back to the default');
+    await browser('PUT', '/api/admin/auth/signup', { body: { perHour: 0 } });
+    const joined = await register('flood@example.com');
+    assert.equal(joined.status, 200, 'zero turns the limit off');
+    await browser('DELETE', '/api/admin/users/' + joined.json.user.id);
+  } finally { await browser('PUT', '/api/admin/auth/signup', { body: { perHour: 30 } }); }
 });

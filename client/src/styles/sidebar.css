@@ -128,7 +128,7 @@
   position: absolute; top: 0; bottom: 0; width: 12px; z-index: 6;
   cursor: col-resize; display: grid; place-items: center; touch-action: none;
 }
-.side-resize { right: -6px; }
+.side-resize { right: -6.4px; }
 .resize-handle-grip {
   width: 3px; height: 48px; border-radius: 999px; background: var(--text-faint);
   opacity: 0; transition: opacity var(--fx-t, .15s) ease;

@@ -2,6 +2,7 @@ import { db, uid, now, getSetting } from '../../db.js';
 import { resolveModel, resolveModelOrDefault } from '../catalog/models.js';
 import { applyKwargs } from '../catalog/kwargs.js';
 import { budgetStatus } from '../members/budget.js';
+import { screenPrompt, blockedMessage } from '../prompt/safety.js';
 import { runQueued } from '../core/queue.js';
 import { ensureChain } from '../chats/tree.js';
 import { isRouter, resolveRouted } from '../catalog/router.js';
@@ -12,6 +13,14 @@ import { can } from '../authz/effective.js';
 import * as live from '../ws/live.js';
 
 const POLL_MS = 30000;
+
+async function runTask(user, task, turn) {
+  const verdict = await screenPrompt(user, task.prompt, task.model_id);
+  if (verdict.allowed) return runCompletion(turn);
+  const chatId = turn.chat.id;
+  live.sendLive(user.id, { type: 'error', chatId, error: blockedMessage(verdict) });
+  live.sendLive(user.id, { type: 'done', chatId });
+}
 
 export function fireTask(task) {
   const user = db.users.byId(task.user_id);
@@ -49,7 +58,7 @@ export function fireTask(task) {
 
   live.beginTurn(user.id, chat.id, model.id);
   const queueOn = getSetting('model_queue', '0') === '1';
-  runQueued(queueOn, model.id, () => live.sendLive(user.id, { type: 'queued', chatId: chat.id }), () => runCompletion({ chat, model, webSearchOn }))
+  runQueued(queueOn, model.id, () => live.sendLive(user.id, { type: 'queued', chatId: chat.id }), () => runTask(user, task, { chat, model, webSearchOn }))
     .catch(err => console.error('[tasks] run failed for', task.id, err))
     .finally(() => live.endTurn(chat.id));
 

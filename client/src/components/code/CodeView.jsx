@@ -1,26 +1,51 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CodeTranscript, { CodeMark } from './CodeTranscript.jsx';
 import CodeComposer from './CodeComposer.jsx';
-import CodeFiles from './CodeFiles.jsx';
+import CodeFiles, { CHANGES_VIEW, FILES_VIEW } from './CodeFiles.jsx';
+import CodeActivity from './CodeActivity.jsx';
 import CodeMenu, { MenuItem, MenuSep } from './CodeMenu.jsx';
 import ChatError from '../chat/ChatError.jsx';
 import ThreadSkeleton from '../chat/ThreadSkeleton.jsx';
 import Tip from '../ui/Tip.jsx';
-import { Laptop, Box, ChevDown, PanelRight, Download, DotsV, Down, Menu, Pencil, Copy, Star, Trash } from '../ui/icons.jsx';
+import ResizeHandle, { storedWidth } from '../ui/ResizeHandle.jsx';
+import { ChevDown, PanelRight, Download, DotsV, Down, ListChecks, Menu, Pencil, Copy, Star, Trash } from '../ui/icons.jsx';
 import { copyText } from '../../lib/clipboard.js';
 import { notify } from '../../lib/notify.js';
 import { pathForCode } from '../../lib/route.js';
+import { sessionChanges } from '../../lib/codeview.js';
+import { useDismiss } from '../../lib/dismiss.js';
+import { useCodeAccess } from '../../lib/codeaccess.js';
 import { t, tk } from '../../i18n.jsx';
 
-const PANEL_KEY = 'oq-code-panel-w';
+const PANEL_KEY = 'oq-code-files-w';
 const PANEL_MIN = 320;
 const MAIN_MIN = 360;
+const ACTIVITY_KEY = 'oq-code-activity';
+const ACTIVITY_ROOM = 1040;
+const ACTIVITY_WIDTH_KEY = 'oq-code-activity-w';
+const DETAILS_KEY = 'oq-code-details';
 
-function readPanelW() {
-  try { const n = parseInt(localStorage.getItem(PANEL_KEY), 10); return Number.isFinite(n) && n >= PANEL_MIN ? n : null; } catch { return null; }
+function clampActivity(w) { return Math.max(180, Math.min(w, 480, Math.round(window.innerWidth * 0.35))); }
+
+function readOn(key) {
+  try { return localStorage.getItem(key) !== '0'; } catch { return true; }
 }
 
-function SessionMenu({ open, setOpen, anchorRef, align, chat, onRename, onCopyLink, onToggleStar, onDelete, zipHref }) {
+function saveOn(key, on) {
+  try { localStorage.setItem(key, on ? '1' : '0'); } catch {}
+}
+
+function useWidth(ref) {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, [ref]);
+  return width;
+}
+
+function SessionMenu({ open, setOpen, anchorRef, align, chat, onRename, onCopyLink, onToggleStar, onDelete, zipHref, details, onToggleDetails }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
@@ -41,31 +66,31 @@ function SessionMenu({ open, setOpen, anchorRef, align, chat, onRename, onCopyLi
       <MenuItem icon={<Copy />} kbd="C" onClick={() => { setOpen(false); onCopyLink(); }}>{t('Copy link')}</MenuItem>
       <MenuItem icon={<Star />} onClick={() => { setOpen(false); onToggleStar(); }}>{chat?.starred ? t('Unstar') : t('Star')}</MenuItem>
       <MenuItem icon={<Download />} onClick={() => { setOpen(false); window.location.href = zipHref; }}>{t('Download all files')}</MenuItem>
+      <MenuItem icon={<ListChecks />} checked={details} onClick={() => { setOpen(false); onToggleDetails(); }}>{t('Show step details')}</MenuItem>
       <MenuSep />
       <MenuItem icon={<Trash />} danger kbd="D" onClick={() => { setOpen(false); onDelete(); }}>{t('Delete')}</MenuItem>
     </CodeMenu>
   );
 }
 
-function SessionHeader({ chat, chatId, files, project, onOpenProject, panelOpen, onTogglePanel, onRename, onToggleStar, onDelete, onOpenMenu }) {
+function SessionHeader({ chat, chatId, panelOpen, onTogglePanel, activity, activityOpen, onToggleActivity, details, onToggleDetails, onRename, onToggleStar, onDelete, onOpenMenu }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState(null);
   const chevRef = useRef(null);
   const moreRef = useRef(null);
+  const activityRef = useRef(null);
+  useDismiss(!!activity, onToggleActivity, activityRef);
   const title = chat && chat.title && chat.title !== 'New chat' ? chat.title : t('Untitled session');
   const zipHref = '/api/chats/' + chatId + '/zip';
   const startRename = () => { setDraft(chat?.title && chat.title !== 'New chat' ? chat.title : ''); setEditing(true); };
   const commit = () => { setEditing(false); const v = draft.trim(); if (v && v !== chat?.title) onRename(v); };
   const copyLink = async () => { if (await copyText(location.origin + pathForCode(chatId))) notify(t('Link copied'), { icon: 'copy' }); };
-  const menuProps = { chat, onRename: startRename, onCopyLink: copyLink, onToggleStar, onDelete, zipHref };
+  const menuProps = { chat, onRename: startRename, onCopyLink: copyLink, onToggleStar, onDelete, zipHref, details, onToggleDetails };
   return (
     <div className="cx-head">
       <div className="cx-head-left">
         <button type="button" className="cx-hbtn cx-menu-btn" onClick={onOpenMenu} aria-label={t('Menu')}><Menu /></button>
-        <Tip label={t('Runs on this server, in a private folder for each session')}>
-          <span className="cx-head-ic" aria-hidden="true"><Laptop /></span>
-        </Tip>
         {editing ? (
           <input className="cx-title-input" autoFocus value={draft} placeholder={t('Session name')} aria-label={t('Session name')}
             onChange={(e) => setDraft(e.target.value)} onBlur={commit}
@@ -76,23 +101,18 @@ function SessionHeader({ chat, chatId, files, project, onOpenProject, panelOpen,
         <button type="button" ref={chevRef} className={'cx-hbtn' + (menu === 'title' ? ' on' : '')} aria-label={t('More options for {title}', { title })}
           aria-haspopup="menu" aria-expanded={menu === 'title'} onClick={() => setMenu(m => (m === 'title' ? null : 'title'))}><ChevDown /></button>
         <SessionMenu open={menu === 'title'} setOpen={(v) => setMenu(v ? 'title' : null)} anchorRef={chevRef} align="left" {...menuProps} />
-        <button type="button" className="cx-tag" onClick={onTogglePanel}>
-          {files.length === 1 ? t('1 file') : t('{n} files', { n: files.length })}
-        </button>
-        {project && (
-          <button type="button" className="cx-tag cx-from" onClick={onOpenProject}
-            data-tip={t('This session started from a copy of this project. Open the project.')}>
-            <Box aria-hidden="true" /><span>{project.name}</span>
-          </button>
-        )}
       </div>
       <div className="cx-head-right">
+        <div className="cx-activity-wrap" ref={activityRef}>
+          <Tip label={activityOpen ? t('Hide activity') : t('Show activity')}>
+            <button type="button" className={'cx-hbtn lg' + (activityOpen ? ' on' : '')} onClick={onToggleActivity}
+              aria-label={activityOpen ? t('Hide activity') : t('Show activity')} aria-expanded={activityOpen}><ListChecks /></button>
+          </Tip>
+          {activity}
+        </div>
         <Tip label={panelOpen ? t('Hide files') : t('Show files')} keys="Alt+A">
           <button type="button" className={'cx-hbtn lg' + (panelOpen ? ' on' : '')} onClick={onTogglePanel}
             aria-label={panelOpen ? t('Hide files') : t('Show files')} aria-pressed={panelOpen}><PanelRight /></button>
-        </Tip>
-        <Tip label={t('Download all files')}>
-          <a className={'cx-hbtn lg' + (files.length ? '' : ' off')} href={files.length ? zipHref : undefined} aria-label={t('Download all files')}><Download /></a>
         </Tip>
         <button type="button" ref={moreRef} className={'cx-hbtn lg' + (menu === 'more' ? ' on' : '')} aria-label={t('More options')}
           aria-haspopup="menu" aria-expanded={menu === 'more'} onClick={() => setMenu(m => (m === 'more' ? null : 'more'))}><DotsV /></button>
@@ -150,13 +170,24 @@ function PlanPrompt({ onBuild, onKeep }) {
 export default function CodeView({
   userName, modelIcon, chatIcon, chat, chatId, booting, loading, messages, live, liveCalls, phase, status, statusDelay, streaming,
   files, liveFile, pendingFiles, fileFocus, onFilesChanged, projects, project, onOpenProject, composer, scroll, error, onDismissError,
-  onRename, onToggleStar, onDelete, onRetry, onContinue, onOpenFile, panelOpen, onTogglePanel, onOpenMenu, onBuildPlan
+  onRename, onToggleStar, onDelete, onRetry, onContinue, onUndo, onOpenFile, panelOpen, onTogglePanel, onOpenMenu, onBuildPlan
 }) {
-  const [panelW, setPanelW] = useState(readPanelW);
   const [wide, setWide] = useState(false);
-  const [resizing, setResizing] = useState(false);
   const [keptPlan, setKeptPlan] = useState(null);
+  const access = useCodeAccess(chatId);
   const rootRef = useRef(null);
+  const panelRef = useRef(null);
+  const clampPanel = useCallback((w) => {
+    const room = rootRef.current ? rootRef.current.clientWidth : window.innerWidth;
+    return Math.max(PANEL_MIN, Math.min(w, room - MAIN_MIN));
+  }, []);
+  const [panelW, setPanelW] = useState(() => storedWidth(PANEL_KEY, clampPanel));
+  const [activityPref, setActivityPref] = useState(() => readOn(ACTIVITY_KEY));
+  const [details, setDetails] = useState(() => readOn(DETAILS_KEY));
+  const [activityPop, setActivityPop] = useState(false);
+  const [activityW, setActivityW] = useState(() => storedWidth(ACTIVITY_WIDTH_KEY, clampActivity));
+  const activityRef = useRef(null);
+  const width = useWidth(rootRef);
   const fresh = !chatId && !booting;
   const showPanel = !!chatId && panelOpen;
   const last = messages[messages.length - 1];
@@ -165,45 +196,38 @@ export default function CodeView({
     ? <PlanPrompt onBuild={() => { setKeptPlan(last.id); onBuildPlan(); }} onKeep={() => { setKeptPlan(last.id); document.getElementById('oq-composer')?.focus(); }} />
     : null;
 
-  useEffect(() => { setWide(false); }, [chatId]);
+  const liveId = live?.id || null;
+  const liveText = live?.content || '';
+  const finished = liveText.slice(0, liveText.lastIndexOf(']]') + 2);
+  const known = useMemo(() => new Set(files.map(f => f.path)), [files]);
+  const changes = useMemo(() => sessionChanges(messages.filter(m => m.id !== liveId), finished).filter(c => known.has(c.path)),
+    [messages, liveId, finished, known]);
+  const docked = !!chatId && !showPanel && width >= ACTIVITY_ROOM;
+  const closeActivity = useCallback(() => setActivityPop(false), []);
+  const toggleActivity = () => {
+    if (!docked) { setActivityPop(o => !o); return; }
+    saveOn(ACTIVITY_KEY, !activityPref);
+    setActivityPref(!activityPref);
+  };
+  const toggleDetails = () => {
+    saveOn(DETAILS_KEY, !details);
+    setDetails(!details);
+  };
+  const openFrom = (path) => { setActivityPop(false); onOpenFile(path); };
+  const activity = (
+    <CodeActivity access={access} files={files} changes={changes} live={liveFile} project={project} onOpenProject={onOpenProject}
+      onOpenFile={openFrom} onOpenFiles={() => openFrom(FILES_VIEW)} onOpenChanges={() => openFrom(CHANGES_VIEW)} />
+  );
 
-  function startResize(e) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const box = rootRef.current?.getBoundingClientRect();
-    if (!box) return;
-    setResizing(true);
-    let last = panelW;
-    const move = (ev) => {
-      last = Math.round(Math.max(PANEL_MIN, Math.min(box.right - ev.clientX - 8, box.width - MAIN_MIN)));
-      setPanelW(last);
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      setResizing(false);
-      try { if (last) localStorage.setItem(PANEL_KEY, String(last)); } catch {}
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  }
-
-  function nudge(e) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    const box = rootRef.current?.getBoundingClientRect();
-    if (!box) return;
-    const cur = panelW || Math.round(box.width / 2);
-    const next = Math.max(PANEL_MIN, Math.min(cur + (e.key === 'ArrowLeft' ? 32 : -32), box.width - MAIN_MIN));
-    setPanelW(next);
-    try { localStorage.setItem(PANEL_KEY, String(next)); } catch {}
-  }
+  useEffect(() => { setWide(false); setActivityPop(false); }, [chatId]);
+  useEffect(() => { if (docked) setActivityPop(false); }, [docked]);
 
   return (
-    <div ref={rootRef} className={'code-view' + (fresh ? ' fresh' : '') + (showPanel ? ' with-panel' : '') + (wide && showPanel ? ' panel-wide' : '') + (resizing ? ' resizing' : '')}>
+    <div ref={rootRef} className={'code-view' + (fresh ? ' fresh' : '') + (showPanel ? ' with-panel' : '') + (wide && showPanel ? ' panel-wide' : '')}>
       <div className="cx-main">
         {chatId ? (
-          <SessionHeader chat={chat} chatId={chatId} files={files} project={project} onOpenProject={onOpenProject} panelOpen={showPanel} onTogglePanel={onTogglePanel}
+          <SessionHeader chat={chat} chatId={chatId} details={details} onToggleDetails={toggleDetails} panelOpen={showPanel} onTogglePanel={onTogglePanel}
+            activity={!docked && activityPop ? activity : null} activityOpen={docked ? activityPref : activityPop} onToggleActivity={docked ? toggleActivity : activityPop ? closeActivity : toggleActivity}
             onRename={onRename} onToggleStar={onToggleStar} onDelete={onDelete} onOpenMenu={onOpenMenu} />
         ) : (
           <div className="cx-head blank">
@@ -214,29 +238,34 @@ export default function CodeView({
           <div className={'thread cx-thread' + (fresh ? ' fresh' : '')} role="log" aria-label={t('Conversation')} aria-live="polite" aria-busy={streaming ? 'true' : 'false'}>
             {fresh && <CodeHero icon={modelIcon} userName={userName} />}
             {loading && messages.length === 0 && <ThreadSkeleton />}
-            <CodeTranscript messages={messages} live={live} liveCalls={liveCalls} phase={phase} status={status} statusDelay={statusDelay} modelIcon={chatIcon} chatId={chatId}
-              onOpenFile={onOpenFile} onRetry={onRetry} onContinue={onContinue} />
+            <CodeTranscript messages={messages} live={live} liveCalls={liveCalls} phase={phase} status={status} statusDelay={statusDelay} modelIcon={chatIcon} chatId={chatId} files={files} verbose={details} liveFile={liveFile}
+              onOpenFile={onOpenFile} onRetry={onRetry} onContinue={onContinue} onUndo={onUndo} />
             {error && <ChatError message={error} onDismiss={onDismissError} />}
             <div className="thread-pad" />
           </div>
         </div>
-        <div className="cx-dock-wrap">
+        <div className="composer-wrap active-composer">
           {scroll.showJump && (
             <button type="button" className="cx-jump" onClick={scroll.jumpDown} aria-label={t('Jump to latest')}><Down /></button>
           )}
-          <CodeComposer empty={fresh} chatId={chatId} {...composer} panel={composer.panel || planPanel} />
+          <CodeComposer empty={fresh} access={access} chatId={chatId} {...composer} panel={composer.panel || planPanel} />
         </div>
       </div>
+      {docked && activityPref && (
+        <div ref={activityRef} className="cx-activity-dock" style={activityW ? { width: activityW } : undefined}>
+          <ResizeHandle className="cx-activity-resizer" edge="left" targetRef={activityRef} clamp={clampActivity} storageKey={ACTIVITY_WIDTH_KEY}
+            label={t('Resize activity list')} hideLabel={t('Hide activity')} onCommit={setActivityW} onHide={toggleActivity} />
+          {activity}
+        </div>
+      )}
       {showPanel && (
-        <>
-          <div className="cx-resize" role="separator" aria-orientation="vertical" aria-label={t('Resize files panel')} tabIndex={0}
-            onPointerDown={startResize} onKeyDown={nudge} onDoubleClick={() => { setPanelW(null); try { localStorage.removeItem(PANEL_KEY); } catch {} }} />
-          <div className="cx-panel-slot" style={panelW && !wide ? { width: panelW } : undefined}>
-            <CodeFiles chatId={chatId} files={files} live={liveFile} pending={pendingFiles} busy={streaming} focus={fileFocus}
-              projects={projects} projectId={project?.id || null}
-              onFilesChanged={onFilesChanged} onClose={onTogglePanel} wide={wide} onToggleWide={() => setWide(w => !w)} />
-          </div>
-        </>
+        <div ref={panelRef} className="cx-panel-slot" style={panelW && !wide ? { width: panelW } : undefined}>
+          {!wide && <ResizeHandle className="cx-panel-resizer" edge="left" targetRef={panelRef} clamp={clampPanel} storageKey={PANEL_KEY}
+            label={t('Resize files panel')} hideLabel={t('Hide files')} onCommit={setPanelW} onHide={onTogglePanel} />}
+          <CodeFiles chatId={chatId} files={files} changes={changes} live={liveFile} pending={pendingFiles} busy={streaming} focus={fileFocus}
+            projects={projects} projectId={project?.id || null}
+            onFilesChanged={onFilesChanged} onClose={onTogglePanel} wide={wide} onToggleWide={() => setWide(w => !w)} />
+        </div>
       )}
     </div>
   );

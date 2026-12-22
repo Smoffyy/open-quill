@@ -5,6 +5,7 @@ import * as referenceFiles from '../lib/files/referencefiles.js';
 import * as workspaceSkills from '../lib/skills/workspaceskills.js';
 import * as mcp from '../lib/mcp/index.js';
 import { can } from '../lib/authz/effective.js';
+import { commandAccess } from '../lib/authz/commands.js';
 import { runCalculator, formatCalculatorResult } from './calculator.js';
 import { runTodo } from './todo.js';
 import { runAskUser, formatAskUser } from './askuser.js';
@@ -19,6 +20,7 @@ import { resolveToolName, nearestTool, SANDBOX_READONLY } from './aliases.js';
 
 const ERROR_CHARS = 400;
 const PLAN_MODE_ERROR = 'Plan mode is on, so the workspace is read-only. Finish the plan and let the user switch modes before changing files.';
+const NO_COMMANDS_ERROR = 'Commands cannot run for this account on this server. Work with the file tools, and tell the user how to run the code themselves.';
 const STOPPED_ERROR = 'Stopped by the user before this call finished.';
 const REVOKED_ERROR = 'This tool is no longer allowed for this account.';
 
@@ -163,8 +165,11 @@ const TOOLS = [
     on: f => f.sandboxOn,
     permission: 'code.use',
     async run(call, ctx) {
-      if (ctx.flags.planMode && !SANDBOX_READONLY.has(resolveToolName(call.tool, true))) return failure(call.tool, PLAN_MODE_ERROR);
-      const r = await sandbox.execTool(ctx.space, call, ctx.sandboxCap, ctx.stopSignal);
+      const tool = resolveToolName(call.tool, true);
+      if (ctx.flags.planMode && !SANDBOX_READONLY.has(tool)) return failure(call.tool, PLAN_MODE_ERROR);
+      const commands = tool === 'bash' ? commandAccess(ctx.owner) : 'off';
+      if (tool === 'bash' && commands === 'off') return failure(call.tool, NO_COMMANDS_ERROR);
+      const r = await sandbox.execTool(ctx.space, call, ctx.sandboxCap, ctx.stopSignal, { commands, userId: ctx.owner.id });
       return outcome(resultPayload(call, r), formatToolResult(call, r));
     }
   }

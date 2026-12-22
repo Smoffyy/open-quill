@@ -1,11 +1,11 @@
-export function rateLimiter({ windowMs, max, maxKeys = 5000 }) {
+export function rateLimiter({ windowMs, max = Infinity, maxKeys = 5000 }) {
   const hits = new Map();
-  return function allow(key) {
+  return function allow(key, limit = max) {
     const t = Date.now();
     const rec = hits.get(key);
     if (rec && t - rec.start < windowMs) {
       rec.n++;
-      return rec.n <= max;
+      return rec.n <= limit;
     }
     hits.set(key, { start: t, n: 1 });
     if (hits.size > maxKeys) {

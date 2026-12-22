@@ -8,6 +8,7 @@ export function resultPayload(rawCall, r) {
   if (r.adds != null) o.adds = r.adds;
   if (r.dels != null) o.dels = r.dels;
   if (r.bytes != null) o.bytes = r.bytes;
+  if (r.created) o.created = true;
   if (r.unchanged) o.unchanged = true;
   if (r.lines != null) o.lines = r.lines;
   if (r.count != null) o.count = r.count;

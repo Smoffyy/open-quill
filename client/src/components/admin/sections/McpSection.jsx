@@ -16,7 +16,8 @@ const TONE = { __proto__: null, connected: 'good', error: 'bad', new: undefined 
 const savedNote = (names, touched) => (names?.length && !touched ? t('Saved: {names}. Values stay on the server.', { names: names.join(', ') }) : '');
 
 export default function McpSection() {
-  const { confirm } = useAdmin();
+  const { confirm, user, workspace } = useAdmin();
+  const owner = user?.role === 'owner';
   const [servers, setServers] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -138,7 +139,7 @@ export default function McpSection() {
     <>
       <Card title={t('Servers')} flush
         sub={t('Tools from every enabled server are exposed to any model with tool calling, prefixed with mcp_. Servers run on this machine or your network; nothing is relayed through a third party. Members can attach HTTP servers of their own under Settings.')}
-        actions={<Btn kind="primary" size="sm" onClick={() => open({ ...BLANK })}>
+        actions={<Btn kind="primary" size="sm" onClick={() => open({ ...BLANK, transport: owner ? 'stdio' : 'http' })}>
           <Plus /> {t('Add server')}
         </Btn>}
         foot={anyError
@@ -261,6 +262,7 @@ export default function McpSection() {
               <Seg value={stdio ? 'stdio' : 'http'} label={t('Transport')}
                 onChange={(v) => setDraft(d => ({ ...d, transport: v }))}
                 options={[{ value: 'stdio', label: t('stdio') }, { value: 'http', label: t('HTTP') }]} />
+              {stdio && !owner && <Note>{t('Only an owner can add or change an MCP server that runs a command on this server.')}</Note>}
             </Field>
             {stdio ? (
               <>
@@ -285,7 +287,7 @@ export default function McpSection() {
             ) : (
               <>
                 <Field label={t('URL')} hint={t('Streamable HTTP and the older SSE transport both work. A bare address is tried at /mcp and /sse.')}>
-                  <Input mono value={draft.url} placeholder="http://localhost:8931/mcp"
+                  <Input mono value={draft.url} placeholder={`http://${workspace.settings.localHost}:8931/mcp`}
                     onChange={(e) => setDraft(d => ({ ...d, url: e.target.value }))} />
                 </Field>
                 <Field label={t('Headers')} optional hint={savedNote(draft.headerNames, draft.headersTouched) || t('One Name: value pair per line.')}>

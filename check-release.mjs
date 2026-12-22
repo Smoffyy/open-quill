@@ -82,6 +82,16 @@ if (found) {
   else if (/^\s*#\s/.test(body)) warnings.push(`release/${found.name}/notes.md starts with a heading, which repeats the name and version already shown above it.`);
 }
 
+const major = base.split('.')[0];
+for (const rel of ['compose.yaml', 'docs/docker.md']) {
+  let text;
+  try { text = fs.readFileSync(path.join(__dirname, rel), 'utf8'); }
+  catch { errors.push(`${rel} could not be read.`); continue; }
+  const named = [...text.matchAll(/(?:OPEN_QUILL_VERSION:-|ghcr\.io\/[\w/-]+:)(\d+)/g)].map(m => m[1]);
+  if (!named.length) errors.push(`${rel} does not name an image version.`);
+  for (const v of new Set(named)) if (v !== major) errors.push(`${rel} uses image version ${v}, this release is ${major}.`);
+}
+
 if (changelog) {
   const entry = entryFor(changelog, base);
   if (!entry) errors.push(`CHANGELOG.md has no "## [${base}]" section, and the version panel points users at it.`);

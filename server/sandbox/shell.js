@@ -1,14 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
-import { StringDecoder } from 'string_decoder';
-import { dirFor, resolveSafe, relOf } from './paths.js';
+import { dirFor, resolveSafe, relOf, safeId, boxWorkspace } from './paths.js';
 import { getCwd, setCwd } from './meta.js';
-import { pickShell, missingCommandHint } from './hostenv.js';
+import { pickShell, missingCommandHint, hostEnvInfo } from './hostenv.js';
 import { screenCommand, normalizeRel } from './guard.js';
+import { createCapture, posixScript, CWD_MARK, FLOOD_BYTES, OUT_CAP } from './capture.js';
+import { boxEnv, runInBox } from './boxes.js';
 
-const OUT_CAP = 20000;
-const ERR_CAP = 4000;
 function capOut(s) { s = String(s ?? ''); return s.length > OUT_CAP ? s.slice(0, OUT_CAP) + `\n… [output truncated at ${OUT_CAP} characters]` : s; }
 
 const ENV_KEEP = new Set([
@@ -43,16 +42,10 @@ export function childEnv(base, baseRel) {
   return out;
 }
 
-const CWD_MARK = '__OQ_CWD__';
-function wrapCommand(base, cmd, cpuSeconds) {
-  if (process.platform === 'win32') {
-    return `cd /d "${base}" & ( ${cmd} ) & set "__oq_ec=!errorlevel!" & echo ${CWD_MARK}!CD!& exit /b !__oq_ec!`;
-  }
-  const quoted = "'" + String(base).replace(/'/g, `'\\''`) + "'";
-  return `ulimit -t ${cpuSeconds} 2>/dev/null || true
-ulimit -f 8388608 2>/dev/null || true
-cd ${quoted} || exit 1\n${cmd}\n__oq_ec=$?\nprintf '\\n${CWD_MARK}%s\\n' "$PWD"\nexit $__oq_ec`;
-}
+const winScript = (base, cmd) =>
+  `cd /d "${base}" & ( ${cmd} ) & set "__oq_ec=!errorlevel!" & echo ${CWD_MARK}!CD!& exit /b !__oq_ec!`;
+
+export const commandEnv = () => boxEnv() || hostEnvInfo();
 
 const WIN_REWRITES = [
   [/^mkdir\s+-p\s+/i, 'mkdir '],
@@ -187,127 +180,112 @@ function killTree(child) {
   catch { try { child.kill('SIGKILL'); } catch {} }
 }
 
-export function bash(chatId, cmd, timeoutMs = 60000, workdir, signal = null) {
-  if (!cmd || !String(cmd).trim()) {
-    return Promise.resolve({ ok: false, error: 'cmd is required. Pass the command line to run, for example {"cmd": "node app.js"}.', output: '' });
-  }
-  const root = dirFor(chatId);
-  try { fs.mkdirSync(root, { recursive: true }); } catch {}
-  let baseRel = getCwd(chatId);
-  if (workdir != null && String(workdir).trim()) {
-    const wd = normalizeRel(workdir, { allowEmpty: true, label: 'workdir' });
-    if (!wd.ok) return Promise.resolve({ ok: false, error: wd.error, output: '' });
-    baseRel = wd.rel;
-  }
-  let base;
-  try { base = resolveSafe(chatId, baseRel); if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) { base = root; baseRel = ''; } }
-  catch { base = root; baseRel = ''; }
-
-  const screened = screenCommand(cmd, baseRel);
-  if (!screened.ok) return Promise.resolve({ ok: false, error: screened.error, output: '', exit: null, cwd: baseRel, blocked: true });
-
-  const stale = staleCdError(chatId, cmd, baseRel);
-  if (stale) return Promise.resolve({ ok: false, error: stale, output: '', exit: null, cwd: baseRel, blocked: true });
-
-  const win = process.platform === 'win32';
-  const shell = pickShell();
-  const xlat = win ? winTranslate(cmd) : { cmd: String(cmd), notes: [] };
-  const wrapped = wrapCommand(base, xlat.cmd, Math.max(5, Math.ceil(timeoutMs / 1000) + 30));
-
+function runHere(script, { base, baseRel, timeoutMs, signal }) {
   return new Promise((resolve) => {
+    const env = childEnv(base, baseRel);
+    const opts = { cwd: base, env, stdio: ['ignore', 'pipe', 'pipe'] };
     let child;
     try {
-      const env = childEnv(base, baseRel);
-      if (win) child = spawn(shell, ['/d', '/s', '/v:on', '/c', `"${wrapped}"`], { cwd: base, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, windowsVerbatimArguments: true });
-      else child = spawn(shell, ['-c', wrapped], { cwd: base, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    } catch (e) { resolve({ ok: false, output: '', error: String(e.message || e), exit: null }); return; }
+      child = process.platform === 'win32'
+        ? spawn(pickShell(), ['/d', '/s', '/v:on', '/c', `"${script}"`], { ...opts, windowsHide: true, windowsVerbatimArguments: true })
+        : spawn(pickShell(), ['-c', script], { ...opts, detached: true });
+    } catch (e) { resolve({ reason: 'failed', message: String(e.message || e), transcript: '', stderr: '' }); return; }
 
-    const MAX = 12 * 1024 * 1024;
-    const HEAD_KEEP = OUT_CAP + 2000;
-    const TAIL_KEEP = 4096;
-    let head = '', tail = '', chars = 0, size = 0, killed = false, timedOut = false, settled = false;
-    let errText = '';
-    const decoders = { out: new StringDecoder('utf8'), err: new StringDecoder('utf8') };
-    const grab = (which) => (b) => {
-      if (killed) return;
-      size += b.length;
-      const s = decoders[which].write(b);
-      if (s) {
-        if (which === 'err' && errText.length < ERR_CAP) errText += s.slice(0, ERR_CAP - errText.length);
-        chars += s.length;
-        if (head.length < HEAD_KEEP) head += s.slice(0, HEAD_KEEP - head.length);
-        tail = tail.length + s.length > TAIL_KEEP ? (tail + s).slice(-TAIL_KEEP) : tail + s;
-      }
-      if (size > MAX) { killed = true; killTree(child); }
-    };
-    const transcript = () => (chars <= HEAD_KEEP ? head : head + tail);
-    child.stdout.on('data', grab('out'));
-    child.stderr.on('data', grab('err'));
-    const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs);
-
-    let stoppedByUser = false;
-    const onAbort = () => { stoppedByUser = true; killTree(child); };
-    if (signal) {
-      if (signal.aborted) onAbort();
-      else signal.addEventListener('abort', onAbort, { once: true });
-    }
-
-    const parseTail = (raw) => {
-      let text = raw;
-      let nextCwd = null;
-      const mi = text.lastIndexOf(CWD_MARK);
-      if (mi !== -1) {
-        const after = text.slice(mi + CWD_MARK.length);
-        const nl = after.indexOf('\n');
-        const cwdAbs = (nl === -1 ? after : after.slice(0, nl)).trim();
-        const rest = nl === -1 ? '' : after.slice(nl + 1);
-        text = (text.slice(0, mi) + rest).replace(/\n$/, '');
-        if (cwdAbs) {
-          try {
-            const r = relOf(chatId, path.resolve(cwdAbs));
-            nextCwd = (!r.startsWith('..') && !path.isAbsolute(r)) ? r : '';
-          } catch { nextCwd = null; }
-        }
-      } else if (workdir != null && String(workdir).trim()) {
-        try { nextCwd = relOf(chatId, base); } catch { nextCwd = null; }
-      }
-      return { text, nextCwd };
-    };
+    let reason = null;
+    const stop = (why) => { reason ||= why; killTree(child); };
+    const capture = createCapture(() => stop('flood'));
+    child.stdout.on('data', (b) => capture.push('out', b));
+    child.stderr.on('data', (b) => capture.push('err', b));
+    const timer = setTimeout(() => stop('timeout'), timeoutMs);
+    const onAbort = () => stop('stopped');
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
 
     const done = (r) => {
-      if (settled) return;
-      settled = true;
       clearTimeout(timer);
-      if (signal) { try { signal.removeEventListener('abort', onAbort); } catch {} }
-      resolve(r);
+      signal?.removeEventListener('abort', onAbort);
+      resolve({ ...capture.read(), ...r });
     };
-    child.on('error', (e) => done({ ok: false, output: capOut(parseTail(transcript()).text), error: String(e.message || e), exit: null, cwd: getCwd(chatId) }));
-    child.on('close', (code) => {
-      const { text, nextCwd } = parseTail(transcript());
-      if (stoppedByUser) return done({ ok: false, output: capOut(text), error: 'Stopped by the user.', exit: null, cwd: getCwd(chatId) });
-      if (timedOut) return done({ ok: false, output: capOut(text), error: `Timed out after ${Math.round(timeoutMs / 1000)}s`, exit: null, cwd: getCwd(chatId) });
-      if (killed) return done({ ok: false, output: capOut(text), error: `Output exceeded ${Math.round(MAX / 1048576)} MB; process killed.`, exit: null, cwd: getCwd(chatId) });
-      const exit = typeof code === 'number' ? code : 1;
-      const benignMkdir = exit !== 0 && MKDIR_WORDS.has(baseWord(lastSegment(xlat.cmd))) && onlyMkdirCollisions(text);
-      if ((exit === 0 || benignMkdir) && nextCwd !== null) setCwd(chatId, nextCwd);
-      const cwd = getCwd(chatId);
-      const xnote = xlat.notes.length ? `\n\n[Adjusted for Windows: ${xlat.notes.join(', ')}. Unix flags like -p and -rf do not exist here; prefer the dedicated file tools.]` : '';
-      if (exit === 0) return done({ ok: true, output: capOut(text) + xnote, exit: 0, cwd });
-      if (benignMkdir) {
-        return done({
-          ok: true, exit: 0, cwd, output: capOut(text) + xnote,
-          note: 'the directory already existed, so there was nothing to create. This is the state you asked for — do not retry. `make_dir` succeeds whether or not the folder is already there.'
-        });
-      }
-      let hinted = (capOut(text) || `Exited with code ${exit}`) + xnote;
-      const notFound = /is not recognized as an internal or external command/i.test(hinted)
-        || /: (?:command )?not found/i.test(hinted) || exit === 9009 || exit === 127;
-      const unixFlavoured = win && /parameter format not correct|invalid number of parameters/i.test(hinted);
-      const badSlash = win && /invalid switch|the syntax of the command is incorrect/i.test(hinted);
-      if (notFound) hinted += '\n\nHINT: ' + missingCommandHint();
-      else if (unixFlavoured) hinted += '\n\nHINT: `find`, `sort` and `more` exist on Windows but they are the WINDOWS commands, not the Unix ones. Windows `find` searches file contents for a literal string and does not understand `-name`, `-type`, `-exec` or `.` as a starting directory. Do not retry it with different flags. Use the dedicated file tools instead: `find` for name patterns (e.g. {"pattern": "**/*.java"}), `search` for text inside files, and `list_files` for the tree. They work identically on every OS.';
-      else if (badSlash) hinted += '\n\nHINT: this is almost always cmd.exe reading a `/` inside a path as a switch, not a separator. `mkdir a/b`, `del x/y.txt` and similar fail this way even though `cd`, this app\'s file tools, and every real interpreter accept forward slashes fine. Rewrite the path with backslashes (`mkdir a\\b`) or, better, use the dedicated file tools (make_dir, create_file, delete_file, copy_file, move_file) which take forward-slash paths on every OS.';
-      return done({ ok: false, output: hinted, stderr: errText.trim() || undefined, exit, error: `Exited with code ${exit}`, cwd });
-    });
+    child.on('error', (e) => done({ reason: 'failed', message: String(e.message || e) }));
+    child.on('close', (code) => done({ reason, code }));
   });
+}
+
+function splitCwd(chatId, raw) {
+  const at = raw.lastIndexOf(CWD_MARK);
+  if (at === -1) return { text: raw, cwd: null };
+  const after = raw.slice(at + CWD_MARK.length);
+  const nl = after.indexOf('\n');
+  const abs = (nl === -1 ? after : after.slice(0, nl)).trim();
+  const rest = nl === -1 ? '' : after.slice(nl + 1);
+  const text = (raw.slice(0, at) + rest).replace(/\n$/, '');
+  if (!abs) return { text, cwd: null };
+  const rel = relOf(chatId, path.resolve(abs));
+  return { text, cwd: !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : '' };
+}
+
+const STOPPED_BY = {
+  __proto__: null,
+  stopped: () => 'Stopped by the user.',
+  timeout: (r, o) => `Timed out after ${Math.round(o.timeoutMs / 1000)}s`,
+  flood: () => `Output exceeded ${Math.round(FLOOD_BYTES / 1048576)} MB; process killed.`,
+  storage: (r, o) => `The workspace went over its storage limit (${Math.round(o.maxBytes / 1048576)} MB), so the command was stopped. Delete files you do not need before trying again.`,
+  failed: (r) => r.message,
+  unavailable: (r) => r.message
+};
+
+function explainFailure(text, code, win, env) {
+  const notFound = /is not recognized as an internal or external command/i.test(text) || /: (?:command )?not found/i.test(text) || code === 9009 || code === 127;
+  if (notFound) return '\n\nHINT: ' + missingCommandHint(env);
+  if (win && /parameter format not correct|invalid number of parameters/i.test(text)) return '\n\nHINT: `find`, `sort` and `more` exist on Windows but they are the WINDOWS commands, not the Unix ones. Windows `find` searches file contents for a literal string and does not understand `-name`, `-type`, `-exec` or `.` as a starting directory. Do not retry it with different flags. Use the dedicated file tools instead: `find` for name patterns (e.g. {"pattern": "**/*.java"}), `search` for text inside files, and `list_files` for the tree. They work identically on every OS.';
+  if (win && /invalid switch|the syntax of the command is incorrect/i.test(text)) return '\n\nHINT: this is almost always cmd.exe reading a `/` inside a path as a switch, not a separator. `mkdir a/b`, `del x/y.txt` and similar fail this way even though `cd`, this app\'s file tools, and every real interpreter accept forward slashes fine. Rewrite the path with backslashes (`mkdir a\\b`) or, better, use the dedicated file tools (make_dir, create_file, delete_file, copy_file, move_file) which take forward-slash paths on every OS.';
+  return '';
+}
+
+export async function bash(chatId, cmd, timeoutMs = 60000, workdir, signal = null, { isolated = false, maxBytes = 0, userId = '' } = {}) {
+  const refuse = (error, extra = {}) => ({ ok: false, error, output: '', ...extra });
+  if (!cmd || !String(cmd).trim()) return refuse('cmd is required. Pass the command line to run, for example {"cmd": "node app.js"}.');
+  const root = dirFor(chatId);
+  try { fs.mkdirSync(root, { recursive: true }); } catch {}
+  const given = workdir != null && String(workdir).trim();
+  let baseRel = getCwd(chatId);
+  if (given) {
+    const wd = normalizeRel(workdir, { allowEmpty: true, label: 'workdir' });
+    if (!wd.ok) return refuse(wd.error);
+    baseRel = wd.rel;
+  }
+  if (!isDir(chatId, baseRel)) baseRel = '';
+  const base = baseRel ? resolveSafe(chatId, baseRel) : root;
+
+  const screened = screenCommand(cmd, baseRel);
+  if (!screened.ok) return refuse(screened.error, { exit: null, cwd: baseRel, blocked: true });
+  const stale = staleCdError(chatId, cmd, baseRel);
+  if (stale) return refuse(stale, { exit: null, cwd: baseRel, blocked: true });
+
+  const win = !isolated && process.platform === 'win32';
+  const xlat = win ? winTranslate(cmd) : { cmd: String(cmd), notes: [] };
+  const cpuSeconds = Math.max(5, Math.ceil(timeoutMs / 1000) + 30);
+  const r = isolated
+    ? await runInBox({ key: safeId(chatId), workspace: boxWorkspace(chatId), cwd: baseRel, cmd: xlat.cmd, timeoutMs, cpuSeconds, maxBytes, userId }, signal)
+    : await runHere(win ? winScript(base, xlat.cmd) : posixScript(base, xlat.cmd, { cpuSeconds }), { base, baseRel, timeoutMs, signal });
+
+  const { text, cwd: moved } = splitCwd(chatId, r.transcript || '');
+  const nextCwd = moved ?? (given ? baseRel : null);
+  if (r.reason) return { ok: false, output: capOut(text), error: STOPPED_BY[r.reason](r, { timeoutMs, maxBytes }), exit: null, cwd: getCwd(chatId) };
+
+  const exit = typeof r.code === 'number' ? r.code : 1;
+  const benignMkdir = exit !== 0 && MKDIR_WORDS.has(baseWord(lastSegment(xlat.cmd))) && onlyMkdirCollisions(text);
+  if ((exit === 0 || benignMkdir) && nextCwd !== null) setCwd(chatId, nextCwd);
+  const cwd = getCwd(chatId);
+  const adjusted = xlat.notes.length ? `\n\n[Adjusted for Windows: ${xlat.notes.join(', ')}. Unix flags like -p and -rf do not exist here; prefer the dedicated file tools.]` : '';
+  if (exit === 0) return { ok: true, output: capOut(text) + adjusted, exit: 0, cwd };
+  if (benignMkdir) {
+    return {
+      ok: true, exit: 0, cwd, output: capOut(text) + adjusted,
+      note: 'the directory already existed, so there was nothing to create. This is the state you asked for, so do not retry. `make_dir` succeeds whether or not the folder is already there.'
+    };
+  }
+  const shown = (capOut(text) || `Exited with code ${exit}`) + adjusted;
+  const output = shown + explainFailure(shown, exit, win, isolated ? boxEnv() : undefined);
+  return { ok: false, output, stderr: (r.stderr || '').trim() || undefined, exit, error: `Exited with code ${exit}`, cwd };
 }

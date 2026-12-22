@@ -1,3 +1,4 @@
+import { LOCAL_HOST } from '../lib/core/localhost.js';
 import { BRAND_ICON_FIELDS, LEGACY_MARK_SET, MODEL_WEAVE, remapBrandPath, retireLegacyMark } from '../lib/appearance/brand.js';
 
 function remapModelIcons(db, remap) {
@@ -13,9 +14,10 @@ function remapModelIcons(db, remap) {
 
 const UPGRADES = [
   ['seeded', ({ setSetting, uid }) => {
-    setSetting('api_base_url', 'http://localhost:9931');
+    const base_url = `http://${LOCAL_HOST}:9931`;
+    setSetting('api_base_url', base_url);
     setSetting('api_key', '');
-    setSetting('providers', [{ id: uid(), name: 'llama.cpp', type: 'llamacpp', base_url: 'http://localhost:9931', api_key: '' }]);
+    setSetting('providers', [{ id: uid(), name: 'llama.cpp', type: 'llamacpp', base_url, api_key: '' }]);
   }],
   ['brand_paths_v2', ({ db, getSetting, setSetting }) => {
     remapModelIcons(db, remapBrandPath);

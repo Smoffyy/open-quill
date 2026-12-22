@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { revealChunk, revealPeriod, hasMarker } from '../src/lib/turnstream.js';
 import { resolveReveal, revealSpeedMs, REVEAL_STYLES } from '../src/lib/reveal.js';
 import { LAYOUTS } from '../src/lib/layout.js';
@@ -339,6 +340,14 @@ test('resume rebuilds every turn, skips malformed ones and only syncs the view w
   assert.equal(on.calls.filter(c => c[0] === 'resumeRec').length, 1);
   assert.equal(did(on, 'syncView'), true);
   assert.equal(did(on, 'setPromptTokens'), true);
+});
+
+test('the frame handlers only use what the turn records really offer', () => {
+  const source = (name) => fs.readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
+  const offered = /return useMemo\(\(\) => \(\{([^}]*)\}\)/.exec(source('lib/genmirror.js'))[1].match(/\w+/g);
+  const used = [...source('lib/wsmessages.js').matchAll(/ctx\.mirror\.(\w+)/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(used)].filter(name => !offered.includes(name)), []);
+  assert.match(source('App.jsx'), /const wsCtx = \{[\s\S]*?\s{4}mirror,\s/, 'App hands over the records whole, so none can be left out');
 });
 
 test('resume settles a reply that ended while the socket was down, and leaves running and finished ones alone', () => {

@@ -25,6 +25,7 @@ Run these from the repository root unless a row says otherwise.
 | `npm run release:sync` | Set the version in every `package.json` and lockfile from the newest heading in `CHANGELOG.md` |
 | `npm run auth:recover -- --email <address>` | Break-glass recovery: remove an account's two-factor, end its sessions and print a temporary password. Uses the database named in `.env`. See [Enterprise deployment](enterprise.md#break-glass-recovery) |
 | `cd server && npm test` | Run the server test suite |
+| `npm run docker:test` | Build the Docker images, start a throwaway install on port 3907 and check it end to end, including attempts to break out of the Code box. Needs Docker and takes a few minutes |
 
 ## Server tests
 
@@ -82,6 +83,8 @@ The workflow in `.github/workflows/ci.yml` runs on every push and pull request t
 7. `npm run test:client`
 8. `cd server && npm test`
 
+A second job builds the Docker images and runs `npm run docker:test`.
+
 To run the same checks locally before opening a pull request:
 
 ```shell
@@ -100,6 +103,7 @@ The lint warnings about `react-hooks/exhaustive-deps` are deliberate, so `npm ru
 
 - **Version guard**: fails a pull request into `main` unless the version is bumped and newer than `main`.
 - **Release**: runs when `dev` is merged into `main`. It checks the release, builds, starts the server once, zips the app and drafts a GitHub release.
+- **Images**: runs when a release is published. It builds the Docker images and pushes them to the GitHub Container Registry.
 - **Tag guard**: rejects tags with a `v` prefix.
 
 See [Building and running](building.md#releasing-maintainers) for the steps.

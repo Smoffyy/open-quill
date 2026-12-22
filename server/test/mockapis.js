@@ -17,8 +17,8 @@ function readBody(req) {
   });
 }
 
-function listen(server) {
-  return new Promise((resolve) => { server.listen(0, '127.0.0.1', () => resolve(server.address().port)); });
+function listen(server, host = '127.0.0.1') {
+  return new Promise((resolve) => { server.listen(0, host, () => resolve(server.address().port)); });
 }
 
 function anthropicError(res, status, type, message, extra = {}) {
@@ -173,7 +173,7 @@ export function anthropicTurn({ thinking = '', text = '', tools = [], stop, usag
   return { events, signatures };
 }
 
-export async function mockAnthropic({ key = 'sk-ant-test', respond, models = [], rejectCache = false } = {}) {
+export async function mockAnthropic({ key = 'sk-ant-test', respond, models = [], rejectCache = false, host } = {}) {
   const requests = [];
   const issued = new Map();
   const cache = new Set();
@@ -234,8 +234,8 @@ export async function mockAnthropic({ key = 'sk-ant-test', respond, models = [],
     }
     res.end();
   });
-  const port = await listen(server);
-  return { url: `http://127.0.0.1:${port}`, requests, issued, close: () => new Promise(r => { server.closeAllConnections?.(); server.close(r); }) };
+  const port = await listen(server, host);
+  return { url: `http://127.0.0.1:${port}`, port, requests, issued, close: () => new Promise(r => { server.closeAllConnections?.(); server.close(r); }) };
 }
 
 function currentTurn(messages) {

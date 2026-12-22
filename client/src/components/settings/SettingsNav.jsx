@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Gear, Info, Clock, Shield, Brain, Keyboard, Search, SkillIcon, Plug, Palette } from '../ui/icons.jsx';
 import { t, tk } from '../../i18n.jsx';
 import { menuStyleOf, useAnchoredMenu } from '../../lib/anchor.js';
+import { can } from '../../lib/permissions.js';
 
 export const NAV_GROUPS = [
   { label: tk('Settings'), items: [
@@ -18,11 +19,16 @@ export const NAV_GROUPS = [
     { id: 'mcp', label: tk('MCP'), Icon: Plug },
   ] },
   { label: tk('About'), items: [
-    { id: 'version', label: tk('Version'), Icon: Info },
+    { id: 'version', label: tk('Version'), Icon: Info, needs: 'admin.panel' },
   ] },
 ];
 
-export const TAB_LABELS = Object.fromEntries(NAV_GROUPS.flatMap(g => g.items.map(i => [i.id, i.label])));
+const TABS = NAV_GROUPS.flatMap(g => g.items);
+export const TAB_LABELS = Object.fromEntries(TABS.map(i => [i.id, i.label]));
+
+const isOffered = (item, user) => !item.needs || can(user, item.needs);
+
+export const tabFor = (id, user) => (TABS.some(i => i.id === id && isOffered(i, user)) ? id : 'general');
 
 const SETTINGS_INDEX = {
   __proto__: null,
@@ -51,11 +57,11 @@ function Marked({ text, needle }) {
   return <>{text.slice(0, at)}<span className="ms-hit">{text.slice(at, at + needle.length)}</span>{text.slice(at + needle.length)}</>;
 }
 
-function searchSettings(needle, cfg) {
+function searchSettings(needle, user) {
   const out = [];
   for (const g of NAV_GROUPS) {
     for (const it of g.items) {
-      if (it.needs && !cfg?.[it.needs]) continue;
+      if (!isOffered(it, user)) continue;
       const page = t(it.label);
       const pageHit = page.toLowerCase().includes(needle);
       const hits = (SETTINGS_INDEX[it.id] || []).map(s => t(s)).filter(s => s.toLowerCase().includes(needle));
@@ -65,13 +71,13 @@ function searchSettings(needle, cfg) {
   return out;
 }
 
-export default function SettingsNav({ tab, cfg, onPick }) {
+export default function SettingsNav({ tab, user, onPick }) {
   const [q, setQ] = useState('');
   const [cursor, setCursor] = useState(0);
   const boxRef = useRef(null);
   const menuRef = useRef(null);
   const needle = q.trim().toLowerCase();
-  const results = needle ? searchSettings(needle, cfg) : [];
+  const results = needle ? searchSettings(needle, user) : [];
   const open = !!needle;
   const pos = useAnchoredMenu(open, () => setQ(''), boxRef, menuRef, { align: 'left', minWidth: 280, gap: 4 });
 
@@ -123,7 +129,7 @@ export default function SettingsNav({ tab, cfg, onPick }) {
       </div>
       <div className="ms-nav">
         {NAV_GROUPS.map(g => {
-          const items = g.items.filter(i => !i.needs || cfg?.[i.needs]);
+          const items = g.items.filter(i => isOffered(i, user));
           if (!items.length) return null;
           return (
             <div className="ms-sec" key={g.label}>

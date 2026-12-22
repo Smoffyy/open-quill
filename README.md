@@ -28,7 +28,23 @@ Connect it to a model running on your machine, like Ollama or llama.cpp, or to a
 
 ## Quickstart
 
-### Install and run
+There are two ways to run Open Quill. Use **npm** on your own computer, and **Docker** for a team or a shared server. [Docker or npm](docs/docker.md#docker-or-npm) explains the difference.
+
+### With Docker
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/).
+
+```shell
+mkdir open-quill
+cd open-quill
+curl -LO https://github.com/Smoffyy/open-quill/releases/latest/download/compose.yaml
+docker compose up -d
+docker compose logs app
+```
+
+Open `http://localhost:3001` and create the owner account with the setup token from the log. See [Install with Docker](docs/docker.md).
+
+### With npm
 
 You need [Node.js](https://nodejs.org/en/download/) 22.23.2 or newer.
 
@@ -53,7 +69,7 @@ Set `HOST=0.0.0.0` in `.env` and restart. Then set **Registration** under **Admi
 ## What it does
 
 - Works with local and cloud models, including several at once
-- Gives the assistant a workspace per chat, with files and a shell
+- Code sessions, where the assistant writes, edits and runs code in a private workspace, isolated when you install with Docker
 - Projects, memory, scheduled tasks, web search and MCP connectors
 - Team accounts with roles, groups and sharing, and releases you can roll back
 - Single sign-on, LDAP and Active Directory, SCIM provisioning and two-factor, for companies
@@ -69,10 +85,11 @@ Open Quill can serve a whole company from your own hardware:
 - Roles, custom roles, nested groups, per-group model access, and sharing of projects, chats and skills
 - A two-factor policy, and an event log of sign-ins, access changes and provisioning with JSON Lines export for your SIEM
 
-Start with [Setting up Open Quill for your organization](docs/organization-setup.md).
+Install it with [Docker](docs/docker.md), which we strongly recommend for organizations because it is more secure, and start with [Setting up Open Quill for your organization](docs/organization-setup.md).
 
 ## Docs
 
+- [**Install with Docker**](docs/docker.md)
 - [**Getting Started**](docs/getting-started.md)
 - [**Chatting**](docs/chatting.md)
 - [**Models & Reasoning**](docs/models.md)

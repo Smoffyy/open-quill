@@ -79,7 +79,7 @@ Everyday permissions can come from a role or from a group. Admin permissions com
 | Advanced chat controls | Per-chat sampling, a system prompt override and admin-only request options |
 | Share chats | Let people and groups read their chats |
 | Use unavailable models | Pick models an admin has marked unavailable |
-| Code sessions | Run Code sessions with a workspace and a command line |
+| Code sessions | Build in Code sessions with a private workspace. Everyone who has this can run commands in a [Docker install](docker.md). In an npm install only the owner can, and others create and edit files |
 | Create projects | Start projects and add knowledge to them |
 | Share projects | Give people and groups access to their projects |
 | Upload files | Attach files and images, and upload to projects and workspaces |

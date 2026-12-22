@@ -1,0 +1,16 @@
+services:
+  app:
+    image: open-quill:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: app
+    pull_policy: build
+
+  code:
+    image: open-quill-code:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: code
+    pull_policy: build

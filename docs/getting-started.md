@@ -1,6 +1,6 @@
 # Getting started
 
-This page picks up once the server is running. To install it, see [Building and running](building.md).
+This page picks up once the server is running. To install it, see [Install with Docker](docker.md) or [Building and running](building.md).
 
 ## Create your account
 

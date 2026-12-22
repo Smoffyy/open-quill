@@ -7,11 +7,13 @@ import * as referenceFiles from '../lib/files/referencefiles.js';
 import { diskStore, ensureSidecars, uploadPreview, recordUploads } from '../lib/files/uploads.js';
 import { canReadUpload } from '../lib/authz/acl.js';
 import { roleLimit } from '../lib/catalog/models.js';
+import { hostAddress } from '../lib/core/localhost.js';
+import { voiceCalls } from '../lib/members/pace.js';
 
 const upload = multer({ storage: diskStore, defParamCharset: 'utf8', limits: { fileSize: 8 * 1024 * 1024 } });
 const membankUpload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 25 * 1024 * 1024 } });
 const voiceUpload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 25 * 1024 * 1024 } });
-const voiceUrl = (base, p) => String(base || '').trim().replace(/\/+$/, '') + p;
+const voiceUrl = (base, p) => hostAddress(base).trim().replace(/\/+$/, '') + p;
 
 export default function registerMediaRoutes(app) {
   app.post('/api/admin/upload', authMiddleware, requirePermission('admin.panel'), (req, res) => {
@@ -55,7 +57,7 @@ export default function registerMediaRoutes(app) {
     res.json(r);
   });
 
-  app.post('/api/voice/transcribe', authMiddleware, requireAnyPermission('voice.dictation', 'voice.call'), voiceUpload.single('audio'), async (req, res) => {
+  app.post('/api/voice/transcribe', authMiddleware, requireAnyPermission('voice.dictation', 'voice.call'), voiceCalls, voiceUpload.single('audio'), async (req, res) => {
     if (getSetting('voice_mic_enabled', '0') !== '1' && getSetting('voice_call_enabled', '0') !== '1') return res.status(403).json({ error: 'Voice features are disabled.' });
     if (getSetting('voice_stt_engine', 'browser') !== 'server') return res.status(400).json({ error: 'Server transcription is not enabled.' });
     const base = getSetting('voice_stt_url', '');
@@ -74,7 +76,7 @@ export default function registerMediaRoutes(app) {
     } catch { res.status(502).json({ error: 'Could not reach the transcription endpoint.' }); }
   });
 
-  app.post('/api/voice/speak', authMiddleware, requirePermission('voice.call'), async (req, res) => {
+  app.post('/api/voice/speak', authMiddleware, requirePermission('voice.call'), voiceCalls, async (req, res) => {
     if (getSetting('voice_call_enabled', '0') !== '1') return res.status(403).json({ error: 'Voice calls are disabled.' });
     if (getSetting('voice_tts_engine', 'browser') !== 'server') return res.status(400).json({ error: 'Server speech is not enabled.' });
     const base = getSetting('voice_tts_url', '');

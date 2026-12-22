@@ -1,9 +1,13 @@
 import crypto from 'crypto';
 import { db, getSetting } from '../../db.js';
+import { rateLimiter } from '../net/ratelimit.js';
 
 export const SIGNUP_POLICIES = ['open', 'approval', 'closed'];
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const MAX_DOMAINS = 100;
+const SIGNUPS_PER_HOUR = 30;
+const MAX_SIGNUPS_PER_HOUR = 10000;
+const takeSignup = rateLimiter({ windowMs: 60 * 60 * 1000, maxKeys: 50000 });
 
 export function signupPolicy() {
   const v = getSetting('auth_signup_policy', 'open');
@@ -13,6 +17,20 @@ export function signupPolicy() {
 export function signupDomains() {
   const v = getSetting('auth_signup_domains', []);
   return Array.isArray(v) ? v : [];
+}
+
+export function signupsPerHour() {
+  return Number(getSetting('auth_signup_per_hour', SIGNUPS_PER_HOUR)) || 0;
+}
+
+export function cleanSignupsPerHour(value) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) ? Math.min(MAX_SIGNUPS_PER_HOUR, Math.max(0, n)) : SIGNUPS_PER_HOUR;
+}
+
+export function signupAllowedFrom(network) {
+  const limit = signupsPerHour();
+  return !limit || takeSignup(network, limit);
 }
 
 export function cleanDomains(list) {

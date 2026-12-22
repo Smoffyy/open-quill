@@ -1,6 +1,7 @@
 import express from 'express';
 import { db } from '../db.js';
-import { logAudit, clientIp } from '../lib/audit/audit.js';
+import { logAudit } from '../lib/audit/audit.js';
+import { clientIp, clientNetwork } from '../lib/net/clientip.js';
 import { isHttps } from '../lib/net/origin.js';
 import { rateLimiter } from '../lib/net/ratelimit.js';
 import { publicBase } from '../lib/identity/providers.js';
@@ -84,7 +85,7 @@ function authenticate(req, res, next) {
   if (!scimConfig().enabled) return fail(res, 403, null, 'Provisioning is turned off on this server.');
   const token = tokenFor(req.headers.authorization);
   if (!token) {
-    if (!perAddress(clientIp(req))) return fail(res, 429, null, 'Too many requests. Try again in a minute.');
+    if (!perAddress(clientNetwork(req))) return fail(res, 429, null, 'Too many requests. Try again in a minute.');
     res.setHeader('WWW-Authenticate', 'Bearer realm="scim"');
     return fail(res, 401, null, 'A valid provisioning token is required.');
   }

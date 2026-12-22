@@ -4,10 +4,12 @@ import path from 'path';
 import { performance } from 'perf_hooks';
 import { pingDb, dbFiles } from '../../db.js';
 import { DATA_ROOT } from './dataroot.js';
-import { APP_VERSION } from './appversion.js';
+import { APP_VERSION, INSTALL } from './appversion.js';
 import { getProviders } from '../catalog/providers.js';
 import { fetchListing } from '../catalog/listing.js';
 import * as mcp from '../mcp/index.js';
+import { commandPolicy } from '../authz/commands.js';
+import { boxStatus, refreshBoxes } from '../../sandbox.js';
 
 const PROVIDER_PROBE_MS = 5000;
 const PROVIDER_CACHE_MS = 30000;
@@ -127,6 +129,7 @@ function eventLoopStats() {
 export async function systemHealth({ fresh = false, activeTurns = 0 } = {}) {
   const checks = healthChecks();
   const providers = await providerHealth(fresh);
+  await refreshBoxes(fresh);
   const memory = process.memoryUsage();
   return {
     status: overallStatus(checks),
@@ -134,6 +137,7 @@ export async function systemHealth({ fresh = false, activeTurns = 0 } = {}) {
     providers,
     mcp: mcpHealth(),
     version: APP_VERSION,
+    install: INSTALL,
     node: process.version,
     platform: `${os.platform()} ${os.arch()}`,
     startedAt,
@@ -141,6 +145,7 @@ export async function systemHealth({ fresh = false, activeTurns = 0 } = {}) {
     activeTurns,
     memory: { rssBytes: memory.rss, heapUsedBytes: memory.heapUsed, heapTotalBytes: memory.heapTotal },
     eventLoop: eventLoopStats(),
-    storage: storageStats()
+    storage: storageStats(),
+    code: { policy: commandPolicy(), ...boxStatus() }
   };
 }

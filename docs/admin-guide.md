@@ -78,7 +78,7 @@ Changes here apply immediately.
 | **Chat history** | Lets models search a member's own earlier chats |
 | **Reference files** | Shared files that every model can list, read and search on demand. You can choose whether members see the model reading them |
 | **Skills** | Workspace skills offered to every member. Each has a name, a description of when it loads, and Markdown instructions |
-| **MCP servers** | MCP servers shared with everyone: local commands (admins only), streamable HTTP, or HTTP with SSE. Environment variables and headers stay on the server. **Import a config** reads one from a server's README |
+| **MCP servers** | MCP servers shared with everyone: local commands (only an owner can add or change these, because they run on the server), streamable HTTP, or HTTP with SSE. Environment variables and headers stay on the server. **Import a config** reads one from a server's README |
 
 A tool also has to be allowed for each model under that model's **Tools** tab.
 
@@ -112,9 +112,9 @@ Who can sign in and what they can do. The full guide is [Identity and access](id
 
 | Section | Controls |
 | --- | --- |
-| **Guardrails** | Screens every message with a model before the assistant sees it. The **Refusal log** lists what was blocked |
+| **Guardrails** | Screens every message with a model before the assistant sees it, including edits, private chats and scheduled tasks. The **Refusal log** lists what was blocked |
 | **Network** | **Block public internet** (on by default), the host allowlist, an exemption for web search, and a **Connection log** of every outbound attempt |
-| **Quotas** | Upload caps, sandbox storage caps, request scheduling, monthly spend caps with warnings, session lifetime and devices per member, and automatic chat titles |
+| **Quotas** | Upload caps, sandbox storage caps, request scheduling, monthly spend caps with warnings, message limits, session lifetime and devices per member, and automatic chat titles |
 
 ## Records
 

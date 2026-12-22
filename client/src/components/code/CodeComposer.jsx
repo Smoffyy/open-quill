@@ -4,13 +4,18 @@ import { KwargControl, Badges } from '../composer/ModelDropdown.jsx';
 import { Switch } from '../ui/controls.jsx';
 import Tip from '../ui/Tip.jsx';
 import ContextRing from '../chat/ContextRing.jsx';
-import { Plus, Mic, Enter, X, FileText, Laptop, Info, Check } from '../ui/icons.jsx';
+import CommandAccess from './CommandAccess.jsx';
+import { Plus, Mic, Enter, Stop, Up, X, FileText, Laptop, Info, Check } from '../ui/icons.jsx';
 import { useAttachments } from '../../lib/attachments.js';
 import { useDictation } from '../../lib/dictation.js';
 import { resolveKwargValues, kwargVisible, pickerChips } from '../../lib/kwargs.js';
+import { extOf } from '../../lib/artifacts.js';
+import { useLayout } from '../../lib/uselayout.js';
 import { api } from '../../lib/api.js';
 import { notify } from '../../lib/notify.js';
 import { t } from '../../i18n.jsx';
+
+const INPUT_MAX = 280;
 
 function useDigits(open, count, pick) {
   useEffect(() => {
@@ -49,10 +54,12 @@ function ModelRow({ m, checked, kbd, nested, canUseUnavailable, onPick }) {
 }
 
 export default function CodeComposer({
+  access = null,
   value, onChange, onSend, onStop, streaming, stopping, ended, empty, placeholder, autoFocus, focusKey, panel,
   models, modelsReady = true, currentId, onSelect, kwargValues, onSetKwarg, reasoningEffort, extended, onToggleExtended, advanced, canUseUnavailable, showRouters,
   plan, onPlan, chatId, revision, liveTokens, voiceMic, sttEngine, draftId, attachCombo = ''
 }) {
+  const layout = useLayout();
   const taRef = useRef(null);
   const fileRef = useRef(null);
   const addRef = useRef(null);
@@ -71,7 +78,8 @@ export default function CodeComposer({
     const el = taRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 240) + 'px';
+    el.style.height = Math.min(el.scrollHeight, INPUT_MAX) + 'px';
+    el.style.overflowY = el.scrollHeight > INPUT_MAX ? 'auto' : 'hidden';
   }, [value]);
   useEffect(() => { if (autoFocus || focusKey) taRef.current?.focus(); }, [autoFocus, focusKey]);
   useEffect(() => {
@@ -124,121 +132,131 @@ export default function CodeComposer({
     else if (e.key === 'Escape' && streaming) { e.preventDefault(); onStop(); }
   }
 
+  const enterSend = layout.sendIcon === 'enter';
+  const SendIcon = enterSend ? Enter : Up;
   return (
-    <div className={'cx-dock' + (dragActive ? ' dragging' : '')}>
+    <div className={'composer-stack cx-dock' + (dragActive ? ' dragging' : '')}>
       {panel}
       {empty && (
         <div className="cx-chips">
           <Tip label={t('Runs on this server, in a private folder for each session')}>
             <span className="cx-chip static"><Laptop /><span>{t('Local')}</span></span>
           </Tip>
+          <CommandAccess access={access} className="cx-chip static" />
           <button type="button" className="cx-chip" onClick={() => fileRef.current?.click()}><Plus /><span>{t('Add files…')}</span></button>
         </div>
       )}
-      <div className={'cx-box' + (streaming ? ' busy' : '')} onClick={(e) => { if (e.target === e.currentTarget) taRef.current?.focus(); }}>
+      <div className="composer ml">
         {files.length > 0 && (
-          <div className="cx-files-row">
+          <div className="attach-row">
             {files.map(f => (
-              <span key={f.id} className="cx-file-chip" data-tip={f.name}>
-                {f.preview ? <img src={f.preview} alt="" aria-hidden="true" /> : <FileText />}
-                <span className="cx-file-name">{f.name}</span>
-                <button type="button" onClick={() => removeFile(f.id)} aria-label={t('Remove {name}', { name: f.name })}><X /></button>
-              </span>
+              <div key={f.id} className={'attach-chip' + (f.preview ? ' image' : '')}>
+                {f.preview ? <img src={f.preview} alt={f.name} /> : (
+                  <div className="attach-file" data-tip={f.name}>
+                    <div className="attach-name">{f.name}</div>
+                    <div className="attach-foot"><span className="attach-type">{(extOf(f.name) || 'file').toUpperCase()}</span></div>
+                  </div>
+                )}
+                <button type="button" className="attach-x" onClick={() => removeFile(f.id)} data-tip={t('Remove')} aria-label={t('Remove {name}', { name: f.name })}><X /></button>
+              </div>
             ))}
           </div>
         )}
-        <div className="cx-input-row">
-          <textarea id="oq-composer" ref={taRef} className="cx-input" rows={1} value={value} spellCheck
-            placeholder={ended ? t('This session has ended.') : (placeholder || t('Describe a task or ask a question'))}
-            aria-label={t('Message')} disabled={ended}
-            onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} />
-          <div className="cx-send-slot">
-            {streaming ? (
-              <Tip label={stopping ? t('Stopping…') : t('Stop')} keys="Esc">
-                <button type="button" className="cx-send stop" onClick={onStop} disabled={stopping} aria-label={t('Stop')}><span className="cx-stop" aria-hidden="true" /></button>
+        <textarea id="oq-composer" ref={taRef} rows={1} value={value} spellCheck
+          placeholder={ended ? t('This session has ended.') : (placeholder || t('Describe a task or ask a question'))}
+          aria-label={t('Message')} disabled={ended}
+          onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} />
+        <div className="composer-bar">
+          <div className="composer-left">
+            <div className="plus-wrap">
+              <Tip label={t('Add')}>
+                <button type="button" ref={addRef} className={'plus' + (menu === 'add' ? ' on' : '')} aria-label={t('Add')} aria-haspopup="menu"
+                  aria-expanded={menu === 'add'} onClick={() => setMenu(m => (m === 'add' ? null : 'add'))}><Plus style={{ width: 20, height: 20 }} /></button>
               </Tip>
-            ) : (
-              <Tip label={t('Send')} keys="Enter">
-                <button type="button" className={'cx-send' + (canSend ? ' ready' : '')} onClick={send} disabled={!canSend} aria-label={t('Send')}>
-                  {uploading ? <span className="btn-spin" aria-hidden="true" /> : <Enter />}
+              <CodeMenu open={menu === 'add'} setOpen={setOpen('add')} anchorRef={addRef} label={t('Add')}>
+                <MenuItem icon={<FileText />} kbd={attachCombo || null} onClick={() => { setMenu(null); fileRef.current?.click(); }}>{t('Add files or photos')}</MenuItem>
+              </CodeMenu>
+            </div>
+          </div>
+          <div className="composer-right">
+            <div className="model-slot">
+              <div className="model-select">
+                <button type="button" ref={modelRef} className={'model-trigger' + (menu === 'model' ? ' on' : '')} aria-haspopup="menu"
+                  aria-label={t('Model: {name}', { name: current?.displayName || '' })}
+                  aria-expanded={menu === 'model'} onClick={() => setMenu(m => (m === 'model' ? null : 'model'))}>
+                  <span className="mt-label">
+                    {current?.displayName || t('Model')}
+                    {chips.length
+                      ? chips.map((c, i) => <span key={c + i} className="ext">{t(c)}</span>)
+                      : extended && current?.hasReasoning && <span className="ext">{t('Extended')}</span>}
+                  </span>
                 </button>
+                <CodeMenu open={menu === 'model'} setOpen={setOpen('model')} anchorRef={modelRef} align="right" label={t('Model')} className="cx-model-menu">
+                  {modelsReady && main.length === 0 && groups.length === 0 && <div className="cx-mempty">{t('No models available')}</div>}
+                  {main.map((m, i) => (
+                    <ModelRow key={m.id} m={m} checked={m.id === currentId} kbd={m.id === currentId || i > 8 || m.codeAllowed === false ? null : String(i + 1)}
+                      canUseUnavailable={canUseUnavailable} onPick={() => choose(m)} />
+                  ))}
+                  {groups.map(g => (
+                    <React.Fragment key={g.label}>
+                      <MenuItem sub onClick={() => setOpenGroup(o => (o === g.label ? null : g.label))}>{g.label}</MenuItem>
+                      {openGroup === g.label && g.items.map(m => (
+                        <ModelRow key={m.id} m={m} nested checked={m.id === currentId} canUseUnavailable={canUseUnavailable} onPick={() => choose(m)} />
+                      ))}
+                    </React.Fragment>
+                  ))}
+                  {shownKwargs.length > 0 ? (
+                    <>
+                      <MenuSep />
+                      <div className="cx-kwargs">
+                        {shownKwargs.map(d => (
+                          <KwargControl key={d.id} def={d} value={kwActive[d.id]} advanced={advanced} onSet={onSetKwarg}
+                            gated={!!(d.showIf && d.showIf.id && shownIds.has(d.showIf.id))} />
+                        ))}
+                      </div>
+                    </>
+                  ) : current?.hasReasoning ? (
+                    <>
+                      <MenuSep />
+                      <div className="cx-kwargs">
+                        <div className="toggle-row" onClick={onToggleExtended}>
+                          <div className="tr-main">
+                            <div className="mo-name">{t('Extended')}</div>
+                            <div className="mo-desc">{t('Always uses deep reasoning')}</div>
+                          </div>
+                          <Switch on={!!extended} label={t('Extended')} onToggle={onToggleExtended} />
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+                </CodeMenu>
+              </div>
+              <div className="cx-mode">
+                <button type="button" ref={modeRef} className={'model-trigger' + (menu === 'mode' ? ' on' : '')} aria-haspopup="menu"
+                  aria-expanded={menu === 'mode'} onClick={() => setMenu(m => (m === 'mode' ? null : 'mode'))}>{plan ? t('Plan') : t('Auto')}</button>
+                <CodeMenu open={menu === 'mode'} setOpen={setOpen('mode')} anchorRef={modeRef} align="right" label={t('Mode')} className="cx-mode-menu">
+                  <MenuLabel>{t('Mode')}</MenuLabel>
+                  <MenuItem checked={!plan} kbd="1" desc={t('Creates, edits and runs files on its own')} onClick={() => pickMode(0)}>{t('Auto')}</MenuItem>
+                  <MenuItem checked={plan} kbd="2" desc={t('Explores and writes a plan before making changes')} onClick={() => pickMode(1)}>{t('Plan')}</MenuItem>
+                </CodeMenu>
+              </div>
+              <ContextRing chatId={chatId} modelId={currentId} revision={revision} streaming={streaming} live={liveTokens} className="chat-ring" />
+            </div>
+            {voiceMic && (
+              <Tip label={dictating ? t('Stop dictation') : transcribing ? t('Transcribing…') : t('Dictate')}>
+                <button type="button" className={'mic' + (dictating ? ' rec' : '') + (transcribing ? ' busy' : '')} onClick={toggleDictation} disabled={transcribing}
+                  aria-label={dictating ? t('Stop dictation') : t('Dictate')} aria-pressed={dictating}><Mic style={{ width: 20, height: 20 }} /></button>
               </Tip>
             )}
+            {streaming ? (
+              <button type="button" className={'send stop' + (stopping ? ' stopping' : '')} onClick={onStop} disabled={stopping}
+                data-tip={stopping ? t('Stopping…') : t('Stop')} data-tip-keys="Esc" aria-label={t('Stop')}><Stop style={{ width: 20, height: 20 }} /></button>
+            ) : (
+              <button type="button" className={'send' + (enterSend ? ' enter' : canSend || uploading ? '' : ' ghost')} onClick={send} disabled={!canSend} aria-label={t('Send')}>
+                {uploading ? <span className="btn-spin" aria-hidden="true" /> : <SendIcon style={{ width: 20, height: 20 }} />}
+              </button>
+            )}
           </div>
-        </div>
-      </div>
-      <div className="cx-toolbar">
-        <div className="cx-tools-left">
-          <Tip label={t('Add')}>
-            <button type="button" ref={addRef} className={'cx-tbtn icon' + (menu === 'add' ? ' on' : '')} aria-label={t('Add')} aria-haspopup="menu"
-              aria-expanded={menu === 'add'} onClick={() => setMenu(m => (m === 'add' ? null : 'add'))}><Plus /></button>
-          </Tip>
-          <CodeMenu open={menu === 'add'} setOpen={setOpen('add')} anchorRef={addRef} label={t('Add')}>
-            <MenuItem icon={<FileText />} kbd={attachCombo || null} onClick={() => { setMenu(null); fileRef.current?.click(); }}>{t('Add files or photos')}</MenuItem>
-          </CodeMenu>
-          {voiceMic && (
-            <Tip label={dictating ? t('Stop dictation') : transcribing ? t('Transcribing…') : t('Dictate')}>
-              <button type="button" className={'cx-tbtn icon' + (dictating ? ' on rec' : '')} onClick={toggleDictation} disabled={transcribing}
-                aria-label={dictating ? t('Stop dictation') : t('Dictate')} aria-pressed={dictating}><Mic /></button>
-            </Tip>
-          )}
-          <button type="button" ref={modeRef} className={'cx-tbtn' + (menu === 'mode' ? ' on' : '') + (plan ? ' plan' : '')} aria-haspopup="menu"
-            aria-expanded={menu === 'mode'} onClick={() => setMenu(m => (m === 'mode' ? null : 'mode'))}>{plan ? t('Plan') : t('Auto')}</button>
-          <CodeMenu open={menu === 'mode'} setOpen={setOpen('mode')} anchorRef={modeRef} label={t('Mode')} className="cx-mode-menu">
-            <MenuLabel>{t('Mode')}</MenuLabel>
-            <MenuItem checked={!plan} kbd="1" desc={t('Creates, edits and runs files on its own')} onClick={() => pickMode(0)}>{t('Auto')}</MenuItem>
-            <MenuItem checked={plan} kbd="2" desc={t('Explores and writes a plan before making changes')} onClick={() => pickMode(1)}>{t('Plan')}</MenuItem>
-          </CodeMenu>
-        </div>
-        <div className="cx-tools-right">
-          <button type="button" ref={modelRef} className={'cx-tbtn strong' + (menu === 'model' ? ' on' : '')} aria-haspopup="menu"
-            aria-label={t('Model: {name}', { name: current?.displayName || '' })}
-            aria-expanded={menu === 'model'} onClick={() => setMenu(m => (m === 'model' ? null : 'model'))}>
-            {current?.displayName || t('Model')}
-            {chips.length
-              ? chips.map((c, i) => <span key={c + i} className="cx-ext">{t(c)}</span>)
-              : extended && current?.hasReasoning && <span className="cx-ext">{t('Extended')}</span>}
-          </button>
-          <CodeMenu open={menu === 'model'} setOpen={setOpen('model')} anchorRef={modelRef} align="right" label={t('Model')} className="cx-model-menu">
-            {modelsReady && main.length === 0 && groups.length === 0 && <div className="cx-mempty">{t('No models available')}</div>}
-            {main.map((m, i) => (
-              <ModelRow key={m.id} m={m} checked={m.id === currentId} kbd={m.id === currentId || i > 8 || m.codeAllowed === false ? null : String(i + 1)}
-                canUseUnavailable={canUseUnavailable} onPick={() => choose(m)} />
-            ))}
-            {groups.map(g => (
-              <React.Fragment key={g.label}>
-                <MenuItem sub onClick={() => setOpenGroup(o => (o === g.label ? null : g.label))}>{g.label}</MenuItem>
-                {openGroup === g.label && g.items.map(m => (
-                  <ModelRow key={m.id} m={m} nested checked={m.id === currentId} canUseUnavailable={canUseUnavailable} onPick={() => choose(m)} />
-                ))}
-              </React.Fragment>
-            ))}
-            {shownKwargs.length > 0 ? (
-              <>
-                <MenuSep />
-                <div className="cx-kwargs">
-                  {shownKwargs.map(d => (
-                    <KwargControl key={d.id} def={d} value={kwActive[d.id]} advanced={advanced} onSet={onSetKwarg}
-                      gated={!!(d.showIf && d.showIf.id && shownIds.has(d.showIf.id))} />
-                  ))}
-                </div>
-              </>
-            ) : current?.hasReasoning ? (
-              <>
-                <MenuSep />
-                <div className="cx-kwargs">
-                  <div className="toggle-row" onClick={onToggleExtended}>
-                    <div className="tr-main">
-                      <div className="mo-name">{t('Extended')}</div>
-                      <div className="mo-desc">{t('Always uses deep reasoning')}</div>
-                    </div>
-                    <Switch on={!!extended} label={t('Extended')} onToggle={onToggleExtended} />
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </CodeMenu>
-          <ContextRing chatId={chatId} modelId={currentId} revision={revision} streaming={streaming} live={liveTokens} />
         </div>
       </div>
       <input ref={fileRef} type="file" multiple hidden onChange={pickFiles} />

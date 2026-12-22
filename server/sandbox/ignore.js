@@ -23,7 +23,7 @@ export const IGNORED_DIRS = new Set([
   '.dart_tool', '.pub-cache',
   'coverage', '.nyc_output',
   '.idea', '.vscode', '.vs',
-  '.terraform', '.serverless',
+  '.terraform', '.serverless', '.home', '.local', '.config',
   '.stack-work', 'dist-newstyle', '_build', 'deps'
 ]);
 

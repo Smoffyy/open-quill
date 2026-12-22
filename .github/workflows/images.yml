@@ -1,0 +1,76 @@
+name: Docker images
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A published version, such as 29.0.0
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ github.event.release.tag_name || inputs.version }}
+  REGISTRY: ghcr.io/smoffyy
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.VERSION }}
+
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push
+        run: |
+          docker build -f docker/Dockerfile --target app -t "$REGISTRY/open-quill:$VERSION-$ARCH" .
+          docker build -f docker/Dockerfile --target code -t "$REGISTRY/open-quill-code:$VERSION-$ARCH" .
+          docker push "$REGISTRY/open-quill:$VERSION-$ARCH"
+          docker push "$REGISTRY/open-quill-code:$VERSION-$ARCH"
+
+  tag:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Join both architectures under the version tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          MAJOR="${VERSION%%.*}"
+          RELEASES=$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName --jq '.[].tagName' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)
+          TAGS="$VERSION"
+          if [ "$(echo "$RELEASES" | grep "^$MAJOR\." | tail -n1)" = "$VERSION" ]; then TAGS="$TAGS $MAJOR"; fi
+          if [ "$(echo "$RELEASES" | tail -n1)" = "$VERSION" ]; then TAGS="$TAGS latest"; fi
+          for IMAGE in open-quill open-quill-code; do
+            NAMES=""
+            for TAG in $TAGS; do NAMES="$NAMES -t $REGISTRY/$IMAGE:$TAG"; done
+            docker buildx imagetools create $NAMES "$REGISTRY/$IMAGE:$VERSION-amd64" "$REGISTRY/$IMAGE:$VERSION-arm64"
+          done

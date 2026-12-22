@@ -1,6 +1,6 @@
 {
   "name": "open-quill-client",
-  "version": "28.4.0",
+  "version": "29.0.0",
   "private": true,
   "type": "module",
   "scripts": {
