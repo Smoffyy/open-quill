@@ -15,6 +15,7 @@
 ## Running Open Quill
 
 - [Install with Docker](docker.md): the recommended way for teams, how it compares with npm, updates, backups and security
+- [Docker explained](docker-explained.md): what the containers, images, volumes and files are, for people who do not know Docker
 - [Building and running](building.md): install from source with npm, configure, build, run and update
 - [Commands](commands.md): every npm script and what CI checks
 - [Databases](databases.md): running several isolated databases

@@ -31,7 +31,7 @@ Directory, provisioned and proxy accounts are **managed**: their name and email 
 | --- | --- |
 | **Sign-up** | Depends on **Admin Panel → Users → Registration**: open, approval (new accounts wait as Pending) or closed, optionally limited to email domains. Single sign-on, LDAP, the proxy and SCIM each have their own setting for new accounts |
 | **Pending** | A hard gate. The person can see the waiting screen, sign out, set up two-factor and delete their own account. Every other request is refused, the live connection is refused, scheduled tasks do not run and group memberships grant nothing |
-| **Approval** | An admin changes the role from Pending to User or higher. Access applies on the next request |
+| **Approval** | An admin compares the request code and chooses **Approve**, or gives a higher role. See [Approving people](sign-in.md#approving-people). Access applies on the next request |
 | **Disable** | Every session ends at once, open windows are disconnected, replies being written stop and scheduled tasks are skipped. Chats and files are kept. Enabling the account restores access |
 | **Delete** | Removes the account with its chats, projects, skills, files, sessions, sign-in links and two-factor factors. It cannot be undone |
 

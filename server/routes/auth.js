@@ -13,6 +13,7 @@ import { broadcastToUser } from '../lib/ws/broadcast.js';
 import { logAudit, actingAs } from '../lib/audit/audit.js';
 import { clientNetwork } from '../lib/net/clientip.js';
 import { modelCalls } from '../lib/members/pace.js';
+import { announceWaiting } from '../lib/members/waiting.js';
 import { plainSnippet } from '../lib/context/history.js';
 import { purgeUserChats, purgeUser } from '../lib/chats/purge.js';
 import { resolveModelOrDefault } from '../lib/catalog/models.js';
@@ -198,6 +199,7 @@ export default function registerAuthRoutes(app) {
     const role = owner ? OWNER : signupPolicy() === 'approval' ? PENDING : USER;
     const u = db.users.insert({ id: uid(), email, password_hash: passwordHash, display_name: '', role, status: 'active', source: 'local', prefs: {}, created_at: now() });
     if (owner) setSetting('setup_complete', '0');
+    if (role === PENDING) announceWaiting(u);
     logAudit(actingAs(req, u), 'user.register', { type: 'user', id: u.id, meta: { email, role } });
     const sid = createSession(u, req);
     setCookie(req, res, sign(u, sid));
@@ -432,6 +434,7 @@ export default function registerAuthRoutes(app) {
     if (!(await reauth(req, res, req.body?.password))) return;
     closeUserSockets(u.id);
     purgeUser(u.id);
+    if (roleOf(u) === PENDING) announceWaiting();
     logAudit(req, 'account.delete', { type: 'user', id: u.id, meta: { email: u.email } });
     setCookie(req, res, '');
     res.json({ ok: true });

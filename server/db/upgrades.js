@@ -34,6 +34,9 @@ const UPGRADES = [
   ['legacy_mark_v1', ({ db, getSetting, setSetting }) => {
     remapModelIcons(db, retireLegacyMark);
     if (LEGACY_MARK_SET.includes(getSetting('app_icon', ''))) setSetting('app_icon', '');
+  }],
+  ['signup_default_v1', ({ db, getSetting, setSetting }) => {
+    if (db.users.count() > 0 && !getSetting('auth_signup_policy')) setSetting('auth_signup_policy', 'open');
   }]
 ];
 

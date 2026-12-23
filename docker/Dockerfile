@@ -20,6 +20,7 @@ ENV NODE_ENV=production \
     LOCALHOST_ADDRESS=host.docker.internal \
     OPEN_QUILL_ENV_FILE=/app/server/data/.env \
     OPEN_QUILL_INSTALL=docker \
+    OPEN_QUILL_BACKUP_DIR=/backups \
     CODE_WORKSPACES=/workspaces \
     CODE_RUNNER_DIR=/run/open-quill
 WORKDIR /app
@@ -29,9 +30,9 @@ COPY release release
 COPY server server
 COPY --from=server /src/server/node_modules server/node_modules
 COPY --from=client /src/client/dist client/dist
-RUN mkdir -p server/data /workspaces /run/open-quill \
- && chown node:node server/data /workspaces \
- && chmod 700 server/data \
+RUN mkdir -p server/data /backups /workspaces /run/open-quill \
+ && chown node:node server/data /backups /workspaces \
+ && chmod 700 server/data /backups \
  && chmod 711 /workspaces \
  && chown root:node /run/open-quill \
  && chmod 750 /run/open-quill

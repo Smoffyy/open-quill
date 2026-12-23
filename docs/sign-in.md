@@ -15,7 +15,7 @@ It must be `https`, except on `localhost` for testing. Each provider's dialog th
 
 ## Passwords and sign-up
 
-- **Registration** under **Admin Panel → Users** is **Open**, **Approval** (new accounts wait as Pending until an admin approves them) or **Closed**. **Allowed email domains** limits sign-up to your company's domains.
+- **Registration** under **Admin Panel → Users** is **Approval** by default: new accounts wait as Pending until an admin approves them. See [Approving people](#approving-people). It can also be **Open** or **Closed**. **Allowed email domains** limits sign-up to your company's domains.
 - Passwords are at least 8 characters and stored as Argon2id hashes. They are never logged or sent anywhere.
 - Sign-in is rate limited per account and per address. A wrong email and a wrong password give the same answer in the same time, so the form never reveals which accounts exist. Every failed attempt is recorded as `auth.login_fail`.
 - **New accounts per hour** limits how many accounts one network address can create, 30 by default. Raise it before a whole office signs up at once from the same address.
@@ -23,7 +23,15 @@ It must be `https`, except on `localhost` for testing. Each provider's dialog th
 
 Closing registration does not affect single sign-on, LDAP, the proxy or SCIM. Each of those has its own **New accounts** setting.
 
+### Approving people
+
+When someone signs up, admins who are signed in get a notification, and a dot on their profile picture stays until every request is handled. Requests are at the top of **Admin Panel → Users**. **Approve** makes the person a User, **Decline** removes the request, and **Block this address** also stops it from asking again.
+
+Open Quill sends no email, so nothing proves that an address belongs to the person who typed it. That is what the **request code** is for. The waiting person sees it on their screen, and you see the same code beside their request. Ask them for it face to face, by phone or in a chat you already use with them. If they have no code, or a different one, someone else signed up with their address: decline it.
+
 ## Single sign-on
+
+Single sign-on is optional. Until an owner sets it up, the server contacts no provider.
 
 **Admin Panel → Sign-in → Add a provider** creates a provider, which starts turned off. Every provider has these settings:
 

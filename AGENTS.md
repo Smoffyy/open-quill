@@ -22,6 +22,7 @@ Run from the repo root unless noted.
 | `npm run check:release` | Version, release folder and changelog entry agree |
 | `npm run release:sync` | Copy the newest `CHANGELOG.md` heading's version into every `package.json` and lockfile |
 | `npm run auth:recover -- --email <address>` | Break glass: clear an account's two-factor, end its sessions and print a temporary password (uses the database `.env` names) |
+| `npm run backup` / `backup:list` / `backup:restore -- <name>` | Back up the database that `.env` names, list its backups, or restore one with the server stopped |
 | `npm run docker:test` | Build the Docker images and run `docker/test.mjs` against a throwaway install (needs Docker, takes a few minutes) |
 
 Server tests: `cd server && npm test` runs `node --test`, which auto-discovers every `server/test/*.test.js`. A single file: `cd server && node --test test/logic.test.js`. A single case: `node --test --test-name-pattern "<name>" test/logic.test.js`.
@@ -57,6 +58,8 @@ Entry `server/index.js` owns middleware order: security headers, `sameOriginGuar
 
 `server/lib/core/dataroot.js` resolves which database directory to use from `OPEN_QUILL_DB` in the root `.env`, read once at startup. `default` is `server/data/`, anything else `server/data/databases/<name>/`. It also writes the first-run `.env` from `.env.example`. `OPEN_QUILL_ENV_FILE` moves that file, which the Docker image uses to keep it in the data volume. The image also sets `LOCALHOST_ADDRESS` to `host.docker.internal`, because `localhost` in a container is the container: `hostAddress(url)` in `lib/core/localhost.js` switches a loopback address to it, and every reader of an address that an admin or member enters (connections, web search, voice, MCP, LDAP) goes through it. A new one does the same, and example addresses in the client use the `localHost` the server sends. Every variable the server reads is listed in `.env.example`, and a test compares the two.
 
+**Backups** (`lib/backups/`, `scripts/backup.js`, `db/open.js`): `backups.js` makes, lists, prunes and restores. A backup is `VACUUM INTO` (consistent while others write, and encrypted with the same key) plus every file in the data folder except Code sessions, hard-linked to the previous backup when unchanged. A new folder in the data root is therefore included without any work. `beforeupdate.js` runs in `db.js` before `migrate`: it refuses a database with a newer `user_version`, and copies the database whenever the stored `app_version` differs from the running one. A migration never runs without that copy. `schedule.js` runs the nightly one in a child process, so it never blocks the server. `scripts/backup.js` must not import `db.js`, which would migrate.
+
 **Layout**:
 
 ```
@@ -84,7 +87,8 @@ server/
   lib/evals/      evaluations, judge, quality checks, review gate, playground
   lib/releases/   drafts, change sets, releases, staged setting fields
   lib/appearance/ themes, brand marks, logos
-  lib/members/    memories, profile limits, usage budgets
+  lib/backups/    automatic backups, restore, the copy before an update
+  lib/members/    memories, profile limits, usage budgets, message limits, people waiting for approval
   lib/tasks/      scheduled task rules and the scheduler
   lib/mcp/        MCP configuration store, transports, tool catalog, member network policy
   lib/shared/     byte-identical copies of client/src/lib modules (toolproto, promptblocks, presets, badges, ...)
@@ -112,6 +116,7 @@ Dependency direction is **routes to lib**; `lib/ws/` never imports from `routes/
 - `clientIp` in `lib/net/clientip.js` is the one way to read a visitor's address. `TRUST_PROXY` is the number of proxies that add to `X-Forwarded-For`, and the address is taken that many entries from the end, because everything before it can be made up. Limits use `clientNetwork`, which groups an IPv6 /64.
 - `lib/members/pace.js` holds what a member may use: `messageRefusal` before every live or incognito turn (`messages_per_minute`, `messages_per_day`, admins exempt), `modelCalls` and `voiceCalls` on routes that call a model or speech server outside a turn. A new route that does so adds one.
 - `screenPrompt` in `lib/prompt/safety.js` is where Guardrails is enforced, for chats, edits, regenerations, incognito, steers, answers and scheduled tasks. The page asks `/api/safety-check` first only to show its banner; a passed message is remembered, so it is not screened twice. New ways to send text to a model go through it.
+- Sign-up defaults to `approval` (`lib/identity/signup.js`). Every path that creates a Pending account or takes one out of waiting calls `announceWaiting` (`lib/members/waiting.js`), which tells signed-in people who hold `admin.users` through a `waiting` frame. `requestCode` stands in for an email check: it is shown to the waiting person and to the approver, never in an error or to anyone else. No sign-up step may need the internet.
 - The app version, `/api/release` and the changelog are for `admin.panel` only: `appConfig(false)` leaves the version out. `/health` and signed-out pages never carry it.
 - Routes that make outbound requests on a member's behalf are rate limited with `throttle(rateLimiter(...))` from `lib/net/ratelimit.js`.
 - Member-content views by admins exist only through `routes/evals.js` review routes, gated by `lib/evals/review.js` (`reviewableChat`: a failed quality check, a rating, or a test case drawn from it) and logged as `review.view`. Never add another way for an admin to read a member's chat.

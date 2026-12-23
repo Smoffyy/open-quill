@@ -107,7 +107,19 @@ For a company deployment behind HTTPS, with single sign-on and provisioning, fol
 
 Everything the app stores for a database is in its folder, including the encrypted database, uploads and sandbox workspaces.
 
-To back up, stop the server and copy the folder. If you use `DB_ENCRYPTION_KEY`, keep that key too, because the copy cannot be opened without it.
+## Back up and restore
+
+The server makes a backup every night, and saves the database before every update. A backup holds the database, uploads, project files and artifacts, but not the files of Code sessions. They are in the `backups` folder of the database, or wherever `OPEN_QUILL_BACKUP_DIR` points. Copy that folder to another disk or machine from time to time.
+
+```shell
+npm run backup
+npm run backup:list
+npm run backup:restore -- 2026-12-22T03-00-00Z-daily
+```
+
+Stop the server before you restore. What was there before is set aside in a `replaced-` folder, not deleted.
+
+For a copy of everything, stop the server and copy the whole data folder. If you use `DB_ENCRYPTION_KEY`, keep that key too, because no copy can be opened without it.
 
 ## Update
 
@@ -120,7 +132,7 @@ npm run build
 npm start
 ```
 
-**From a release:** extract the new release, then copy your `.env` and `server/data/` across. Database changes are applied automatically at startup.
+**From a release:** extract the new release, then copy your `.env` and `server/data/` across. Database changes are applied automatically at startup, after the database has been saved. To go back to the version you had, restore the backup that ends in `-update` first.
 
 ## Troubleshooting
 

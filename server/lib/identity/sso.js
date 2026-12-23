@@ -4,6 +4,7 @@ import { seal, unseal } from './seal.js';
 import { clientConfig, callbackUrl, scopesOf, GITHUB_API } from './providers.js';
 import { signupDomains } from './signup.js';
 import { permissionsOfRole, PENDING, USER } from '../authz/roles.js';
+import { announceWaiting } from '../members/waiting.js';
 import { tierOf, ADMIN } from '../authz/permissions.js';
 import { roleOf } from '../authz/effective.js';
 
@@ -141,5 +142,6 @@ export function resolveAccount(p, identity, intent, linkUser) {
     status: 'active', source: p.source || 'sso:' + p.id, prefs: {}, created_at: now()
   });
   link(p, identity, user.id);
+  if (user.role === PENDING) announceWaiting(user);
   return { user, created: true };
 }

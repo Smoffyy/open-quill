@@ -5,6 +5,7 @@ import { Card, Field, Input, Btn, IconBtn, Acts, Table, Badge, KV, Note, Section
 import { Trash } from '../../ui/icons.jsx';
 import { t } from '../../../i18n.jsx';
 import { Skel } from '../../ui/Skeleton.jsx';
+import BackupsCard from './BackupsCard.jsx';
 
 const NAME_MAX = 40;
 const DEFAULT_DB = 'default';
@@ -83,6 +84,8 @@ export default function StorageSection() {
             : t('A database can only be swapped before the server opens it, so selecting one here takes effect on the next start. Each one is a fully separate world: its own accounts, chats, models, and uploads.')}
         </Note>
       </Card>
+
+      <BackupsCard />
 
       <Card title={t('Databases')} flush>
         <Table head={[

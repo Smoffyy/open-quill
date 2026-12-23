@@ -56,6 +56,8 @@ export function createCollections(sdb) {
   chatsCol.oldestByUser = userId => byUserOldestStmt.all(userId).map(r => JSON.parse(r.data));
 
   const usersCol = collection('users');
+  const waitingStmt = sdb.prepare("SELECT COUNT(*) AS n FROM users WHERE COALESCE(json_extract(data,'$.role'), 'pending') = 'pending' AND COALESCE(json_extract(data,'$.status'), 'active') <> 'disabled'");
+  usersCol.waiting = () => waitingStmt.get().n;
   const byEmailStmt = sdb.prepare('SELECT data FROM users WHERE email IS ?');
   usersCol.byEmail = email => { const r = byEmailStmt.get(email ?? null); return r ? JSON.parse(r.data) : undefined; };
 

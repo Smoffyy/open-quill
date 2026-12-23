@@ -1,7 +1,8 @@
-import { db, now } from '../db.js';
+import { db, now, setSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import { isOwner } from '../lib/authz/effective.js';
+import { backupOverview, backupStatus, runBackup, cleanKeep } from '../lib/backups/schedule.js';
 import * as workspaceSkills from '../lib/skills/workspaceskills.js';
 import * as mcp from '../lib/mcp/index.js';
 import { memberPolicy, setMemberPolicy } from '../lib/mcp/net.js';
@@ -197,6 +198,25 @@ export default function registerAdminRoutes(app) {
 
   app.get('/api/admin/databases', authMiddleware, requirePermission('admin.storage'), (req, res) => {
     res.json({ ...dataroot.activeInfo(), databases: dataroot.listDatabases() });
+  });
+
+  app.get('/api/admin/backups', authMiddleware, requirePermission('admin.storage'), (req, res) => res.json(backupOverview()));
+
+  app.post('/api/admin/backups', authMiddleware, requirePermission('admin.storage'), async (req, res) => {
+    if (backupStatus().running) return res.status(409).json({ error: 'A backup is already being made.' });
+    const result = await runBackup('manual');
+    logAudit(req, 'backup.create', { meta: result.error ? { failed: true } : { name: result.backup.name } });
+    if (result.error) return res.status(500).json({ error: `The backup failed: ${result.error}` });
+    res.json(backupOverview());
+  });
+
+  app.put('/api/admin/backups', authMiddleware, requirePermission('admin.storage'), (req, res) => {
+    const b = req.body || {};
+    if ('daily' in b) setSetting('backup_daily', b.daily ? '1' : '0');
+    if ('keep' in b) setSetting('backup_keep', cleanKeep(b.keep));
+    const view = backupOverview();
+    logAudit(req, 'backup.settings', { meta: { daily: view.daily, keep: view.keep } });
+    res.json(view);
   });
 
   app.post('/api/admin/databases', authMiddleware, requirePermission('admin.storage'), (req, res) => {

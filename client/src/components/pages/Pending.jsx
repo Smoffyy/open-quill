@@ -66,6 +66,12 @@ export default function Pending({ user, cfg, onUser }) {
         <h1>{t('Waiting for approval')}</h1>
         <div className="login-box">
           <div className="lbl">{t('The account {email} is ready, but an administrator has to approve it before you can start.', { email: user.email })}</div>
+          {user.requestCode && (
+            <div className="request-code">
+              <span className="request-code-value">{user.requestCode}</span>
+              <span>{t('Your request code. An administrator may ask you for it to make sure the request is really yours.')}</span>
+            </div>
+          )}
           <div className="login-note" role="status">{note}</div>
           <button type="button" className="primary" onClick={check} disabled={busy} aria-busy={busy}>
             {busy && <span className="btn-spin" aria-hidden="true" />}{busy ? t('Checking…') : t('Check again')}

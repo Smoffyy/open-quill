@@ -5,6 +5,7 @@ import * as cookie from 'cookie';
 import { db, uid, now, getSetting, setSetting } from './db.js';
 import { actingAs, logAudit } from './lib/audit/audit.js';
 import { clientIp } from './lib/net/clientip.js';
+import { requestCode } from './lib/members/waiting.js';
 import { permissionsOf, roleOf, gateOf, isActive, isOwner, isManaged, mfaRequired } from './lib/authz/effective.js';
 import { roleName } from './lib/authz/roles.js';
 import { hasTotp, recoveryLeft } from './lib/identity/mfa.js';
@@ -63,6 +64,7 @@ export function publicUser(u, session = null) {
   return {
     id: u.id, email: u.email, displayName: u.display_name || (u.email || '').split('@')[0],
     role: roleOf(u), roleName: roleName(roleOf(u)), owner: isOwner(u), gate: gateOf(u, session), source: u.source || 'local', managed: isManaged(u), hasPassword: !!u.password_hash,
+    ...(gateOf(u, session) === 'pending' ? { requestCode: requestCode(u) } : {}),
     permissions: [...permissionsOf(u)], twoFactor: hasTotp(u.id), twoFactorRequired: mfaRequired(u), recoveryLeft: recoveryLeft(u.id),
     prefs: u.prefs || {}, instructions: u.instructions || '', styles: Array.isArray(u.styles) ? u.styles : []
   };

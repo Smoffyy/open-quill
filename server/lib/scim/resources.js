@@ -3,6 +3,7 @@ import { ScimError } from './errors.js';
 import { getKey } from './filter.js';
 import { ACTIVE, DISABLED } from '../authz/effective.js';
 import { PENDING, USER } from '../authz/roles.js';
+import { announceWaiting } from '../members/waiting.js';
 import { setStatus, endActivity, accountChanged } from '../authz/accounts.js';
 import { isLastOwner } from '../authz/rules.js';
 import { createSourceGroup, renameSourceGroup, setSourceMembers, deleteGroup } from '../authz/groups.js';
@@ -156,6 +157,7 @@ export function createUser(attrs, settings) {
     status: attrs.active ? ACTIVE : DISABLED, ...(attrs.active ? {} : { disabled_at: t }), source: SCIM, external_id: attrs.externalId,
     scim: { user_name: attrs.userName, profile: attrs.profile }, prefs: {}, created_at: t, updated_at: t
   });
+  if (user.role === PENDING && attrs.active) announceWaiting(user);
   return { user, outcome: 'created' };
 }
 

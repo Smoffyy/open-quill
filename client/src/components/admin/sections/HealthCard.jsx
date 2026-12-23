@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../../../lib/api.js';
-import { Card, Btn, Table, Badge, KV, fmtInt, fmtBytes } from '../ui.jsx';
+import { Card, Btn, Table, Badge, KV, fmtInt, fmtBytes, fmtAgo } from '../ui.jsx';
 import { Skel, SkelLines } from '../../ui/Skeleton.jsx';
 import { t, tk, tp, fmtUnit, fmtNumber } from '../../../i18n.jsx';
 
@@ -34,6 +34,15 @@ function codeLine({ policy, boxes, busy, internet }) {
   if (policy === 'owner') return <><Badge tone="warn">{t('Not isolated')}</Badge><span className="dim"> {t('Only the owner runs commands, directly on this server. Everyone else edits files. Install with Docker to isolate commands for the whole team.')}</span></>;
   if (!boxes) return <><Badge tone="bad">{t('Unreachable')}</Badge><span className="dim"> {t('No Code box is running, so nobody can run commands.')}</span></>;
   return <><Badge tone="good">{t('Isolated')}</Badge><span className="dim"> {t('{busy} of {boxes} boxes in use', { busy: fmtInt(busy), boxes: fmtInt(boxes) })} · {internet ? t('Internet on') : t('Internet off')}</span></>;
+}
+
+const STALE_MS = 3 * 24 * 60 * 60 * 1000;
+
+function backupLine({ daily, last, error }) {
+  if (error) return <><Badge tone="bad">{t('Failed')}</Badge><span className="dim"> {error}</span></>;
+  if (!last) return <><Badge tone="warn">{t('None yet')}</Badge>{daily && <span className="dim"> {t('The first one is made shortly after the server starts.')}</span>}</>;
+  const stale = Date.now() - last > STALE_MS;
+  return <><Badge tone={stale || !daily ? 'warn' : 'good'}>{daily ? t('Every night') : t('Off')}</Badge><span className="dim"> {t('Last one {when}', { when: fmtAgo(last) })}</span></>;
 }
 
 export default function HealthCard() {
@@ -77,6 +86,7 @@ export default function HealthCard() {
             [t('Live connections'), checkLine(checks.websocket, fmtInt(checks.websocket.clients || 0))],
             [t('Interface'), checks.interface.status === 'ok' ? <><StatusBadge status="ok" /><span className="dim"> {t('Built bundle')}</span></> : <StatusBadge status="skipped" />],
             [t('Code commands'), codeLine(report.code)],
+            [t('Backups'), backupLine(report.backups)],
             [t('Replies in progress'), fmtInt(report.activeTurns)],
             [t('Uptime'), uptime(report.uptimeMs)],
             [t('Version'), `${report.version} · ${report.install} · Node ${report.node} · ${report.platform}`, true],

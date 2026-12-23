@@ -131,6 +131,7 @@ before(async () => {
   model = (await call(owner, 'POST', '/api/admin/models', { display_name: 'Tester', internal_name: MODEL, provider_id: provider })).json.id;
   await call(owner, 'PATCH', '/api/admin/settings', { messagesPerMinute: 0 });
   await call(owner, 'POST', '/api/admin/changes/publish', {});
+  await call(owner, 'PUT', '/api/admin/auth/signup', { policy: 'open' });
   ana = await join('ana@example.com');
   ben = await join('ben@example.com');
   await until('both Code boxes', async () => (await boxes()) === 2);
@@ -437,4 +438,21 @@ test('data survives removing and recreating every container', async () => {
   compose(['up', '-d', '--no-build']);
   await until('the app', async () => (await fetch(ORIGIN + '/health')).ok);
   assert.equal((await call(ana, 'GET', `/api/chats/${chat}/file?path=keep.txt`)).json.text, 'still-here\n');
+});
+
+test('a backup survives losing the data, and one command brings everything back', async () => {
+  const before = (await call(ana, 'GET', '/api/chats')).json.length;
+  assert.ok(before > 0);
+  const made = await call(owner, 'POST', '/api/admin/backups', {});
+  assert.equal(made.status, 200, made.text);
+  const { name } = made.json.backups[0];
+  assert.match(made.json.restore, /^docker compose run --rm app node server\/scripts\/backup\.js --restore$/);
+  const restore = (allowFailure) => compose(['run', '--rm', '--no-deps', 'app', 'node', 'server/scripts/backup.js', '--restore', name], { allowFailure });
+  assert.equal(restore(true).includes('Restored'), false, 'not while the server is running');
+  compose(['stop', 'app']);
+  docker(['run', '--rm', '-v', PROJECT + '_data:/data', '--entrypoint', 'sh', 'open-quill:local', '-c', 'rm -rf /data/data.db* /data/uploads']);
+  assert.match(restore(), /Restored/);
+  compose(['up', '-d', '--no-build']);
+  await until('the app', async () => (await fetch(ORIGIN + '/health')).ok);
+  assert.equal((await call(ana, 'GET', '/api/chats')).json.length, before, 'accounts, sign-ins and chats are back');
 });

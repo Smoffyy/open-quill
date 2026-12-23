@@ -116,9 +116,9 @@ export const NAV = [
       find: tk('audit history trail security actions'),
       index: [tk('Export CSV'), tk('Actor'), tk('Action')] },
     { id: 'storage', label: tk('Storage'), Icon: Box, title: tk('Storage'),
-      blurb: tk('Isolated databases. Selecting one sets what loads on the next restart.'),
-      find: tk('database switch env backup profile isolate multi tenant'),
-      index: [tk('Databases'), tk('Create'), tk('Use next start')] }
+      blurb: tk('Backups, and separate databases. Selecting one sets what loads on the next restart.'),
+      find: tk('database switch env backup restore copy recover profile isolate multi tenant'),
+      index: [tk('Backups'), tk('Databases'), tk('Create'), tk('Use next start')] }
   ] }
 ];
 

@@ -118,7 +118,7 @@ Set the `TRUSTED_HEADER_*` variables in `.env` as described in [Trusted reverse 
 
 ### Passwords only
 
-Under **Admin Panel → Users → Registration**, choose **Approval** and list your email domains in **Allowed email domains**. Set the two-factor policy to **Everyone** in step 6.
+Under **Admin Panel → Users → Registration**, keep **Approval** and list your email domains in **Allowed email domains**. When you approve someone, [compare their request code](sign-in.md#approving-people) first. Set the two-factor policy to **Everyone** in step 6.
 
 ## 5. Organize access
 

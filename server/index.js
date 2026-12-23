@@ -50,6 +50,7 @@ import { migratePromptBlocks } from './lib/prompt/systemprompt.js';
 import { ensureInitialRelease } from './lib/releases/releases.js';
 import { configureHealth } from './lib/core/health.js';
 import { errorHandler, notFound } from './lib/core/httperrors.js';
+import { startBackups } from './lib/backups/schedule.js';
 import { prepareWorkspaces, watchBoxes, isolatedCommands } from './sandbox.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -172,6 +173,7 @@ function startBackgroundWork() {
   else warmHostEnv();
   startTaskScheduler();
   mcp.startHealthChecks();
+  startBackups();
   startLdapSync();
   settleInterrupted();
 }

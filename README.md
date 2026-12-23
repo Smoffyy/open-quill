@@ -64,7 +64,7 @@ Prefer not to build? Download the [latest release](https://github.com/Smoffyy/op
 
 ### Let other people on your network in
 
-Set `HOST=0.0.0.0` in `.env` and restart. Then set **Registration** under **Admin Panel → Users** to open or approval.
+Set `HOST=0.0.0.0` in `.env` and restart. People can then sign up, and wait until you approve them under **Admin Panel → Users**.
 
 ## What it does
 

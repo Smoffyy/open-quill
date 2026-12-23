@@ -2,6 +2,7 @@ import net from 'net';
 import crypto from 'crypto';
 import { db, uid, now } from '../../db.js';
 import { PENDING, USER } from '../authz/roles.js';
+import { announceWaiting } from '../members/waiting.js';
 
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -101,5 +102,6 @@ export function headerAccount(ident) {
     status: 'active', source: HEADER_PROVIDER, prefs: {}, created_at: now()
   });
   link(user);
+  if (user.role === PENDING) announceWaiting(user);
   return { user, created: true };
 }

@@ -84,7 +84,7 @@ function handshake(headers, pathname = '/ws') {
   });
 }
 
-const SESSION_FRAMES = new Set(['hello', 'presence']);
+const SESSION_FRAMES = new Set(['hello', 'presence', 'waiting']);
 
 function exchange(headers, send, { frames = 1, timeoutMs = 8000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -162,6 +162,8 @@ before(async () => {
   assert.equal(res.status, 200, `registration failed: ${res.text}`);
   cookie = String(res.headers['set-cookie']?.[0] || '').split(';')[0];
   assert.match(cookie, /^token=\S+/, 'registration must return a session cookie');
+  assert.equal((await browser('GET', '/api/admin/auth/signup')).json.policy, 'approval', 'a new server lets nobody in unseen');
+  await browser('PUT', '/api/admin/auth/signup', { body: { policy: 'open', perHour: 0 } });
 });
 
 after(async () => {
@@ -867,6 +869,48 @@ test('admins publish and manage the accounts below them, and only owners make ad
   assert.equal((await as(adm)('PATCH', `/api/admin/users/${adm.id}/budget`, { body: { budget: 5 } })).status, 200, 'everyone with user management can set their own cap');
 
   for (const u of [adm, peer, other]) assert.equal((await browser('DELETE', `/api/admin/users/${u.id}`)).status, 200, 'the owner can remove anyone');
+});
+
+test('admins hear about a request at once, compare its code and approve or decline it', async () => {
+  await browser('PUT', '/api/admin/auth/signup', { body: { policy: 'approval' } });
+  const member = await joinAs('approver-member@example.com');
+  await browser('PATCH', `/api/admin/users/${member.id}`, { body: { role: 'user' } });
+  const listen = (session) => new Promise((resolve, reject) => {
+    const got = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { Cookie: session, Origin: ORIGIN } });
+    ws.on('message', (raw) => { const m = JSON.parse(raw); got.push(m); if (m.type === 'hello') resolve({ got, close: () => ws.terminate() }); });
+    ws.on('error', reject);
+  });
+  const seen = async (list, test) => { for (let i = 0; i < 50 && !list.some(test); i++) await new Promise(r => { setTimeout(r, 20); }); return list.find(test); };
+  const owner = await listen(cookie);
+  const other = await listen(member.cookie);
+  try {
+    assert.equal(owner.got.find(m => m.type === 'hello').waiting, 0);
+    assert.equal('waiting' in other.got.find(m => m.type === 'hello'), false, 'only people who can approve are told');
+    const asked = await joinAs('boss@example.com');
+    assert.equal(asked.user.role, 'pending');
+    assert.match(asked.user.requestCode, /^[A-Z2-9]{3}-[A-Z2-9]{3}$/);
+    assert.deepEqual(await seen(owner.got, m => m.type === 'waiting'), { type: 'waiting', count: 1, email: 'boss@example.com' });
+    const row = (await browser('GET', '/api/admin/users?role=pending')).json;
+    assert.equal(row.counts.pending, 1);
+    assert.equal(row.users[0].requestCode, asked.user.requestCode, 'both see the same code');
+
+    const again = await joinAs('boss2@example.com');
+    assert.notEqual(again.user.requestCode, asked.user.requestCode);
+    assert.equal((await browser('DELETE', `/api/admin/users/${again.id}`)).status, 200);
+    assert.equal((await as(again)('GET', '/api/me')).status, 401, 'declining removes the request');
+    await browser('PATCH', `/api/admin/users/${asked.id}`, { body: { role: 'user' } });
+    assert.ok(await seen(owner.got, m => m.type === 'waiting' && m.count === 0));
+    assert.equal('requestCode' in (await as(asked)('GET', '/api/me')).json.user, false);
+    assert.equal(other.got.some(m => m.type === 'waiting'), false);
+    assert.ok((await browser('GET', '/api/admin/audit?limit=20')).text.includes('user.decline'));
+    await browser('DELETE', `/api/admin/users/${asked.id}`);
+  } finally {
+    owner.close();
+    other.close();
+    await browser('DELETE', `/api/admin/users/${member.id}`);
+    await browser('PUT', '/api/admin/auth/signup', { body: { policy: 'open' } });
+  }
 });
 
 test('a pending account waits behind the gate, and a disabled one is signed out at once', async () => {
@@ -2698,6 +2742,9 @@ test('one network cannot create accounts without end', async () => {
   const saved = (await browser('PUT', '/api/admin/auth/signup', { body: { perHour: 1 } })).json;
   assert.equal(saved.perHour, 1);
   try {
+    const allowed = await register('first@example.com');
+    assert.equal(allowed.status, 200);
+    await browser('DELETE', '/api/admin/users/' + allowed.json.user.id);
     const refused = await register('flood@example.com');
     assert.equal(refused.status, 429);
     assert.match(refused.json.error, /Too many accounts/);
@@ -2706,5 +2753,27 @@ test('one network cannot create accounts without end', async () => {
     const joined = await register('flood@example.com');
     assert.equal(joined.status, 200, 'zero turns the limit off');
     await browser('DELETE', '/api/admin/users/' + joined.json.user.id);
-  } finally { await browser('PUT', '/api/admin/auth/signup', { body: { perHour: 30 } }); }
+  } finally { await browser('PUT', '/api/admin/auth/signup', { body: { perHour: 0 } }); }
+});
+
+test('an admin makes a backup while the server runs, and members cannot see them', async () => {
+  const plain = await joinAs('backup-member@example.com');
+  try {
+    assert.equal((await as(plain)('GET', '/api/admin/backups')).status, 403);
+    assert.equal((await as(plain)('POST', '/api/admin/backups', { body: {} })).status, 403);
+    const made = await browser('POST', '/api/admin/backups', { body: {} });
+    assert.equal(made.status, 200, made.text);
+    assert.equal(made.json.backups[0].kind, 'manual');
+    assert.ok(made.json.backups[0].database > 0);
+    assert.match(made.json.restore, /backup:restore/);
+    const saved = (await browser('PUT', '/api/admin/backups', { body: { daily: false, keep: 500 } })).json;
+    assert.deepEqual([saved.daily, saved.keep], [false, 60]);
+    const health = (await browser('GET', '/api/admin/health')).json.backups;
+    assert.equal(health.daily, false);
+    assert.ok(Date.now() - health.last < 60000);
+    assert.equal(JSON.stringify((await request('GET', '/health')).json).includes('backup'), false);
+  } finally {
+    await browser('PUT', '/api/admin/backups', { body: { daily: true, keep: 7 } });
+    await browser('DELETE', '/api/admin/users/' + plain.id);
+  }
 });

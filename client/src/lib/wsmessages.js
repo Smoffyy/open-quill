@@ -23,6 +23,11 @@ export const handlers = {
 
   hello(m, ctx) {
     ctx.actions.syncConfig(m.configVersion, true);
+    ctx.actions.waiting?.(Number(m.waiting) || 0);
+  },
+
+  waiting(m, ctx) {
+    ctx.actions.waiting?.(Number(m.count) || 0, typeof m.email === 'string' ? m.email : '');
   },
 
   admin_draft(m, ctx) {

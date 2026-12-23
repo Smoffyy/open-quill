@@ -53,6 +53,8 @@
   animation: spin .8s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .btn-spin { animation-duration: 2.4s; } }
+.request-code { display: grid; gap: 4px; margin-top: 14px; text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.request-code-value { font-family: var(--font-mono, monospace); font-size: 22px; letter-spacing: .08em; color: var(--text); }
 .login .login-note { margin-top: 12px; font-size: 12.5px; color: var(--text-faint); font-family: var(--font-sans); text-align: center; }
 .login .sub { margin-top: 26px; font-size: 15px; color: var(--text-muted); }
 .login .byline { margin-top: 10px; font-size: 12px; letter-spacing: 1px; color: var(--text-faint); font-family: var(--font-sans); }

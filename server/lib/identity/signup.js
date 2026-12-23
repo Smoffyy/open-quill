@@ -3,6 +3,7 @@ import { db, getSetting } from '../../db.js';
 import { rateLimiter } from '../net/ratelimit.js';
 
 export const SIGNUP_POLICIES = ['open', 'approval', 'closed'];
+const DEFAULT_POLICY = 'approval';
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const MAX_DOMAINS = 100;
 const SIGNUPS_PER_HOUR = 30;
@@ -10,8 +11,8 @@ const MAX_SIGNUPS_PER_HOUR = 10000;
 const takeSignup = rateLimiter({ windowMs: 60 * 60 * 1000, maxKeys: 50000 });
 
 export function signupPolicy() {
-  const v = getSetting('auth_signup_policy', 'open');
-  return SIGNUP_POLICIES.includes(v) ? v : 'open';
+  const v = getSetting('auth_signup_policy', DEFAULT_POLICY);
+  return SIGNUP_POLICIES.includes(v) ? v : DEFAULT_POLICY;
 }
 
 export function signupDomains() {

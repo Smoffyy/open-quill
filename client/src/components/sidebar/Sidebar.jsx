@@ -8,7 +8,7 @@ import DocsNav from './DocsNav.jsx';
 import SectionHead from './SectionHead.jsx';
 import FolderSection from './FolderSection.jsx';
 import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Compact, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, ArrowOut, Sparkles, Paper, Ghost, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
-import { t } from '../../i18n.jsx';
+import { t, tp, fmtNumber } from '../../i18n.jsx';
 import { useThemeText } from '../../lib/theme/store.jsx';
 import ThemeSlot from '../builder/ThemeSlot.jsx';
 import { resolveKeybinds, comboKeys } from '../../lib/keybinds.js';
@@ -74,7 +74,7 @@ function readFolded() {
   try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch { return new Set(); }
 }
 
-function ProfileMenu({ user, anchorRef, onSettings, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, onClose }) {
+function ProfileMenu({ user, waiting, anchorRef, onSettings, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, onClose }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
   useLayoutEffect(() => {
@@ -91,7 +91,7 @@ function ProfileMenu({ user, anchorRef, onSettings, onAdmin, onPlayground, onCre
     <div className="popover" ref={ref} role="menu" aria-label={t('Profile menu')}
       style={pos ? { position: 'fixed', left: pos.left, bottom: pos.bottom, width: pos.width, right: 'auto' } : { visibility: 'hidden' }}>
       <div className="pm-account">{user.email}</div>
-      {can(user, 'admin.panel') && <button onClick={onAdmin}><Shield /> {t('Admin Panel')}</button>}
+      {can(user, 'admin.panel') && <button onClick={() => onAdmin(waiting ? 'users' : '')}><Shield /> {t('Admin Panel')}{waiting > 0 && <span className="pm-count">{fmtNumber(waiting)}</span>}</button>}
       {can(user, 'admin.models') && <button onClick={onPlayground}><Flask /> {t('Playground')}</button>}
       <button onClick={onSettings}><Gear /> {t('Settings')}</button>
       <button onClick={onCredits}><Heart /> {t('Credits')}</button>
@@ -153,7 +153,7 @@ function ChatRow({ c, active, showTrash, projects = [], projectsReady = true, fo
 
 function Sidebar({
   user, chats, onSearch, chatsLoaded = true, activeId, appName, appIcon, onNew, onOpen, onDelete, onToggleStar,
-  collapsed, onToggle, onSettings, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, version, onChatsOverview,
+  collapsed, onToggle, onSettings, waiting = 0, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, version, onChatsOverview,
   projects = [], projectsReady = true, onProjects, onOpenProject, onNewProject, onMoveToProject, onShare = null, mobileOpen = false, onMobileClose,
   onArtifacts, onScheduled, onCustomize, onModelDocs, showModelDocs = true, onVersion, dest = null,
   docs = null, busyChats = [], onStopChat, mode = 'chat', onMode, onToggleArchive, onSetTags, unreadChats = [],
@@ -419,10 +419,10 @@ function Sidebar({
       <div className="rail-spacer" />
       </>}
       <div className="profile">
-        {menu && <ProfileMenu user={user} anchorRef={profileBtnRef}
+        {menu && <ProfileMenu user={user} waiting={waiting} anchorRef={profileBtnRef}
           onSettings={() => { setMenu(false); onSettings(); }}
           onPlayground={() => { setMenu(false); onPlayground && onPlayground(); }}
-          onAdmin={() => { setMenu(false); onAdmin(); }}
+          onAdmin={(section) => { setMenu(false); onAdmin(section); }}
           onCredits={() => { setMenu(false); onCredits(); }}
           onChangelog={() => { setMenu(false); onChangelog(); }}
           onLicense={() => { setMenu(false); onLicense(); }}
@@ -430,7 +430,10 @@ function Sidebar({
           onLogout={onLogout} onClose={() => setMenu(false)} />}
         <button className="profile-btn" ref={profileBtnRef} onClick={() => setMenu(m => !m)}
           aria-haspopup="menu" aria-expanded={menu}>
-          <div className="avatar">{(user.displayName || user.email)[0].toUpperCase()}</div>
+          <div className="avatar">
+            {(user.displayName || user.email)[0].toUpperCase()}
+            {waiting > 0 && <span className="avatar-dot" role="img" aria-label={tp(waiting, '{n} account is waiting for approval.', '{n} accounts are waiting for approval.')} />}
+          </div>
           <div className="profile-info">
             <div className="name">{user.displayName}</div>
             <div className="plan">{roleLabel(user.role, user.roleName)}</div>

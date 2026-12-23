@@ -109,7 +109,9 @@ Events worth alerting on:
 
 ## Backups
 
-With Docker, follow [Back up and restore](docker.md#back-up-and-restore). With npm, stop the server (or use your file system's snapshots), then copy the data folder: `server/data/` for the default database, `server/data/databases/<name>/` for the others. The copy is encrypted, so keep the database key with it, in a separate place: without the key a backup cannot be opened, and with the key anyone can open it. Test a restore regularly by starting a copy with `OPEN_QUILL_DB` set to its name.
+Open Quill backs itself up every night and saves the database before every update. **Admin Panel → Storage** shows the backups, and **Overview → System health** warns when one fails or is overdue. Copy the backup folder to another machine: with Docker, see [Back up and restore](docker.md#back-up-and-restore), with npm, see [Back up and restore](building.md#back-up-and-restore).
+
+These backups leave out the files of Code sessions. For a copy of everything, stop the server (or use your file system's snapshots), then copy the data folder: `server/data/` for the default database, `server/data/databases/<name>/` for the others. The copy is encrypted, so keep the database key with it, in a separate place: without the key a backup cannot be opened, and with the key anyone can open it. Test a restore regularly by starting a copy with `OPEN_QUILL_DB` set to its name.
 
 ## Break-glass recovery
 

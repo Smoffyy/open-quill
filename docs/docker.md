@@ -2,6 +2,8 @@
 
 Open Quill can run from ready-made Docker images instead of from source. This page covers installing it that way, how it differs from an npm install, and how to run, update, back up and secure it.
 
+New to Docker? [Docker explained](docker-explained.md) describes what the containers, images and volumes are, and what you can safely delete.
+
 Docker is optional. If you use Open Quill on your own computer, [Building and running](building.md) with npm works just as well. **If several people will use the server, use Docker**: it is the only setup where members can run code without being able to reach each other's files or the database.
 
 ## Docker or npm
@@ -100,6 +102,7 @@ Put settings in a file named `.env` beside `compose.yaml`, then run `docker comp
 | `OPEN_QUILL_VERSION` | `29` | The image version: a major such as `29` for its newest release, or an exact one such as `29.0.0` |
 | `DB_ENCRYPTION_KEY` | empty | The database key. Without it, a key is made and stored beside the data. See [Security](#security) |
 | `PUBLIC_URL`, `TRUST_PROXY`, `TRUSTED_ORIGINS`, `TRUSTED_HEADER_*` | empty | The same as in an npm install. See [Building and running](building.md#configure) |
+| `BACKUP_FOLDER` | a volume | Where automatic backups go, such as `./backups` or a folder on another disk |
 | `CODE_BOXES` | `4` | How many commands can run at once, up to 64 |
 | `CODE_MEMORY` | `2g` | The memory each command may use |
 | `CODE_CPUS` | `1` | The processors each command may use |
@@ -160,7 +163,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Database changes are applied when the app starts. Make a backup first, and read the [changelog](../CHANGELOG.md) before moving to a new major version, which also needs the newer `compose.yaml`.
+The app saves the database before it changes anything, so an update can be undone: [restore](#back-up-and-restore) the backup that ends in `-update` and set `OPEN_QUILL_VERSION` to the version you had. An older version refuses a database whose format is newer than it knows. Read the [changelog](../CHANGELOG.md) before moving to a new major version, which also needs the newer `compose.yaml`.
 
 ## Where your data is
 
@@ -170,6 +173,7 @@ Everything is in Docker volumes, which stay when containers are updated or repla
 | --- | --- |
 | `open-quill_data` | Databases with their accounts, chats and settings, uploads, project files, artifacts, and the database key if you did not set one |
 | `open-quill_workspaces` | The files of Code sessions |
+| `open-quill_backups` | Automatic backups. See [Back up and restore](#back-up-and-restore) |
 | `open-quill_code` | Nothing to keep. The app and the Code boxes talk through it |
 
 Under **Admin Panel → Storage** you can create more databases, for example one for testing. Each has its own accounts, chats, models and uploads, in the same volumes. Choose **Use next start**, then switch to it:
@@ -182,7 +186,30 @@ A new database starts empty, so `docker compose logs app` shows a setup token fo
 
 ## Back up and restore
 
-Your data is in two volumes: `open-quill_data` (the database, uploads and settings) and `open-quill_workspaces` (Code session files). Docker does not back them up, and `docker compose down -v` deletes them.
+Open Quill makes its own backups: every night, and of the database before every update. They hold the database, uploads, project files and artifacts, but not the files of Code sessions. **Admin Panel → Storage** lists them and has **Back up now**.
+
+They are kept in a volume of their own, `open-quill_backups`. To keep them in a folder you can copy elsewhere, or on another disk, set it in `.env` and run `docker compose up -d`:
+
+```shell
+BACKUP_FOLDER=./backups
+```
+
+On Linux, create the folder first and let the app write to it: `mkdir backups && sudo chown 1000 backups`.
+
+**Restore** one of them:
+
+```shell
+docker compose run --rm app node server/scripts/backup.js --list
+docker compose stop app
+docker compose run --rm app node server/scripts/backup.js --restore 2026-12-22T03-00-00Z-daily
+docker compose up -d
+```
+
+What was there before is set aside in a folder in the data volume, not deleted. The command says where.
+
+### A full copy to move or keep elsewhere
+
+This copies everything, Code sessions included. `docker compose down -v` deletes all volumes, backups too, so keep a copy on another machine.
 
 **Back up** into the current folder:
 

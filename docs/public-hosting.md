@@ -6,9 +6,9 @@ This guide is for running Open Quill where people you do not know can reach it: 
 
 Open Quill is built for people an organization knows. The safest choices, best first:
 
-1. **You create the accounts**, or they come from single sign-on, LDAP or SCIM. Set **Registration** to **Closed**.
-2. **People ask, and you approve.** Set **Registration** to **Approval**. New accounts can do nothing until an admin approves them.
-3. **Anyone can join at once.** This works, but read [What is still missing](#what-is-still-missing) first.
+1. **People ask, and you approve them.** This is the default. A new account can do nothing until an admin approves it, and it needs no mail server or outside service. [Compare the request code](sign-in.md#approving-people) with people you know.
+2. **Nobody can ask.** Set **Registration** to **Closed** once everyone has an account, or when accounts come from your own directory.
+3. **Anyone can join at once.** Set **Registration** to **Open**. This works, but read [What is still missing](#what-is-still-missing) first.
 
 ## Set it up
 
@@ -24,7 +24,7 @@ Open Quill is built for people an organization knows. The safest choices, best f
 
 | Where | Set | Why |
 | --- | --- | --- |
-| **Users → Registration** | **Approval** or **Closed** | It is open by default |
+| **Users → Registration** | Keep **Approval** | Nobody gets in unseen. A server upgraded from an older version may still be set to **Open** |
 | **Users → New accounts per hour** | `3` | How many accounts one network address can create |
 | **Roles → User** | Turn off **Code sessions** | Code runs programs that strangers write. They are isolated, but share the machine's kernel |
 | **Roles → User** | Turn off **Personal connectors** | They make your server connect to addresses that members choose, including ones on your private network |
@@ -55,8 +55,8 @@ With a CDN or load balancer, also block direct connections to your server in the
 
 Before you let anyone join without approval, know that Open Quill does not have:
 
-- **Email checks.** Anyone can sign up with an address that is not theirs. Single sign-on avoids this, because the provider has checked it.
-- **A test that a visitor is human** (CAPTCHA). If you need one, your CDN or proxy can put it in front of the sign-up page.
+- **Email checks.** Anyone can sign up with an address that is not theirs. With approval, the request code covers this.
+- **A test that a visitor is human** (CAPTCHA). The limit on new accounts slows bots down, and approval keeps them out.
 - **A total storage limit per person.** There are limits per file and per Code session. Watch free disk space in **System health**.
 - **Protection against floods of traffic.** That is the job of your CDN, proxy or hosting provider.
 

@@ -82,7 +82,7 @@ import { createLru } from './lib/lru.js';
 import { useTurnMeta } from './lib/turnmeta.js';
 import { useTurnStream } from './lib/turnstream.js';
 import { useOverlays, usePopstate } from './lib/useroute.js';
-import { parseRoute, shouldResetPath, pathForChat, pathForCode, pathForProject, pathForLibrary, HOME_PATH, CODE_HOME_PATH, homePath, isCodeView, LIBRARY_PAGES } from './lib/route.js';
+import { parseRoute, shouldResetPath, pathForAdmin, pathForChat, pathForCode, pathForProject, pathForLibrary, HOME_PATH, CODE_HOME_PATH, homePath, isCodeView, LIBRARY_PAGES } from './lib/route.js';
 import { hasMath, katexPlugin, ensureKatex } from './lib/mathjs.js';
 import { docsConfig, docsTree, docsPath, parseDocsPath } from './lib/modeldocs.js';
 import { useDocsEdit } from './lib/docsedit.js';
@@ -224,7 +224,14 @@ export default function App() {
     setDocsTarget(null);
     if (shouldResetPath('docs', location.pathname)) history.pushState({}, '', screenReturn.current);
   }, []);
-  const onAdminCb = useCallback(() => { setMobileDrawer(false); rememberPage(); history.pushState({}, '', '/admin'); setShowAdmin(true); }, [rememberPage]);
+  const onAdminCb = useCallback((section) => {
+    setMobileDrawer(false);
+    rememberPage();
+    const target = typeof section === 'string' ? section : '';
+    history.pushState({}, '', pathForAdmin(target));
+    setShowAdmin(true);
+    if (target) window.dispatchEvent(new PopStateEvent('popstate'));
+  }, [rememberPage]);
   const onPlaygroundCb = useCallback(() => { setMobileDrawer(false); rememberPage(); history.pushState({}, '', '/playground'); setShowPlayground(true); }, [rememberPage]);
   const onCreditsCb = useCallback(() => { setMobileDrawer(false); setDocModal('credits'); }, []);
   const onChangelogCb = useCallback(() => { setMobileDrawer(false); setDocModal('changelog'); }, []);
@@ -388,6 +395,7 @@ export default function App() {
   const [chatShared, setChatShared] = useState(null);
   const [copying, setCopying] = useState(false);
   const [sharedTick, setSharedTick] = useState(0);
+  const [waiting, setWaiting] = useState(0);
   const [callOpen, setCallOpen] = useState(false);
   const [callRender, setCallRender] = useState(false);
   useEffect(() => {
@@ -907,6 +915,12 @@ export default function App() {
       syncConfig: (version, greeting) => syncConfig(version, greeting),
       adminDraft: (frame) => adminDraft(frame),
       presence: (list) => publishPresence(list),
+      waiting: (count, email) => {
+        setWaiting(count);
+        publishFrame('waiting', { count });
+        if (email) notify(t('{email} is waiting for approval', { email }), { icon: 'bell', key: 'waiting', onClick: () => onAdminCb('users') });
+        else if (!count) dismissNotice('waiting');
+      },
       mcpStatus: (frame) => publishFrame('mcp_status', frame),
       evalJob: (job) => publishFrame('eval_job', job),
       loadBudget: () => loadBudget(),
@@ -1872,7 +1886,7 @@ export default function App() {
         onNew={sbNewChat} onOpen={sbOpenChat} onDelete={sbDeleteChat} onToggleStar={sbToggleStar} onToggleArchive={sbToggleArchive} onSetTags={sbSetTags}
         collapsed={collapsed && !docsTarget} onToggle={onToggleSidebarCb}
         mobileOpen={mobileDrawer} onMobileClose={onMobileCloseCb}
-        onSettings={onSettingsCb} onAdmin={onAdminCb} onPlayground={onPlaygroundCb}
+        onSettings={onSettingsCb} onAdmin={onAdminCb} waiting={waiting} onPlayground={onPlaygroundCb}
         onCredits={onCreditsCb} onChangelog={onChangelogCb} onLicense={onLicenseCb} onPrivacy={onPrivacyCb} onLogout={sbLogout} version={cfg.version}
         onChatsOverview={onChatsOverviewCb}
         projects={projects} onProjects={sbProjects} onOpenProject={sbOpenProject} onNewProject={sbNewProject} onMoveToProject={sbMoveToProject} onShare={can(user, 'chats.share') ? sbShareChat : null}

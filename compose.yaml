@@ -10,6 +10,7 @@ services:
     environment:
       DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:-}
       DB_ENCRYPTION_KEY_FILE: ${DB_ENCRYPTION_KEY_FILE:-}
+      OPEN_QUILL_BACKUPS: ${OPEN_QUILL_BACKUPS:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
@@ -26,6 +27,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - data:/app/server/data
+      - ${BACKUP_FOLDER:-backups}:/backups
       - workspaces:/workspaces
       - code:/run/open-quill
     read_only: true
@@ -67,5 +69,6 @@ services:
 
 volumes:
   data:
+  backups:
   workspaces:
   code:

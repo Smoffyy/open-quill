@@ -6,6 +6,7 @@ import { monthStartMs } from '../lib/members/budget.js';
 import { requirePermission, requireAnyPermission, requireOwner } from '../lib/authz/middleware.js';
 import { roleOf, isOwner, explain, ACTIVE, DISABLED } from '../lib/authz/effective.js';
 import { canActOn, canAssign, isLastOwner } from '../lib/authz/rules.js';
+import { announceWaiting, requestCode } from '../lib/members/waiting.js';
 import { roleList, roleExists, isBuiltinRole, CUSTOM_MIN_RANK, CUSTOM_MAX_RANK, PENDING, OWNER, USER } from '../lib/authz/roles.js';
 import { PERMISSIONS, MEMBER, cleanPermissions } from '../lib/authz/permissions.js';
 import { setStatus, endActivity, accountChanged } from '../lib/authz/accounts.js';
@@ -47,6 +48,7 @@ function userRow(actor, u, spend, seen, roles) {
   return {
     id: u.id, email: u.email, displayName: u.display_name || (u.email || '').split('@')[0],
     role: roleOf(u), status: u.status === DISABLED ? DISABLED : ACTIVE, owner: isOwner(u), source: u.source || 'local',
+    ...(roleOf(u) === PENDING ? { requestCode: requestCode(u) } : {}),
     createdAt: u.created_at || 0, lastSeen: seen.get(u.id) || 0, twoFactor: hasTotp(u.id),
     budget: u.budget == null ? null : Number(u.budget), monthSpend: spend.get(u.id) || 0,
     manage, assignable: manage ? roles.filter(r => r !== roleOf(u) && canAssign(actor, u, r)) : []
@@ -89,7 +91,7 @@ export default function registerPeopleRoutes(app) {
       total: hits.length, offset,
       counts: {
         all: all.length,
-        pending: all.filter(u => roleOf(u) === PENDING).length,
+        pending: db.users.waiting(),
         disabled: all.filter(u => u.status === DISABLED).length
       }
     });
@@ -117,6 +119,7 @@ export default function registerPeopleRoutes(app) {
       logAudit(req, status === DISABLED ? 'user.disable' : 'user.enable', { type: 'user', id: u.id, meta: { email: u.email } });
     }
     accountChanged(u.id);
+    if (result.from === PENDING || role === PENDING) announceWaiting();
     res.json({ ok: true });
   });
 
@@ -158,7 +161,8 @@ export default function registerPeopleRoutes(app) {
     if (isLastOwner(u)) return res.status(409).json({ error: LAST_OWNER });
     endActivity(u.id);
     purgeUser(u.id);
-    logAudit(req, 'user.delete', { type: 'user', id: u.id, meta: { email: u.email } });
+    if (roleOf(u) === PENDING) announceWaiting();
+    logAudit(req, roleOf(u) === PENDING ? 'user.decline' : 'user.delete', { type: 'user', id: u.id, meta: { email: u.email } });
     res.json({ ok: true });
   });
 

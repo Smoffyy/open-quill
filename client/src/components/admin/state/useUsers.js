@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../../../lib/api.js';
 import { t } from '../../../i18n.jsx';
 import { notify } from '../../../lib/notify.js';
+import { onFrame } from '../../../lib/wsbus.js';
 
 export const USERS_PAGE = 50;
 
@@ -33,6 +34,7 @@ export function useUsers({ confirm, enabled }) {
   const reload = useCallback(() => fetchPage(0, false), [fetchPage]);
 
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => onFrame('waiting', reload), [reload]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -83,6 +85,10 @@ export function useUsers({ confirm, enabled }) {
     });
   }, [confirm, act]);
 
+  const decline = useCallback(async (id) => {
+    if (await act(() => api.del('/api/admin/users/' + id), t('The request could not be declined.'))) notify(t('Request declined'), { kind: 'success' });
+  }, [act]);
+
   const saveSignup = useCallback(async (patch) => {
     try { setSignup(await api.put('/api/admin/auth/signup', patch)); }
     catch (e) { notify(e?.message || t('The sign-up policy could not be saved.'), { kind: 'error' }); }
@@ -108,6 +114,6 @@ export function useUsers({ confirm, enabled }) {
 
   return {
     ...state, filter, setFilter, loadMore, reload, roles, registry, signup, mfa,
-    setRole, setStatus, revokeSessions, setBudget, remove, saveSignup, saveMfa, resetMfa
+    setRole, setStatus, revokeSessions, setBudget, remove, decline, saveSignup, saveMfa, resetMfa
   };
 }

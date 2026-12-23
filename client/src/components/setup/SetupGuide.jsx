@@ -283,7 +283,7 @@ export default function SetupGuide({ appName, onDone }) {
   const [failed, setFailed] = useState('');
 
   const [name, setName] = useState('');
-  const [signup, setSignup] = useState('closed');
+  const [signup, setSignup] = useState('approval');
   const [theme, setTheme] = useState('');
   const [types, setTypes] = useState({});
   const [providerId, setProviderId] = useState('');

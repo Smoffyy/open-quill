@@ -23,6 +23,7 @@ Run these from the repository root unless a row says otherwise.
 | `npm run i18n:sync` | Remove unused keys, merge a translation patch, or create a new language |
 | `npm run check:release` | Check that the version, release folder and changelog agree. Add `-- --final` to also require the changelog date |
 | `npm run release:sync` | Set the version in every `package.json` and lockfile from the newest heading in `CHANGELOG.md` |
+| `npm run backup` | Make a backup now. It is safe while the server runs. `npm run backup:list` lists them, and `npm run backup:restore -- <name>` restores one after you stop the server. See [Building and running](building.md#back-up-and-restore) |
 | `npm run auth:recover -- --email <address>` | Break-glass recovery: remove an account's two-factor, end its sessions and print a temporary password. Uses the database named in `.env`. See [Enterprise deployment](enterprise.md#break-glass-recovery) |
 | `cd server && npm test` | Run the server test suite |
 | `npm run docker:test` | Build the Docker images, start a throwaway install on port 3907 and check it end to end, including attempts to break out of the Code box. Needs Docker and takes a few minutes |

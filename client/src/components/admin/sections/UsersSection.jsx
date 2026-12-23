@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAdmin } from '../store.jsx';
 import { Card, Rows, Row, Input, Area, Seg, Select, Btn, IconBtn, Acts, Table, Badge, Empty, KV, Note, fmtMoney, fmtAgo } from '../ui.jsx';
-import { Trash, Users, Logout, Alert, Eye, Shield } from '../../ui/icons.jsx';
+import { Trash, Users, Logout, Alert, Eye, Shield, X } from '../../ui/icons.jsx';
 import { t, tk, tp } from '../../../i18n.jsx';
 import { Skel, SkelTable } from '../../ui/Skeleton.jsx';
 import { roleLabel } from '../../ui/roleLabel.jsx';
@@ -85,6 +85,7 @@ function UserRow({ u, me, roleName, order, M, onAccess }) {
   const [cap, setCap] = useState(null);
   const pending = u.role === 'pending';
   const disabled = u.status === 'disabled';
+  const waiting = pending && !disabled;
   const value = cap !== null ? cap : (u.budget == null ? '' : u.budget);
   const commitCap = (v) => { M.setBudget(u.id, v); setCap(null); };
   return (
@@ -94,6 +95,9 @@ function UserRow({ u, me, roleName, order, M, onAccess }) {
           {u.displayName}
           <span className="cp-badges">
             {pending && <Badge tone="warn">{t('pending')}</Badge>}
+            {pending && u.source === 'local' && (
+              <span className="cp-badge mono" data-tip={t('Ask the person for the code on their screen, face to face or by phone. If it does not match, someone else signed up with their address.')}>{u.requestCode}</span>
+            )}
             {disabled && <Badge tone="bad">{t('disabled')}</Badge>}
             {u.twoFactor && <Badge>{t('2fa')}</Badge>}
             {sourceBadge(u.source) && <Badge>{sourceBadge(u.source)}</Badge>}
@@ -119,16 +123,20 @@ function UserRow({ u, me, roleName, order, M, onAccess }) {
       </td>
       <td className="acts">
         <Acts end>
-          <IconBtn label={t('See access')} onClick={() => onAccess(u)}><Eye /></IconBtn>
-          {pending && u.assignable.includes('user') && (
-            <Btn size="sm" kind="primary" onClick={() => M.setRole(u.id, 'user')}>{t('Approve')}</Btn>
+          {!pending && <IconBtn label={t('See access')} onClick={() => onAccess(u)}><Eye /></IconBtn>}
+          {waiting && u.assignable.includes('user') && (
+            <>
+              <Btn size="sm" kind="primary" onClick={() => M.setRole(u.id, 'user')}>{t('Approve')}</Btn>
+              <Btn size="sm" onClick={() => M.decline(u.id)}>{t('Decline')}</Btn>
+            </>
           )}
-          {u.manage && (
+          {u.manage && !waiting && (
             <Btn size="sm" onClick={() => M.setStatus(u.id, disabled ? 'active' : 'disabled')}>{disabled ? t('Enable') : t('Disable')}</Btn>
           )}
+          {u.manage && waiting && <IconBtn kind="danger" label={t('Block this address')} onClick={() => M.setStatus(u.id, 'disabled')}><X /></IconBtn>}
           {u.manage && u.twoFactor && <IconBtn label={t('Reset two-factor')} onClick={() => M.resetMfa(u)}><Shield /></IconBtn>}
-          {u.manage && <IconBtn label={t('Sign out everywhere')} onClick={() => M.revokeSessions(u.id)}><Logout /></IconBtn>}
-          {u.manage && <IconBtn kind="danger" label={t('Remove account')} onClick={() => M.remove(u)}><Trash /></IconBtn>}
+          {u.manage && !pending && <IconBtn label={t('Sign out everywhere')} onClick={() => M.revokeSessions(u.id)}><Logout /></IconBtn>}
+          {u.manage && !waiting && <IconBtn kind="danger" label={t('Remove account')} onClick={() => M.remove(u)}><Trash /></IconBtn>}
         </Acts>
       </td>
     </tr>

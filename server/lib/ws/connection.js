@@ -127,7 +127,7 @@ export function initWs(server) {
       try { ws.send(JSON.stringify(frame)); } catch {}
     };
     const liveSend = (frame) => live.sendLive(userId, frame);
-    sendFrame({ type: 'hello', configVersion: liveVersion() });
+    sendFrame({ type: 'hello', configVersion: liveVersion(), ...(can(u, 'admin.users') ? { waiting: db.users.waiting() } : {}) });
     if (can(u, 'admin.panel')) sendFrame({ type: 'presence', admins: presenceList() });
     const pending = live.snapshotsFor(u.id);
     if (pending.length) sendFrame({ type: 'resume', turns: pending });

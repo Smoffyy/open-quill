@@ -1,57 +1,33 @@
 import fs from 'fs';
 import crypto from 'crypto';
-import Database from 'better-sqlite3-multiple-ciphers';
-import { DATA_ROOT, dataPath } from './lib/core/dataroot.js';
+import { DATA_ROOT } from './lib/core/dataroot.js';
+import { APP_VERSION } from './lib/core/appversion.js';
+import { FILE, loadKey, openDatabase } from './db/open.js';
 import { migrate } from './db/schema.js';
 import { createCollections } from './db/queries.js';
 import { runUpgrades } from './db/upgrades.js';
 import { auditCategory } from './lib/audit/auditcategory.js';
+import { protectBeforeUpdate } from './lib/backups/beforeupdate.js';
 
 fs.mkdirSync(DATA_ROOT, { recursive: true });
-const FILE = dataPath('data.db');
-const KEYFILE = dataPath('.dbkey');
-const HEX_KEY = /^[0-9a-fA-F]{64}$/;
-const BUSY_TIMEOUT_MS = 5000;
-
-function loadKey() {
-  const file = String(process.env.DB_ENCRYPTION_KEY_FILE || '').trim();
-  const env = file ? fs.readFileSync(file, 'utf8') : process.env.DB_ENCRYPTION_KEY;
-  if (env && env.trim()) return env.trim();
-  if (file) throw new Error(`[db] ${file} is empty. DB_ENCRYPTION_KEY_FILE must name a file that holds the database key.`);
-  try {
-    const k = fs.readFileSync(KEYFILE, 'utf8').trim();
-    if (k) return k;
-  } catch (e) { if (e?.code !== 'ENOENT') throw e; }
-  const k = crypto.randomBytes(32).toString('hex');
-  fs.writeFileSync(KEYFILE, k, { mode: 0o600 });
-  try { fs.chmodSync(KEYFILE, 0o600); } catch {}
-  return k;
-}
-
-function keyPragma(key) {
-  if (HEX_KEY.test(key)) return `key="x'${key.toLowerCase()}'"`;
-  return `key='${key.replace(/'/g, "''")}'`;
-}
-
 const KEY = loadKey();
 
 export const deriveKey = (label) => Buffer.from(crypto.hkdfSync('sha256', Buffer.from(KEY), Buffer.alloc(0), Buffer.from('open-quill ' + label), 32));
-const sdb = new Database(FILE);
-try { fs.chmodSync(FILE, 0o600); } catch {}
-sdb.pragma(`cipher='sqlcipher'`);
-sdb.pragma(keyPragma(KEY));
 
-try {
-  sdb.prepare('SELECT count(*) FROM sqlite_master').get();
-} catch (e) {
-  throw new Error(`[db] Cannot open encrypted database (${e.message}). The encryption key does not match this data.db. Set DB_ENCRYPTION_KEY or restore the original server/.dbkey.`, { cause: e });
+function openOwn() {
+  try { return openDatabase(FILE, KEY); }
+  catch (e) {
+    throw new Error(`[db] Cannot open encrypted database (${e.message}). The encryption key does not match this data.db. Set DB_ENCRYPTION_KEY or restore the original server/.dbkey.`, { cause: e });
+  }
 }
 
+const sdb = openOwn();
+try { fs.chmodSync(FILE, 0o600); } catch {}
 sdb.pragma('journal_mode = WAL');
 sdb.pragma('synchronous = NORMAL');
 sdb.pragma('foreign_keys = ON');
-sdb.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
 
+protectBeforeUpdate(sdb, KEY);
 migrate(sdb);
 
 sdb.function('oq_icontains', { deterministic: true }, (hay, needle) => {
@@ -145,5 +121,6 @@ process.on('exit', () => {
 });
 
 runUpgrades({ db, tx, uid, getSetting, setSetting });
+if (getSetting('app_version') !== APP_VERSION) setSetting('app_version', APP_VERSION);
 
 export default db;

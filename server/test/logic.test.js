@@ -1704,6 +1704,20 @@ test('parseManifest keeps the known fields and warns about the rest', () => {
   assert.deepEqual(warns, []);
 });
 
+test('a server that already has people keeps open sign-up, a new one starts with approval', async () => {
+  const { runUpgrades } = await import('../db/upgrades.js');
+  const { signupPolicy } = await import('../lib/identity/signup.js');
+  const upgrade = (users, stored = {}) => {
+    const settings = { seeded: '1', brand_paths_v2: '1', model_weave_v1: '1', legacy_mark_v1: '1', ...stored };
+    runUpgrades({ db: { users: { count: () => users } }, tx: fn => fn(), uid: () => 'x', getSetting: k => settings[k] ?? null, setSetting: (k, v) => { settings[k] = v; } });
+    return settings.auth_signup_policy;
+  };
+  assert.equal(upgrade(3), 'open');
+  assert.equal(upgrade(0), undefined);
+  assert.equal(upgrade(3, { auth_signup_policy: 'closed' }), 'closed', 'a choice someone made stays');
+  assert.equal(signupPolicy(), 'approval');
+});
+
 test('a visitor cannot choose the address the server believes', async () => {
   const { clientIp, networkOf, proxyCount } = await import('../lib/net/clientip.js');
   const from = (forwarded, proxies, peer = '172.18.0.1') => clientIp({ headers: forwarded ? { 'x-forwarded-for': forwarded } : {}, socket: { remoteAddress: peer } }, proxies);
