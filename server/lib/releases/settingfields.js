@@ -65,7 +65,7 @@ export const SETTING_FIELDS = {
 };
 
 export const CONFIG_KEYS = [
-  'app_name', 'disclaimer', 'support_contact', 'greetings', 'quick_prompts', 'local_only',
+  'app_name', 'disclaimer', 'support_contact', 'greetings', 'quick_prompts', 'seasonal_effects', 'seasonal_hidden', 'local_only',
   'egress_local_only', 'egress_allow_websearch', 'egress_allowlist', 'model_docs_enabled', 'model_docs_config',
   'app_icon', 'app_font', 'ui_preset'
 ];

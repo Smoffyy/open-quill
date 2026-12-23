@@ -96,6 +96,8 @@ The look every member gets once it is published.
 
 The greetings above the composer and the starter prompts below it. Each starter has a label, an icon and the full prompt it sends.
 
+**Seasonal effects** are small scenes and holiday greetings, such as snow in December or leaves in November. They are on by default. Switch them off for everyone, or one season at a time, and use **Preview** to see any of them on any day. A preview is only visible to you. Members can turn the effects off for themselves with the button at the top right of the new chat screen, and custom greetings always replace the holiday ones.
+
 ## People
 
 Who can sign in and what they can do. The full guide is [Identity and access](identity-access.md).

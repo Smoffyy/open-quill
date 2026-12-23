@@ -62,6 +62,8 @@ import ThreadRail from './components/chat/ThreadRail.jsx';
 import ThreadFind from './components/chat/ThreadFind.jsx';
 import ChatTopbar from './components/chat/ChatTopbar.jsx';
 import Greeting from './components/chat/Greeting.jsx';
+import { SEASON_ICONS } from './components/chat/seasonlabels.js';
+import { useSeason } from './lib/useseason.js';
 import ChatError from './components/chat/ChatError.jsx';
 import QueuedMessages from './components/chat/QueuedMessages.jsx';
 import ChordHint from './components/ui/ChordHint.jsx';
@@ -102,6 +104,7 @@ const BuildMode = lazy(() => import('./components/builder/BuildMode.jsx'));
 const ModelDocs = lazy(() => import('./components/pages/ModelDocs.jsx'));
 const AdminPanel = lazy(() => import('./components/admin/AdminApp.jsx'));
 const Playground = lazy(() => import('./components/pages/Playground.jsx'));
+const SeasonScene = lazy(() => import('./components/chat/SeasonScene.jsx'));
 
 const THREAD_SWAP_DELAY = 90;
 const THREAD_SWAP_MAX = 600;
@@ -354,6 +357,7 @@ export default function App() {
   const [authCtx, setAuthCtx] = useState(null);
   const [budget, setBudget] = useState(null);
   const [greeting, setGreeting] = useState(DEFAULT_CFG.greetings[0]);
+  const seasonal = useSeason(cfg, can(user, 'admin.panel'));
   const [codeMode, setCodeMode] = useState(() => isCodeView(parseRoute(location.pathname).view));
   const codeModeRef = useRef(codeMode);
   const modeViews = useRef({});
@@ -1831,6 +1835,9 @@ export default function App() {
   ) : null;
 
   const pageOpen = showProjects || !!libPage;
+  const { season } = seasonal;
+  const SeasonIcon = season && SEASON_ICONS[season.id];
+  const seasonTip = seasonal.on ? t('Turn seasonal effects off') : t('Turn seasonal effects on');
   const pageMenuBtn = (
     <button className="mobile-menu-btn empty-menu" onClick={() => setMobileDrawer(true)} data-tip={t("Menu")} aria-label={t("Menu")}><Menu style={{ width: 20 }} /></button>
   );
@@ -1968,6 +1975,11 @@ export default function App() {
         {!incognito && empty && !codeMode && (
           <TopbarActions className="home-actions"
             leading={<>
+              {season && (
+                <button className={'paper-btn' + (seasonal.on ? '' : ' struck')} onClick={seasonal.toggle} data-tip={seasonTip} aria-label={seasonTip}>
+                  <SeasonIcon />
+                </button>
+              )}
               <button className="paper-btn" onClick={toggleIncognito} data-tip={t("Incognito chat, not saved")} aria-label={t("Incognito chat, not saved")} disabled={streaming || queued}>
                 <Ghost />
               </button>
@@ -1983,11 +1995,14 @@ export default function App() {
             </div>
           </ModelPickerSlot>
         )}
+        {empty && !codeMode && !pageOpen && season && seasonal.on && (
+          <Suspense fallback={null}><SeasonScene scenes={season.scenes} preview={seasonal.preview} /></Suspense>
+        )}
         {codeMode ? codeView : empty ? (
           <div className="center-wrap">
             <ThemeSlot name="home.above" />
             <Greeting incognito={incognito} incognitoLine={incognitoGreeting}
-              greeting={cfg.greetingsChosen ? greeting : null} userName={user?.displayName} icon={model?.staticIcon || ''} />
+              greeting={cfg.greetingsChosen ? greeting : null} holiday={seasonal.holiday} userName={user?.displayName} icon={model?.staticIcon || ''} />
             <ThemeSlot name="composer.above" />
             <div className="composer-wrap">
               <Composer {...composerProps} autoFocus modelUp focusKey={focusTick} />

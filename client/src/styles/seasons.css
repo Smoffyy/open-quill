@@ -1,0 +1,13 @@
+:root { --snow: #e9e9e7; --snow-flake: #e9e9e7; --snow-shade: #d9d9d9; --snow-shadow: #8f959d30; }
+:root[data-theme="light"] { --snow: #ececeb; --snow-flake: #b9bec6; --snow-shade: #dcdddd; --snow-shadow: #8f959d4d; }
+
+.season-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.season-scene.front { z-index: 3; }
+.season-scene.back { z-index: 0; }
+.main:has(> .season-scene.back) > .center-wrap { position: relative; z-index: 1; }
+.main:has(.composer-wrap :is(.model-menu, .model-submenu, .plus-menu, .slash-menu)) > .season-scene.front { z-index: 1; }
+.main[data-season="grab"], .main[data-season="grab"] * { cursor: grab; }
+.main[data-season="holding"], .main[data-season="holding"] * { cursor: grabbing; }
+.paper-btn.struck::after { content: ''; position: absolute; left: 50%; top: 50%; width: 23px; height: 1.7px; border-radius: 1px; background: currentColor; box-shadow: 0 0 0 1.6px var(--bg); transform: translate(-50%, -50%) rotate(45deg); }
+.paper-btn.struck:hover::after { box-shadow: 0 0 0 1.6px color-mix(in srgb, var(--text) 8%, var(--bg)); }
+@media (forced-colors: active) { .season-scene { display: none; } }

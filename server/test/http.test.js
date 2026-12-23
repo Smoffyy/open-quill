@@ -433,6 +433,15 @@ test('admin settings and branding survive hostile input rather than 500', async 
 
   await browser('PATCH', '/api/admin/settings', { body: { apiKey: '', apiBaseUrl: 'http://localhost:8080' } });
   await browser('PATCH', '/api/admin/app-config', { body: { appName: 'open-quill' } });
+
+  assert.equal(cfg.json.seasonalEffects, true, 'seasonal effects are on until an admin turns them off');
+  assert.deepEqual(cfg.json.seasonalHidden, []);
+  await browser('PATCH', '/api/admin/app-config', { body: { seasonalEffects: false, seasonalHidden: ['halloween', 'halloween', '<b>', 7, null] } });
+  const seasons = await browser('GET', '/api/app-config');
+  assert.equal(seasons.json.seasonalEffects, false);
+  assert.deepEqual(seasons.json.seasonalHidden, ['halloween']);
+  await browser('PATCH', '/api/admin/app-config', { body: { seasonalEffects: true, seasonalHidden: 'nonsense' } });
+  assert.deepEqual((await browser('GET', '/api/app-config')).json.seasonalHidden, []);
 });
 
 const uploadFile = async (call, name, type, body, route = '/api/upload') => {

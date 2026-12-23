@@ -24,7 +24,7 @@ const FIELD_PERMISSIONS = {
   __proto__: null,
   appName: 'admin.interface', disclaimer: 'admin.interface', supportContact: 'admin.interface', greetings: 'admin.interface',
   quickPrompts: 'admin.interface', modelDocs: 'admin.interface', modelDocsConfig: 'admin.interface', appIcon: 'admin.interface',
-  appFont: 'admin.interface', localOnly: 'admin.policy', egressLocalOnly: 'admin.policy', egressAllowWebSearch: 'admin.policy',
+  appFont: 'admin.interface', seasonalEffects: 'admin.interface', seasonalHidden: 'admin.interface', localOnly: 'admin.policy', egressLocalOnly: 'admin.policy', egressAllowWebSearch: 'admin.policy',
   egressAllowlist: 'admin.policy'
 };
 
@@ -57,6 +57,11 @@ export default function registerMiscRoutes(app) {
         .map(q => ({ label: text(q?.label, 40).trim(), icon: QP_ICONS.includes(text(q?.icon, 20).trim()) ? text(q.icon, 20).trim() : 'none', prompt: text(q?.prompt, 4000).trim() }))
         .filter(q => q.label && q.prompt).slice(0, 8);
       put('quick_prompts', JSON.stringify(list));
+    }
+    if ('seasonalEffects' in b) put('seasonal_effects', b.seasonalEffects ? '1' : '0');
+    if ('seasonalHidden' in b) {
+      const list = (Array.isArray(b.seasonalHidden) ? b.seasonalHidden : []).filter(id => typeof id === 'string' && /^[a-z]{1,20}$/.test(id));
+      put('seasonal_hidden', JSON.stringify([...new Set(list)].slice(0, 20)));
     }
     if ('localOnly' in b && put('local_only', b.localOnly ? '1' : '0')) {
       logAudit(req, 'security.localOnly', { meta: { enabled: !!b.localOnly } });

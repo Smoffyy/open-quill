@@ -34,7 +34,7 @@ export function promptFeaturesOf(settings) {
 
 export const CONFIG_DEFAULTS = {
   appName: '', disclaimer: '', greetings: [''], appIcon: '', quickPrompts: [],
-  appFont: 'literata', modelDocs: true, modelDocsConfig: null,
+  appFont: 'literata', modelDocs: true, modelDocsConfig: null, seasonalEffects: true, seasonalHidden: [],
   localOnly: true, egressLocalOnly: true, egressAllowWebSearch: true, egressAllowlist: []
 };
 
@@ -53,6 +53,8 @@ function configFrom(c) {
     appFont: appFontId(c.appFont),
     modelDocs: c.modelDocs !== false,
     modelDocsConfig: c.modelDocsConfig || null,
+    seasonalEffects: c.seasonalEffects !== false,
+    seasonalHidden: Array.isArray(c.seasonalHidden) ? c.seasonalHidden : [],
     localOnly: c.localOnly !== false,
     egressLocalOnly: c.egressLocalOnly !== false,
     egressAllowWebSearch: c.egressAllowWebSearch !== false,

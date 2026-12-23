@@ -17,7 +17,7 @@ export const SETTING_SECTIONS = {
   safety_verbose: 'guardrails', safety_reason_enabled: 'guardrails',
   chat_search_enabled: 'history',
   local_only: 'network', egress_local_only: 'network', egress_allow_websearch: 'network', egress_allowlist: 'network',
-  greetings: 'launcher', quick_prompts: 'launcher',
+  greetings: 'launcher', quick_prompts: 'launcher', seasonal_effects: 'launcher', seasonal_hidden: 'launcher',
   app_name: 'interface', disclaimer: 'interface', support_contact: 'interface', model_docs_enabled: 'interface',
   model_docs_config: 'interface', app_icon: 'interface', app_font: 'interface', ui_preset: 'interface'
 };
@@ -27,10 +27,10 @@ const INTERFACE_SECTIONS = new Set(['interface', 'launcher']);
 const BOOL_SETTINGS = new Set([
   'web_search_enabled', 'model_queue', 'membank_enabled', 'membank_hide_tools', 'budget_enforce', 'voice_mic_enabled',
   'voice_call_enabled', 'safety_enabled', 'safety_verbose', 'safety_reason_enabled', 'chat_search_enabled', 'auto_title_enabled',
-  'local_only', 'egress_local_only', 'egress_allow_websearch', 'model_docs_enabled'
+  'local_only', 'egress_local_only', 'egress_allow_websearch', 'model_docs_enabled', 'seasonal_effects'
 ]);
 
-const LIST_SETTINGS = new Set(['greetings', 'quick_prompts', 'web_search_domains', 'egress_allowlist']);
+const LIST_SETTINGS = new Set(['greetings', 'quick_prompts', 'web_search_domains', 'egress_allowlist', 'seasonal_hidden']);
 
 const SHORT_TEXT = 80;
 const DIFF_CELLS = 250000;

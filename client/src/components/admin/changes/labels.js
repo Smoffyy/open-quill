@@ -49,6 +49,7 @@ export const SETTINGS = {
   local_only: tk('Local only'), egress_local_only: tk('Block public internet'), egress_allow_websearch: tk('Let web search through'),
   egress_allowlist: tk('Host allowlist'),
   greetings: tk('Greetings'), quick_prompts: tk('Starter prompts'),
+  seasonal_effects: tk('Seasonal effects'), seasonal_hidden: tk('Seasons switched off'),
   app_name: tk('Name'), disclaimer: tk('Footer line'), support_contact: tk('Support contact'),
   model_docs_enabled: tk('Model reference'), model_docs_config: tk('Model reference'),
   app_icon: tk('Icon'), app_font: tk('Display font'), ui_preset: tk('Base layout')

@@ -898,6 +898,10 @@ code.cp-code {
 }
 .cp-theme-row.on { border-color: color-mix(in srgb, var(--accent) 48%, transparent); }
 .cp-theme-info { min-width: 0; }
+.cp-season { display: flex; align-items: center; gap: 12px; }
+.cp-season svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--cp-faint); }
+.cp-season b { display: block; font-size: 13.5px; }
+.cp-season span { display: block; margin-top: 2px; font-size: 12px; color: var(--cp-faint); }
 .cp-theme-use { display: grid; }
 .cp-theme-use > .btn, .cp-theme-use > .cp-badge { width: 100%; }
 .cp-theme-use > .cp-badge {
