@@ -1704,6 +1704,17 @@ test('parseManifest keeps the known fields and warns about the rest', () => {
   assert.deepEqual(warns, []);
 });
 
+test('commands on the server are for owners, unless trusted people are allowed', async () => {
+  const { commandMode, mayRunDirectly } = await import('../lib/authz/commands.js');
+  assert.deepEqual(['', undefined, 'on', 'everyone', 'trusted', ' TRUSTED ', 'off', '0', 'no'].map(commandMode), ['owner', 'owner', 'owner', 'owner', 'trusted', 'trusted', 'off', 'off', 'off']);
+  const owner = { role: 'owner', status: 'active' };
+  const chosen = { role: 'user', status: 'active', run_commands: 1 };
+  const who = [owner, chosen, { role: 'user', status: 'active' }, { role: 'admin', status: 'active' }, { role: 'admin', status: 'active', run_commands: 'yes' }];
+  assert.deepEqual(who.map(u => mayRunDirectly(u, 'owner')), [true, false, false, false, false]);
+  assert.deepEqual(who.map(u => mayRunDirectly(u, 'trusted')), [true, true, false, false, false]);
+  assert.deepEqual(who.map(u => mayRunDirectly(u, 'off')), [false, false, false, false, false]);
+});
+
 test('a server that already has people keeps open sign-up, a new one starts with approval', async () => {
   const { runUpgrades } = await import('../db/upgrades.js');
   const { signupPolicy } = await import('../lib/identity/signup.js');

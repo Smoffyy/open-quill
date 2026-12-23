@@ -51,6 +51,7 @@ import { ensureInitialRelease } from './lib/releases/releases.js';
 import { configureHealth } from './lib/core/health.js';
 import { errorHandler, notFound } from './lib/core/httperrors.js';
 import { startBackups } from './lib/backups/schedule.js';
+import { commandPolicy } from './lib/authz/commands.js';
 import { prepareWorkspaces, watchBoxes, isolatedCommands } from './sandbox.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -181,5 +182,6 @@ function startBackgroundWork() {
 server.listen(PORT, HOST, () => {
   console.log(`open-quill running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
   announceSetup();
+  if (commandPolicy() === 'trusted') console.warn('[code] CODE_COMMANDS=trusted lets the people an owner chose run commands on this machine, with access to all of its data.');
   startBackgroundWork();
 });

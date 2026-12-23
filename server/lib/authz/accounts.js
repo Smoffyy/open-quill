@@ -16,7 +16,7 @@ export function accountChanged(userId) {
 
 export function setStatus(user, status) {
   const disabled = status === DISABLED;
-  const saved = db.users.update(user.id, disabled ? { status: DISABLED, disabled_at: now() } : { status: ACTIVE, disabled_at: null });
+  const saved = db.users.update(user.id, disabled ? { status: DISABLED, disabled_at: now(), run_commands: 0 } : { status: ACTIVE, disabled_at: null });
   if (disabled) endActivity(user.id);
   return saved;
 }

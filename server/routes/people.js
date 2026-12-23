@@ -7,6 +7,7 @@ import { requirePermission, requireAnyPermission, requireOwner } from '../lib/au
 import { roleOf, isOwner, explain, ACTIVE, DISABLED } from '../lib/authz/effective.js';
 import { canActOn, canAssign, isLastOwner } from '../lib/authz/rules.js';
 import { announceWaiting, requestCode } from '../lib/members/waiting.js';
+import { commandPolicy } from '../lib/authz/commands.js';
 import { roleList, roleExists, isBuiltinRole, CUSTOM_MIN_RANK, CUSTOM_MAX_RANK, PENDING, OWNER, USER } from '../lib/authz/roles.js';
 import { PERMISSIONS, MEMBER, cleanPermissions } from '../lib/authz/permissions.js';
 import { setStatus, endActivity, accountChanged } from '../lib/authz/accounts.js';
@@ -49,7 +50,7 @@ function userRow(actor, u, spend, seen, roles) {
     id: u.id, email: u.email, displayName: u.display_name || (u.email || '').split('@')[0],
     role: roleOf(u), status: u.status === DISABLED ? DISABLED : ACTIVE, owner: isOwner(u), source: u.source || 'local',
     ...(roleOf(u) === PENDING ? { requestCode: requestCode(u) } : {}),
-    createdAt: u.created_at || 0, lastSeen: seen.get(u.id) || 0, twoFactor: hasTotp(u.id),
+    runCommands: u.run_commands === 1, createdAt: u.created_at || 0, lastSeen: seen.get(u.id) || 0, twoFactor: hasTotp(u.id),
     budget: u.budget == null ? null : Number(u.budget), monthSpend: spend.get(u.id) || 0,
     manage, assignable: manage ? roles.filter(r => r !== roleOf(u) && canAssign(actor, u, r)) : []
   };
@@ -88,7 +89,7 @@ export default function registerPeopleRoutes(app) {
     const roles = roleList().map(r => r.id);
     res.json({
       users: hits.slice(offset, offset + limit).map(u => userRow(req.user, u, spend, seen, roles)),
-      total: hits.length, offset,
+      total: hits.length, offset, commands: commandPolicy(),
       counts: {
         all: all.length,
         pending: db.users.waiting(),
@@ -120,6 +121,19 @@ export default function registerPeopleRoutes(app) {
     }
     accountChanged(u.id);
     if (result.from === PENDING || role === PENDING) announceWaiting();
+    res.json({ ok: true });
+  });
+
+  app.put('/api/admin/users/:id/commands', authMiddleware, requireOwner, (req, res) => {
+    const u = loadTarget(req, res);
+    if (!u) return;
+    const allowed = req.body?.allowed === true;
+    if (isOwner(u)) return res.status(400).json({ error: 'Owners can always run commands.' });
+    if (allowed && commandPolicy() !== 'trusted') return res.status(409).json({ error: 'Set CODE_COMMANDS=trusted in the .env file and restart the server first.' });
+    if (allowed && (roleOf(u) === PENDING || u.status === DISABLED)) return res.status(409).json({ error: 'Approve or enable this account first.' });
+    db.users.update(u.id, { run_commands: allowed ? 1 : 0 });
+    logAudit(req, 'user.commands', { type: 'user', id: u.id, meta: { email: u.email, allowed } });
+    accountChanged(u.id);
     res.json({ ok: true });
   });
 

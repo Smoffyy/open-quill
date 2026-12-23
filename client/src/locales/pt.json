@@ -4060,5 +4060,17 @@
   "Every night": "Toda noite",
   "Last one {when}": "Último {when}",
   "A backup is already being made.": "Um backup já está sendo criado.",
-  "An earlier version": "Uma versão anterior"
+  "An earlier version": "Uma versão anterior",
+  "Let {who} run commands?": "Permitir que {who} execute comandos?",
+  "Commands run directly on this computer. {who} could read every chat, the database and other files on it, and so could anything the assistant is tricked into running for them. Do this only for someone you trust as much as yourself.": "Os comandos são executados diretamente neste computador. {who} poderia ler todas as conversas, o banco de dados e outros arquivos, assim como qualquer coisa que o assistente seja induzido a executar. Faça isso apenas com alguém em quem você confia tanto quanto em si.",
+  "Let them run commands": "Permitir comandos",
+  "Run commands on this server": "Executar comandos neste servidor",
+  "Off, this person can still create and edit files in Code. Only an owner can change this.": "Desativado, esta pessoa ainda pode criar e editar arquivos no Code. Só um proprietário pode alterar isto.",
+  "Owners and {n} trusted person run commands, directly on this server. Everyone else edits files.": "Proprietários e {n} pessoa de confiança executam comandos diretamente neste servidor. Os demais editam arquivos.",
+  "Owners and {n} trusted people run commands, directly on this server. Everyone else edits files.": "Proprietários e {n} pessoas de confiança executam comandos diretamente neste servidor. Os demais editam arquivos.",
+  "runs commands": "executa comandos",
+  "An owner lets you run commands directly on this server. They can reach everything on it, so check what the assistant runs.": "Um proprietário permite que você execute comandos diretamente neste servidor. Eles alcançam tudo o que há nele, então confira o que o assistente executa.",
+  "Owners can always run commands.": "Proprietários sempre podem executar comandos.",
+  "Set CODE_COMMANDS=trusted in the .env file and restart the server first.": "Primeiro defina CODE_COMMANDS=trusted no arquivo .env e reinicie o servidor.",
+  "Approve or enable this account first.": "Primeiro aprove ou ative esta conta."
 }

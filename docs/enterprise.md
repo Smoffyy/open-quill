@@ -76,7 +76,7 @@ Identity and security settings in `.env`, besides those in [Install with Docker]
 | `TRUSTED_ORIGINS` | Extra origins allowed to make changes, only for a proxy that rewrites `Host` |
 | `DB_ENCRYPTION_KEY` | The database key. A 64-character hex value is a raw key; anything else is a passphrase |
 | `DB_ENCRYPTION_KEY_FILE` | A file that holds the database key, such as a Docker secret |
-| `CODE_COMMANDS` | npm installs only: `off` stops everyone, the owner included, from running commands in Code |
+| `CODE_COMMANDS` | npm installs only: `off` stops everyone, owners included, from running commands in Code. Do not use `trusted` in a company |
 | `TRUSTED_HEADER_*` | Sign-in through a trusted proxy. See [Trusted reverse proxy](sign-in.md#trusted-reverse-proxy) |
 
 Settings that live in the admin panel and apply immediately, without a release: sign-in providers, LDAP, SCIM, the two-factor policy, registration, the User baseline, roles and groups. Security changes should never wait for a release. Everything members see, including which groups may use a model, is staged and published as described in the [Admin guide](admin-guide.md#publishing-changes).
@@ -101,6 +101,7 @@ Events worth alerting on:
 | `auth.header_refused` | Something reached the server with a sign-in header but not from your proxy, or without the secret |
 | `auth.sso_refused`, `auth.ldap_refused` | Sign-ins refused by domain, group, linking or provisioning rules |
 | `user.role` | Role changes, especially to Admin or Owner |
+| `user.commands` | An owner let someone run commands directly on the server, or took it back. npm installs only |
 | `user.mfa_reset`, `account.2fa_disable` | Two-factor removed from an account |
 | `user.recover` | The break-glass script was used |
 | `auth.scim_token_create`, `auth.provider_update`, `auth.ldap_update`, `auth.mfa_policy` | Changes to how people sign in |

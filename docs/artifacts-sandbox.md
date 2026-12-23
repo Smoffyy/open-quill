@@ -74,7 +74,7 @@ Download a single file, or **Download all** for the whole workspace as a zip. Th
 Each session has its own folder on the server. Where its commands run depends on how Open Quill was installed, and the list beside the conversation says which one applies to you:
 
 - **Isolated commands**: the server was [installed with Docker](docker.md). Commands run in a separate box that can open only this session's files. It has no network access unless an admin allowed it, and everything a command starts ends with it.
-- **Commands on this server**: you are the owner of an npm install. Commands run directly on the machine, with its network access, as if you had typed them. Paths stay inside the workspace and a fixed list of dangerous commands is refused, but a program you run can still reach the rest of the machine.
+- **Commands on this server**: you own an npm install, or an owner [allowed you to run commands](building.md#let-other-people-run-commands). Commands run directly on the machine, with its network access, as if you had typed them. Paths stay inside the workspace and a fixed list of dangerous commands is refused, but a program you run can still reach the rest of the machine.
 - **Files only**: commands cannot run for your account. The assistant can still create, edit and compare files, and tells you how to run them yourself.
 
 An admin sets how much storage each sandbox can use under **Admin Panel → Quotas**.

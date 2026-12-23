@@ -4059,5 +4059,17 @@
   "Every night": "毎晩",
   "Last one {when}": "前回 {when}",
   "A backup is already being made.": "バックアップはすでに作成中です。",
-  "An earlier version": "以前のバージョン"
+  "An earlier version": "以前のバージョン",
+  "Let {who} run commands?": "{who} にコマンドの実行を許可しますか?",
+  "Commands run directly on this computer. {who} could read every chat, the database and other files on it, and so could anything the assistant is tricked into running for them. Do this only for someone you trust as much as yourself.": "コマンドはこのコンピューター上で直接実行されます。{who} は、すべてのチャット、データベース、その他のファイルを読めるようになります。だまされたアシスタントが実行したものも同様です。自分と同じくらい信頼できる人にだけ許可してください。",
+  "Let them run commands": "コマンドを許可",
+  "Run commands on this server": "このサーバーでコマンドを実行",
+  "Off, this person can still create and edit files in Code. Only an owner can change this.": "オフでも、Code でファイルの作成と編集はできます。変更できるのはオーナーだけです。",
+  "Owners and {n} trusted person run commands, directly on this server. Everyone else edits files.": "オーナーと信頼された {n} 人が、このサーバー上で直接コマンドを実行します。ほかの人はファイルの編集のみです。",
+  "Owners and {n} trusted people run commands, directly on this server. Everyone else edits files.": "オーナーと信頼された {n} 人が、このサーバー上で直接コマンドを実行します。ほかの人はファイルの編集のみです。",
+  "runs commands": "コマンド実行可",
+  "An owner lets you run commands directly on this server. They can reach everything on it, so check what the assistant runs.": "オーナーの許可により、このサーバー上で直接コマンドを実行できます。サーバー上のすべてにアクセスできるため、アシスタントが実行する内容を確認してください。",
+  "Owners can always run commands.": "オーナーは常にコマンドを実行できます。",
+  "Set CODE_COMMANDS=trusted in the .env file and restart the server first.": "先に .env ファイルで CODE_COMMANDS=trusted を設定し、サーバーを再起動してください。",
+  "Approve or enable this account first.": "先にこのアカウントを承認するか、有効にしてください。"
 }

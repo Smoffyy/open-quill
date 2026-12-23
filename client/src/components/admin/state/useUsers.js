@@ -25,7 +25,7 @@ export function useUsers({ confirm, enabled }) {
     try {
       const d = await api.get('/api/admin/users?' + qs);
       if (n !== seq.current) return;
-      setState(s => ({ users: append ? [...s.users, ...d.users] : d.users, total: d.total, counts: d.counts || EMPTY_COUNTS, ready: true, loading: false }));
+      setState(s => ({ users: append ? [...s.users, ...d.users] : d.users, total: d.total, counts: d.counts || EMPTY_COUNTS, commands: d.commands, ready: true, loading: false }));
     } catch {
       if (n === seq.current) setState(s => ({ ...s, ready: true, loading: false }));
     }
@@ -85,6 +85,8 @@ export function useUsers({ confirm, enabled }) {
     });
   }, [confirm, act]);
 
+  const setCommands = useCallback((id, allowed) => act(() => api.put('/api/admin/users/' + id + '/commands', { allowed }), t('The account could not be changed.')), [act]);
+
   const decline = useCallback(async (id) => {
     if (await act(() => api.del('/api/admin/users/' + id), t('The request could not be declined.'))) notify(t('Request declined'), { kind: 'success' });
   }, [act]);
@@ -114,6 +116,6 @@ export function useUsers({ confirm, enabled }) {
 
   return {
     ...state, filter, setFilter, loadMore, reload, roles, registry, signup, mfa,
-    setRole, setStatus, revokeSessions, setBudget, remove, decline, saveSignup, saveMfa, resetMfa
+    setRole, setStatus, revokeSessions, setBudget, setCommands, remove, decline, saveSignup, saveMfa, resetMfa
   };
 }

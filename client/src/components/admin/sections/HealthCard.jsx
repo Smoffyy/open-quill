@@ -29,9 +29,10 @@ function checkLine(check, detail) {
   return <><StatusBadge status={check.status} />{detail ? <span className="dim"> {detail}</span> : null}{check.error ? <span className="dim"> {check.error}</span> : null}</>;
 }
 
-function codeLine({ policy, boxes, busy, internet }) {
+function codeLine({ policy, trusted, boxes, busy, internet }) {
   if (policy === 'off') return <Badge tone="warn">{t('Files only')}</Badge>;
   if (policy === 'owner') return <><Badge tone="warn">{t('Not isolated')}</Badge><span className="dim"> {t('Only the owner runs commands, directly on this server. Everyone else edits files. Install with Docker to isolate commands for the whole team.')}</span></>;
+  if (policy === 'trusted') return <><Badge tone="warn">{t('Not isolated')}</Badge><span className="dim"> {tp(trusted, 'Owners and {n} trusted person run commands, directly on this server. Everyone else edits files.', 'Owners and {n} trusted people run commands, directly on this server. Everyone else edits files.')}</span></>;
   if (!boxes) return <><Badge tone="bad">{t('Unreachable')}</Badge><span className="dim"> {t('No Code box is running, so nobody can run commands.')}</span></>;
   return <><Badge tone="good">{t('Isolated')}</Badge><span className="dim"> {t('{busy} of {boxes} boxes in use', { busy: fmtInt(busy), boxes: fmtInt(boxes) })} · {internet ? t('Internet on') : t('Internet off')}</span></>;
 }

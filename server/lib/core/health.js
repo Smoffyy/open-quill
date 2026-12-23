@@ -8,7 +8,7 @@ import { APP_VERSION, INSTALL } from './appversion.js';
 import { getProviders } from '../catalog/providers.js';
 import { fetchListing } from '../catalog/listing.js';
 import * as mcp from '../mcp/index.js';
-import { commandPolicy } from '../authz/commands.js';
+import { commandPolicy, trustedPeople } from '../authz/commands.js';
 import { backupStatus } from '../backups/schedule.js';
 import { boxStatus, refreshBoxes } from '../../sandbox.js';
 
@@ -147,7 +147,7 @@ export async function systemHealth({ fresh = false, activeTurns = 0 } = {}) {
     memory: { rssBytes: memory.rss, heapUsedBytes: memory.heapUsed, heapTotalBytes: memory.heapTotal },
     eventLoop: eventLoopStats(),
     storage: storageStats(),
-    code: { policy: commandPolicy(), ...boxStatus() },
+    code: { policy: commandPolicy(), trusted: trustedPeople(), ...boxStatus() },
     backups: backupStatus()
   };
 }

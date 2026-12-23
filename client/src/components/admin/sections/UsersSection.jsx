@@ -100,6 +100,7 @@ function UserRow({ u, me, roleName, order, M, onAccess }) {
             )}
             {disabled && <Badge tone="bad">{t('disabled')}</Badge>}
             {u.twoFactor && <Badge>{t('2fa')}</Badge>}
+            {u.runCommands && M.commands === 'trusted' && <Badge tone="warn">{t('runs commands')}</Badge>}
             {sourceBadge(u.source) && <Badge>{sourceBadge(u.source)}</Badge>}
             {u.id === me?.id && <Badge>{t('you')}</Badge>}
           </span>
@@ -206,7 +207,7 @@ export default function UsersSection() {
       </Card>
 
       {viewing && (
-        <AccessDialog person={viewing} roles={M.roles} registry={M.registry} canEditGroups={can(user, 'admin.groups')}
+        <AccessDialog person={M.users.find(u => u.id === viewing.id) || viewing} onCommands={user?.role === 'owner' && M.commands === 'trusted' ? M.setCommands : null} roles={M.roles} registry={M.registry} canEditGroups={can(user, 'admin.groups')}
           onClose={() => setViewing(null)} />
       )}
 

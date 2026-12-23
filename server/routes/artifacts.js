@@ -13,6 +13,7 @@ import { activePath } from '../lib/chats/tree.js';
 import { activeTurn } from '../lib/ws/live.js';
 import { access } from '../lib/authz/acl.js';
 import { commandAccess } from '../lib/authz/commands.js';
+import { isOwner } from '../lib/authz/effective.js';
 
 const wsOf = (c) => workspaceFor(c);
 const artOf = (c) => sandbox.artifactKey(c.id);
@@ -160,7 +161,8 @@ export default function registerArtifactRoutes(app) {
   app.get('/api/code/access', authMiddleware, requirePermission('code.use'), async (req, res) => {
     await sandbox.refreshBoxes();
     const commands = commandAccess(req.user);
-    res.json({ commands, internet: commands === 'isolated' && sandbox.boxStatus().internet });
+    const trusted = commands === 'direct' && !isOwner(req.user);
+    res.json({ commands, internet: commands === 'isolated' && sandbox.boxStatus().internet, ...(trusted ? { trusted } : {}) });
   });
 
   app.get('/api/chats/:id/files', authMiddleware, (req, res) => {

@@ -15,7 +15,7 @@ It is the same app either way, with the same features, settings and data. What d
 | **Best for** | Companies, teams and shared servers | One person on their own computer, and developers |
 | **You need** | Docker or Podman | Node.js |
 | **Install and update** | One command each | Install, build and start; again for every update |
-| **Who can run commands in Code** | Everyone with the **Code sessions** permission | Only the owner. Everyone else can create and edit files, but not run them |
+| **Who can run commands in Code** | Everyone with the **Code sessions** permission | Only owners, and [people an owner trusts](building.md#let-other-people-run-commands). Everyone else can create and edit files, but not run them |
 | **Where commands run** | In a separate Code box that cannot see the app, the database, other sessions or the network | Directly on the machine, with the same rights as Open Quill |
 | **Tools commands can use** | What is in the Code box: Node.js, Python, Git, a C and C++ compiler and common utilities | Whatever is installed on the machine |
 | **Your data** | In Docker volumes | In `server/data/` |

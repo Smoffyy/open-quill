@@ -80,7 +80,7 @@ The server reads a `.env` file in the project root. If there is none, it creates
 | `HOST` | `127.0.0.1` | The network address to listen on. Set `0.0.0.0` so other devices on your network can connect |
 | `DB_ENCRYPTION_KEY` | empty | One key for every database. Empty means each database uses its own key, stored beside its data |
 | `DB_ENCRYPTION_KEY_FILE` | empty | A file to read the database key from, instead of `DB_ENCRYPTION_KEY` |
-| `CODE_COMMANDS` | owner | Set to `off` so nobody can run commands in Code, the owner included |
+| `CODE_COMMANDS` | owner | Who can run commands in Code. `trusted` lets owners allow more people, see [Let other people run commands](#let-other-people-run-commands). `off` stops everyone, owners included |
 | `TRUST_PROXY` | off | How many reverse proxies add to `X-Forwarded-For`, so `1` for a single proxy. Leave it off without one, or the header can be forged |
 | `TRUSTED_ORIGINS` | empty | Extra origins allowed to make changes, comma separated. Only needed when a proxy rewrites the `Host` header and the browser is old |
 | `PUBLIC_URL` | empty | The `https` address people reach the server at. Single sign-on and SCIM build their addresses from it. See [Sign-in methods](sign-in.md#the-public-address) |
@@ -99,6 +99,29 @@ A 64-character hex value is used as a raw key. Any other text is used as a passp
 `CODE_RUNNER_DIR`, `CODE_WORKSPACES`, `LOCALHOST_ADDRESS`, `OPEN_QUILL_ENV_FILE` and `OPEN_QUILL_INSTALL` are set by the Docker images. Leave them empty in an npm install.
 
 For a company deployment behind HTTPS, with single sign-on and provisioning, follow [Enterprise deployment](enterprise.md).
+
+## Let other people run commands
+
+In an npm install, only owners can run commands in Code. Everyone else can create, read, edit and search files, use Plan mode and download the result, but the assistant cannot run a program, a test, `git` or `npm install` for them.
+
+That is because commands run directly on your machine. Whoever runs them can read the database, its key and everyone's chats. It does not take bad intentions: the assistant can be tricked by something it reads.
+
+**For a team, use [Docker](docker.md).** Everyone gets commands there, and each person's are kept apart.
+
+**For people you trust as much as yourself**, such as family or a partner in a small project, you can allow it one by one:
+
+1. Put this in `.env` and restart the server:
+
+   ```shell
+   CODE_COMMANDS=trusted
+   ```
+
+2. Sign in as an owner and open **Admin Panel → Users**.
+3. Choose **See access** beside the person, and switch on **Run commands on this server**.
+
+Only an owner can do this. Admins cannot give it to anyone, themselves included, and it is not part of any role or group. Disabling an account takes it back. **System health** shows how many people have it, and every change is in the event log as `user.commands`.
+
+This does not make commands any safer. They run with the rights of the account that started Open Quill, so they can do whatever that account can.
 
 ## Where your data lives
 

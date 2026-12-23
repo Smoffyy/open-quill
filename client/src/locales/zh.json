@@ -4059,5 +4059,17 @@
   "Every night": "每晚",
   "Last one {when}": "上次 {when}",
   "A backup is already being made.": "正在创建备份。",
-  "An earlier version": "更早的版本"
+  "An earlier version": "更早的版本",
+  "Let {who} run commands?": "允许 {who} 运行命令？",
+  "Commands run directly on this computer. {who} could read every chat, the database and other files on it, and so could anything the assistant is tricked into running for them. Do this only for someone you trust as much as yourself.": "命令直接在此计算机上运行。{who} 将能读取所有对话、数据库和其他文件，助手被诱骗运行的内容也同样可以。请只对你像信任自己一样信任的人开启。",
+  "Let them run commands": "允许运行命令",
+  "Run commands on this server": "在此服务器上运行命令",
+  "Off, this person can still create and edit files in Code. Only an owner can change this.": "关闭后，此人仍可在 Code 中创建和编辑文件。只有所有者可以更改此项。",
+  "Owners and {n} trusted person run commands, directly on this server. Everyone else edits files.": "所有者和 {n} 位受信任的人直接在此服务器上运行命令。其他人只能编辑文件。",
+  "Owners and {n} trusted people run commands, directly on this server. Everyone else edits files.": "所有者和 {n} 位受信任的人直接在此服务器上运行命令。其他人只能编辑文件。",
+  "runs commands": "可运行命令",
+  "An owner lets you run commands directly on this server. They can reach everything on it, so check what the assistant runs.": "所有者允许你直接在此服务器上运行命令。命令可以访问服务器上的所有内容，请检查助手运行了什么。",
+  "Owners can always run commands.": "所有者始终可以运行命令。",
+  "Set CODE_COMMANDS=trusted in the .env file and restart the server first.": "请先在 .env 文件中设置 CODE_COMMANDS=trusted 并重启服务器。",
+  "Approve or enable this account first.": "请先批准或启用此账户。"
 }

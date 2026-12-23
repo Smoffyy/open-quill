@@ -4059,5 +4059,17 @@
   "Every night": "매일 밤",
   "Last one {when}": "마지막 {when}",
   "A backup is already being made.": "이미 백업을 만드는 중입니다.",
-  "An earlier version": "이전 버전"
+  "An earlier version": "이전 버전",
+  "Let {who} run commands?": "{who} 님이 명령을 실행하도록 허용할까요?",
+  "Commands run directly on this computer. {who} could read every chat, the database and other files on it, and so could anything the assistant is tricked into running for them. Do this only for someone you trust as much as yourself.": "명령은 이 컴퓨터에서 직접 실행됩니다. {who} 님은 모든 채팅, 데이터베이스, 다른 파일을 읽을 수 있게 되며, 어시스턴트가 속아서 실행하는 것도 마찬가지입니다. 자신만큼 신뢰하는 사람에게만 허용하세요.",
+  "Let them run commands": "명령 허용",
+  "Run commands on this server": "이 서버에서 명령 실행",
+  "Off, this person can still create and edit files in Code. Only an owner can change this.": "꺼져 있어도 Code에서 파일을 만들고 편집할 수 있습니다. 소유자만 변경할 수 있습니다.",
+  "Owners and {n} trusted person run commands, directly on this server. Everyone else edits files.": "소유자와 신뢰하는 {n}명이 이 서버에서 직접 명령을 실행합니다. 다른 사람은 파일만 편집합니다.",
+  "Owners and {n} trusted people run commands, directly on this server. Everyone else edits files.": "소유자와 신뢰하는 {n}명이 이 서버에서 직접 명령을 실행합니다. 다른 사람은 파일만 편집합니다.",
+  "runs commands": "명령 실행 가능",
+  "An owner lets you run commands directly on this server. They can reach everything on it, so check what the assistant runs.": "소유자가 이 서버에서 직접 명령을 실행하도록 허용했습니다. 명령은 서버의 모든 항목에 접근할 수 있으니 어시스턴트가 무엇을 실행하는지 확인하세요.",
+  "Owners can always run commands.": "소유자는 항상 명령을 실행할 수 있습니다.",
+  "Set CODE_COMMANDS=trusted in the .env file and restart the server first.": "먼저 .env 파일에 CODE_COMMANDS=trusted를 설정하고 서버를 다시 시작하세요.",
+  "Approve or enable this account first.": "먼저 이 계정을 승인하거나 활성화하세요."
 }

@@ -109,7 +109,7 @@ function startServer() {
   return new Promise((resolve, reject) => {
     const proc = spawn(process.execPath, ['index.js'], {
       cwd: SERVER_ROOT,
-      env: { ...process.env, OPEN_QUILL_DB: DB_NAME, PORT: String(PORT), HOST: '127.0.0.1', OPEN_QUILL_SETUP_TOKEN: SETUP_TOKEN },
+      env: { ...process.env, OPEN_QUILL_DB: DB_NAME, PORT: String(PORT), HOST: '127.0.0.1', OPEN_QUILL_SETUP_TOKEN: SETUP_TOKEN, CODE_COMMANDS: 'trusted' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
     let log = '';
@@ -1564,7 +1564,7 @@ test('a project chat reads its knowledge, keeps notes and writes an artifact tha
   }
 });
 
-test('only the owner runs commands on this server, and only the owner sets what an MCP server runs', async () => {
+test('only an owner decides who else runs commands on this server', async () => {
   const { mockAnthropic } = await import('./mockapis.js');
   const mock = await mockAnthropic({
     key: 'sk-ant-roles',
@@ -1580,7 +1580,7 @@ test('only the owner runs commands on this server, and only the owner sets what 
     const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'Roles', internal_name: 'claude-opus-5-5', provider_id } })).json.id;
     await browser('POST', '/api/admin/changes/publish', { body: {} });
     assert.deepEqual((await browser('GET', '/api/code/access')).json, { commands: 'direct', internet: false });
-    assert.equal((await browser('GET', '/api/admin/health')).json.code.policy, 'owner');
+    assert.deepEqual((({ policy, trusted }) => [policy, trusted])((await browser('GET', '/api/admin/health')).json.code), ['trusted', 0]);
 
     const admin = await joinAs('code-admin@example.com');
     assert.equal((await browser('PATCH', `/api/admin/users/${admin.id}`, { body: { role: 'admin' } })).status, 200);
@@ -1595,6 +1595,37 @@ test('only the owner runs commands on this server, and only the owner sets what 
     assert.match(result, /Commands cannot run for this account/, 'a call that was never offered is refused as well');
     assert.doesNotMatch(result.replace(/echo reached-the-shell/g, ''), /reached-the-shell/);
     assert.equal(frames.find(f => f.type === 'error'), undefined);
+
+    const allow = (who, id, allowed) => who('PUT', `/api/admin/users/${id}/commands`, { body: { allowed } });
+    assert.equal((await allow(as(admin), admin.id, true)).status, 403, 'an admin cannot allow themselves');
+    const friend = await joinAs('code-friend@example.com');
+    assert.equal((await allow(as(admin), friend.id, true)).status, 403, 'nor anyone else');
+    assert.equal((await as(admin)('PATCH', `/api/admin/users/${friend.id}`, { body: { role: 'user', runCommands: true, run_commands: 1 } })).status, 200);
+    assert.equal((await as(friend)('GET', '/api/code/access')).json.commands, 'off', 'no other route can slip it in');
+    assert.equal((await as(friend)('PATCH', '/api/me', { body: { run_commands: 1 } })).status, 200);
+    assert.equal((await as(friend)('GET', '/api/code/access')).json.commands, 'off');
+
+    assert.equal((await allow(browser, friend.id, true)).status, 200);
+    assert.deepEqual((await as(friend)('GET', '/api/code/access')).json, { commands: 'direct', internet: false, trusted: true });
+    assert.equal((await browser('GET', '/api/admin/health')).json.code.trusted, 1);
+    const theirs = (await as(friend)('POST', '/api/chats', { body: { mode: 'code' } })).json;
+    const ran = async () => {
+      const from = mock.requests.length;
+      await chatTurn({ type: 'chat', chatId: theirs.id, modelId: model, content: 'Run it.' }, { session: friend.cookie });
+      const sent = mock.requests.slice(from).filter(r => r.body.stream).at(-1).body.messages.at(-1);
+      return JSON.stringify(sent).includes('reached-the-shell');
+    };
+    assert.equal(await ran(), true, 'the command really runs');
+    assert.equal((await allow(browser, friend.id, false)).status, 200);
+    assert.equal(await ran(), false, 'and stops the moment it is taken back');
+
+    await allow(browser, friend.id, true);
+    await browser('PATCH', `/api/admin/users/${friend.id}`, { body: { status: 'disabled' } });
+    assert.equal((await allow(browser, friend.id, true)).status, 409);
+    await browser('PATCH', `/api/admin/users/${friend.id}`, { body: { status: 'active' } });
+    const back = (await browser('GET', '/api/admin/users?q=code-friend')).json.users[0];
+    assert.equal(back.runCommands, false, 'disabling an account takes it back for good');
+    await browser('DELETE', `/api/admin/users/${friend.id}`);
 
     const stdio = { name: 'Local tool', transport: 'stdio', command: process.execPath, args: '-v', enabled: false };
     assert.equal((await as(admin)('POST', '/api/admin/mcp', { body: stdio })).status, 403);
