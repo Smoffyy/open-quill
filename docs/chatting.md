@@ -52,7 +52,7 @@ These live under **Settings → Interface → Navigation**. Turning one off remo
 
 ## What the model sees
 
-The ring beside the model name shows how full the context window is. Hover it for the exact count. After you switch models, the count is updated when you send the next message. Shift+click the ring to update it right away.
+The ring beside the model name shows how full the context window is. Hover it for the exact count, or press it to see your [usage limits](usage-limits.md) as well. After you switch models, the count is updated when you send the next message. Shift+click the ring to update it right away.
 
 **What gets sent** (`Alt+P`) shows the exact prompt, in order, ready to copy.
 

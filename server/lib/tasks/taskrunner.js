@@ -1,7 +1,7 @@
 import { db, uid, now, getSetting } from '../../db.js';
 import { resolveModel, resolveModelOrDefault } from '../catalog/models.js';
 import { applyKwargs } from '../catalog/kwargs.js';
-import { budgetStatus } from '../members/budget.js';
+import { modelWithinLimit } from '../members/budget.js';
 import { screenPrompt, blockedMessage } from '../prompt/safety.js';
 import { runQueued } from '../core/queue.js';
 import { ensureChain } from '../chats/tree.js';
@@ -36,9 +36,9 @@ export function fireTask(task) {
     if (!r.model) return { error: (r.routed && r.routed.error) || 'This router could not pick a model.' };
     baseModel = r.model;
   }
+  baseModel = modelWithinLimit(user, baseModel);
+  if (!baseModel) return { error: 'The usage limit has been reached.' };
   if (baseModel.unavailable && !can(user, 'models.unavailable')) return { error: baseModel.unavailable_reason || 'This model is currently unavailable.' };
-  const bs = budgetStatus(user);
-  if (bs.enforce && bs.state === 'over') return { error: 'The monthly usage budget has been reached.' };
 
   const model = applyKwargs(baseModel, {}, can(user, 'chats.advanced'));
   const webSearchOn = !!task.web_search && webSearchAvailable() && model.web_search_allowed !== 0;

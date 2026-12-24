@@ -10,6 +10,8 @@ export const RESUME_INSTRUCTION = 'Your reply above was cut off before it was fi
 
 export const RESUME_TOOLS_INSTRUCTION = 'Your reply above was interrupted. Carry on with the task from exactly where it stopped. Do not repeat or summarise what is already done, it is already saved and on screen. If work is still unfinished, make the tool calls to finish it now.';
 
+export const LIMIT_RESUME_INSTRUCTION = 'Your reply above was wrapped up early because the user had reached their usage limit. They can use you again now and pressed Continue. Carry on with what was left unfinished, in a new paragraph. Do not repeat what is already on their screen and do not mention the limit again.';
+
 export function resumeParts(content) {
   const s = String(content || '');
   const found = recordMatches(s);
@@ -87,6 +89,13 @@ export function resumeTurn(content, prefill, { file = true } = {}) {
   const text = head ? head + '\n\n' + tail.replace(/^\s+/, '') : tail;
   if (prefill) return { mode: 'prefill', messages: [{ role: 'assistant', content: text, prefill: true, held: true }] };
   return { mode: 'fallback', messages: [{ role: 'assistant', content: text, held: true }, { role: 'user', content: RESUME_INSTRUCTION, held: true }] };
+}
+
+export function resumeAfterLimit(content) {
+  const { head, tail } = resumeParts(content);
+  const text = [head, tail.trim()].filter(Boolean).join('\n\n');
+  if (!text) return null;
+  return { mode: 'tools', messages: [{ role: 'assistant', content: text, held: true }, { role: 'user', content: LIMIT_RESUME_INSTRUCTION, held: true }] };
 }
 
 export function isPrefillRefusal(err) {

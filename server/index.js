@@ -26,6 +26,7 @@ import registerUserMcpRoutes from './routes/mcp.js';
 import registerModelRoutes from './routes/models.js';
 import registerPlaygroundRoutes from './routes/playground.js';
 import registerSettingsRoutes from './routes/settings.js';
+import registerUsageRoutes from './routes/usage.js';
 import registerAdminRoutes from './routes/admin.js';
 import registerMediaRoutes from './routes/media.js';
 import registerMiscRoutes from './routes/misc.js';
@@ -63,7 +64,7 @@ const PERMISSIONS = 'camera=(), geolocation=(), payment=(), usb=(), serial=(), h
 
 const ROUTES = [
   registerHealthRoutes, registerAuthRoutes, registerChatRoutes, registerProjectRoutes, registerArtifactRoutes, registerTaskRoutes,
-  registerSkillRoutes, registerUserMcpRoutes, registerModelRoutes, registerPlaygroundRoutes, registerSettingsRoutes,
+  registerSkillRoutes, registerUserMcpRoutes, registerModelRoutes, registerPlaygroundRoutes, registerSettingsRoutes, registerUsageRoutes,
   registerAdminRoutes, registerMediaRoutes, registerThemeRoutes, registerChangeRoutes, registerEvalRoutes,
   registerQualityRoutes, registerPeopleRoutes, registerIdentityRoutes, registerSsoRoutes, registerGroupRoutes,
   registerSharingRoutes, registerMiscRoutes

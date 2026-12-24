@@ -138,7 +138,7 @@ Decide what an ordinary person may do, then grant more through groups.
 | **Users → Two-factor authentication** | **Admins** when everyone signs in with single sign-on, **Everyone** when passwords or directory sign-in are used |
 | **Users → Registration** | **Closed** when every account comes from your identity provider or directory |
 | **Network** | Keep **Block public internet** on, and allow only the hosts your models and tools need |
-| **Quotas** | The session lifetime (30 days by default), devices per person, upload limits and monthly spend caps |
+| **Quotas** | The session lifetime (30 days by default), devices per person, upload limits and [usage limits](usage-limits.md) |
 | **Guardrails** | Optional: screen each message with a model before the assistant sees it |
 
 Sign-in settings, policies, groups and roles apply at once. Nothing here waits for a release.

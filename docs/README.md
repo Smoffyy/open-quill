@@ -8,6 +8,7 @@
 - [Models and reasoning](models.md): the model picker, badges and extended thinking
 - [Organizing your chats](organizing-chats.md): projects, search, scheduled tasks and export
 - [Artifacts and Code sessions](artifacts-sandbox.md): documents the assistant writes in a chat, visuals it draws in a reply, and the files and workspace a Code session uses
+- [Usage limits](usage-limits.md): how much you have used, when it resets and what happens at a limit
 - [Settings](settings.md): every tab in the Settings window
 - [Keyboard shortcuts](keyboard-shortcuts.md): the default keys and how to change them
 - [Privacy and security](privacy-security.md): incognito chats, two-factor sign-in and what leaves your machine

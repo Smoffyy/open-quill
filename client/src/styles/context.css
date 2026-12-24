@@ -6,7 +6,8 @@
 .cx-ring.warn .cx-ring-fill { stroke: var(--warning); }
 .cx-ring.danger .cx-ring-fill { stroke: var(--danger); }
 .cx-ring:hover { background: var(--cx-hover); }
-.cx-ring.armed { cursor: pointer; }
+.cx-ring { padding: 0; border: 0; background: transparent; cursor: pointer; }
+.cx-ring.open { background: var(--composer-hover, var(--surface-hover)); }
 .cx-ring.busy { opacity: .45; transition: opacity var(--fx-t, .15s); }
 .cx-ring.chat-ring { width: var(--control-size); height: var(--control-size); border-radius: var(--control-radius); }
 .cx-ring.chat-ring svg { width: 16px; height: 16px; }

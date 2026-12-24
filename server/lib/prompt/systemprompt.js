@@ -62,7 +62,7 @@ export function toolsFor(flags) {
   return buildTools({ ...flags, consultNames, hostEnv: flags.commandsOn ? commandEnv() : null, readOnly: flags.planMode });
 }
 
-export function toolState(chat, model, { sandboxOn = false, webSearchOn = false, canAsk = false, plan = false } = {}) {
+export function toolState(chat, model, { sandboxOn = false, webSearchOn = false, canAsk = false, plan = false, ephemeral = false } = {}) {
   const row = chat?.id ? (db.chats.byId(chat.id) || chat) : chat;
   const userId = chat?.user_id || null;
   const user = userId ? db.users.byId(userId) : null;
@@ -76,7 +76,7 @@ export function toolState(chat, model, { sandboxOn = false, webSearchOn = false,
   const mcpSchemas = model.mcp_allowed ? mcp.toolSchemas(userId, mcpScope) : [];
   const mcpOn = mcpSchemas.length > 0;
   const endChatOn = !!model.end_chat_allowed;
-  const memoryAllowed = !!model.memory_allowed && can(user, 'tools.memory');
+  const memoryAllowed = !ephemeral && !!model.memory_allowed && can(user, 'tools.memory');
   const memoryOn = memoryAllowed && userMemoryOn(user);
   const calculatorOn = !!model.calculator_allowed;
   const todoOn = !!model.todo_allowed && !!chat?.id;
@@ -86,7 +86,7 @@ export function toolState(chat, model, { sandboxOn = false, webSearchOn = false,
   const project = userId ? projectFor(row) : null;
   const projectOn = !!project;
   const projectNotesOn = projectOn && atLeast(project.level, 'edit');
-  const artifactsOn = model.artifacts_allowed !== 0 && !!chat?.id;
+  const artifactsOn = !ephemeral && model.artifacts_allowed !== 0 && !!chat?.id;
   const visualsOn = !!model.visuals_allowed;
   const toolsOn = sandboxOn || searchOn || membankOn || chatSearchOn || skillsOn || mcpOn || endChatOn || memoryOn
     || calculatorOn || todoOn || askUserOn || consultOn || projectOn || artifactsOn;

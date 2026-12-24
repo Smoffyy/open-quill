@@ -93,8 +93,9 @@ import BranchTree from './components/chat/BranchTree.jsx';
 import { collectTags } from './lib/chattags.js';
 import { readUnread, writeUnread, addUnread, removeUnread, shouldNotify, notifyPermission, showNotification, titleWithUnread, notify, dismissNotice } from './lib/notify.js';
 import { askConfirm } from './lib/confirm.js';
+import { blocksModel, isPriced, limitReached, loadUsage, setUsage, useUsage } from './lib/usage.js';
 import { copyText } from './lib/clipboard.js';
-import { Down, Compact, Ghost, Search, Menu, Sliders, X, Fork, Panel, Copy, TextIcon, Expand, Artifact } from './components/ui/icons.jsx';
+import { Down, Compact, Ghost, Search, Menu, Sliders, Fork, Panel, Copy, TextIcon, Expand, Artifact } from './components/ui/icons.jsx';
 import { setCustomFavicon } from './lib/favicon.js';
 import BrandMark from './components/ui/BrandMark.jsx';
 import { SKELETON_DELAY } from './lib/skeleton.js';
@@ -206,6 +207,7 @@ export default function App() {
   const onMobileCloseCb = useCallback(() => setMobileDrawer(false), []);
   const openSettings = useCallback((tab = 'general', opts) => { setMobileDrawer(false); setSettings({ tab, ...opts }); }, []);
   const onSettingsCb = useCallback(() => openSettings('general'), [openSettings]);
+  const onUsageCb = useCallback(() => openSettings('usage'), [openSettings]);
   const onSkillsCb = useCallback(() => openSettings('skills'), [openSettings]);
   const onVersionCb = useCallback(() => openSettings('version'), [openSettings]);
   const rememberPage = useCallback((chatOnly) => {
@@ -355,7 +357,8 @@ export default function App() {
     docsEdit.setCfgField('sections', docsEdit.liveCfg.sections.map(s => (s.id === sectionId ? { ...s, label } : s)));
   }, [docsEdit]);
   const [authCtx, setAuthCtx] = useState(null);
-  const [budget, setBudget] = useState(null);
+  const usage = useUsage();
+  const beforeLimit = useRef(null);
   const [greeting, setGreeting] = useState(DEFAULT_CFG.greetings[0]);
   const seasonal = useSeason(cfg, can(user, 'admin.panel'));
   const [codeMode, setCodeMode] = useState(() => isCodeView(parseRoute(location.pathname).view));
@@ -411,7 +414,8 @@ export default function App() {
   const [artifactFocus, setArtifactFocus] = useState(null);
   const [artPanel, setArtPanel] = useState(false);
   const [incognito, setIncognito] = useState(false);
-  const [incognitoGreeting, setIncognitoGreeting] = useState(tk('Greetings, whoever you are'));
+  const [incognitoContext, setIncognitoContext] = useState(null);
+  const heldFiles = useRef(new Set());
   const [libPage, setLibPage] = useState(null);
   const runTask = useCallback(async (task) => {
     try {
@@ -579,8 +583,9 @@ export default function App() {
   const planRecs = useMemo(() => planRecords(settledMsgs, planDismissed), [settledMsgs, planDismissed]);
   const livePlanRecs = useMemo(() => (liveMsg ? planRecords([liveMsg], planDismissed) : []), [liveMsg, planDismissed]);
   const plans = useMemo(() => groupPlans([...planRecs, ...livePlanRecs]), [planRecs, livePlanRecs]);
-  const pendingAsk = activeId ? asks[activeId] || null : null;
-  const question = useMemo(() => (pendingAsk ? { ...pendingAsk, id: activeId + ':' + pendingAsk.question } : null), [pendingAsk, activeId]);
+  const askKey = incognito ? 'incognito' : activeId;
+  const pendingAsk = askKey ? asks[askKey] || null : null;
+  const question = useMemo(() => (pendingAsk ? { ...pendingAsk, id: askKey + ':' + pendingAsk.question } : null), [pendingAsk, askKey]);
 
   const activeIdRef = useRef(null);
   const currentIdRef = useRef(null);
@@ -613,11 +618,11 @@ export default function App() {
     if (!activeId && !incognito) homeSelectionRef.current = { modelId: currentId, extended, kwargValues };
   }, [activeId, incognito, currentId, extended, kwargValues]);
   useEffect(() => {
-    const active = computeActiveBg(models, currentId, activeId, messages.length, incognito, user?.prefs);
+    const active = computeActiveBg(models, currentId, activeId, messages.length, user?.prefs);
     if (active) { setBgVisible(true); return; }
     const t = setTimeout(() => setBgVisible(false), 650);
     return () => clearTimeout(t);
-  }, [models, currentId, activeId, messages.length, incognito, user]);
+  }, [models, currentId, activeId, messages.length, user]);
   useEffect(() => { currentIdRef.current = currentId; }, [currentId]);
 
   useEffect(() => () => {
@@ -667,11 +672,10 @@ export default function App() {
   }, [user, cfg?.uiPreset, authCtx?.uiPreset]);
   useEffect(() => {
     if (!ready) return;
-    loadModels(); loadChats(); loadAppConfig(); loadBudget(); connect(); openFromUrl(); loadProjects(); loadFolders();
+    loadModels(); loadChats(); loadAppConfig(); loadUsage(); connect(); openFromUrl(); loadProjects(); loadFolders();
     const tab = takeSettingsToReopen();
     if (tab) openSettings(tab);
   }, [ready]);
-  async function loadBudget() { try { setBudget(await api.get('/api/me/budget')); } catch {} }
   async function loadProjects() { try { setProjects(await api.get('/api/projects')); } catch {} finally { setProjectsReady(true); } }
   async function loadFolders() { try { setFolders(await api.get('/api/folders')); } catch {} }
 
@@ -746,8 +750,8 @@ export default function App() {
   useEffect(() => {
     const m = models.find(x => x.id === currentId);
     if (m && m.webSearchAllowed === false) setWebSearch(false);
-    else if (!activeId && !incognito && m && (m.webSearchAuto || user?.prefs?.webSearchDefault) && cfg.webSearchAvailable) setWebSearch(true);
-  }, [currentId, activeId, models, incognito, cfg.webSearchAvailable, user?.prefs?.webSearchDefault]);
+    else if (!activeId && m && (m.webSearchAuto || user?.prefs?.webSearchDefault) && cfg.webSearchAvailable) setWebSearch(true);
+  }, [currentId, activeId, models, cfg.webSearchAvailable, user?.prefs?.webSearchDefault]);
   function openFromUrl() {
     bootView.current = 'home';
     const r = parseRoute(location.pathname, { admin: can(user, 'admin.panel'), playground: can(user, 'admin.models') });
@@ -807,6 +811,7 @@ export default function App() {
     configTimer.current = setTimeout(() => {
       loadModels();
       loadAppConfig();
+      loadUsage();
       try { window.dispatchEvent(new CustomEvent('oq-config')); } catch {}
     }, syncDelay(can(userRef.current, 'admin.panel')));
   }
@@ -886,7 +891,7 @@ export default function App() {
     setChatErrors(prev => { if (!(k in prev)) return prev; const n = { ...prev }; delete n[k]; return n; });
   }
   const steer = useCallback((text) => {
-    const id = activeIdRef.current;
+    const id = activeKey();
     const body = String(text || '').trim();
     if (!id || !body) return;
     wsSend({ type: 'steer', chatId: id, text: body });
@@ -927,7 +932,9 @@ export default function App() {
       },
       mcpStatus: (frame) => publishFrame('mcp_status', frame),
       evalJob: (job) => publishFrame('eval_job', job),
-      loadBudget: () => loadBudget(),
+      loadBudget: () => loadUsage(),
+      usage: (status) => setUsage(status),
+      usageChanged: () => setTimeout(loadUsage, Math.round(Math.random() * 1000)),
       refreshAccount: () => setTimeout(() => { api.get('/api/me').then(({ user }) => { setUser(user); loadModels(); }).catch(() => {}); }, Math.round(Math.random() * 1500)),
       setAsk: (chatId, q) => setAsk(chatId, q),
       contextChanged: () => setCtxTick(n => n + 1),
@@ -973,12 +980,14 @@ export default function App() {
     const out = stream.commit();
     const id = out.assistantId || (r && r.assistantId) || ('a' + Date.now());
     const mid = out.modelId || (r ? r.model_id : currentIdRef.current);
+    const session = key === 'incognito' && r ? { reasoningSegs: r.reasonSegs, activity: r.activity, steers: r.steers, limitHit: r.limitHit } : null;
+    if (session && r.context) setIncognitoContext(r.context);
     if (r && r.done) dropRec(key);
     setStopping(false);
     if (out.content || out.reasoning) {
       setMessages(ms => ms.some(m => m.id === id)
-        ? ms.map(m => (m.id === id ? { ...m, content: out.content, reasoning: out.reasoning || m.reasoning, truncated: !!(r && r.truncated) } : m))
-        : [...ms,{ id, role: 'assistant', content: out.content, reasoning: out.reasoning, model_id: mid, truncated: !!(r && r.truncated) }]);
+        ? ms.map(m => (m.id === id ? { ...m, ...session, content: out.content, reasoning: out.reasoning || m.reasoning, truncated: !!(r && r.truncated) } : m))
+        : [...ms,{ id, role: 'assistant', content: out.content, reasoning: out.reasoning, model_id: mid, truncated: !!(r && r.truncated), ...session }]);
     }
     clearLive();
     if (stick.current && !selectingRef.current && !hasSelectionRef.current) setTimeout(() => scrollBottom(false), 0);
@@ -1053,6 +1062,36 @@ export default function App() {
     const id = activeIdRef.current;
     if (id && !incognito && chatCache.current.has(id)) cacheChat(id, { messages });
   }, [messages]);
+  const limited = limitReached(usage);
+  useEffect(() => {
+    if (streaming || queued || !models.length) return;
+    if (limited) {
+      const next = usage.fallback && modelById.get(usage.fallback);
+      if (!next || !isPriced(modelById.get(currentId))) return;
+      beforeLimit.current = { from: currentId, to: next.id };
+      setCurrentId(next.id);
+      notify(t('Usage limit reached. Using {name} until it resets.', { name: next.displayName }), { kind: 'warn', key: 'usage-limit', onClick: () => openSettings('usage') });
+      return;
+    }
+    const was = beforeLimit.current;
+    beforeLimit.current = null;
+    if (!was || currentId !== was.to || !modelById.has(was.from)) return;
+    setCurrentId(was.from);
+    notify(t('Your usage has reset. Back to {name}.', { name: modelById.get(was.from).displayName }), { kind: 'success', key: 'usage-limit' });
+  }, [limited, usage?.fallback, streaming, queued, currentId, modelById]);
+  const wasIncognito = useRef(false);
+  useEffect(() => {
+    if (wasIncognito.current && !incognito) {
+      socketSend({ type: 'stop', chatId: 'incognito' });
+      dropRec('incognito');
+      setAsk('incognito', null);
+      dismissError('incognito');
+      setIncognitoContext(null);
+      if (heldFiles.current.size) api.del('/api/held', { urls: [...heldFiles.current] }).catch(() => {});
+      heldFiles.current.clear();
+    }
+    wasIncognito.current = incognito;
+  }, [incognito]);
   const forkChat = useCallback(async (messageId) => {
     if (streaming || !activeId) return;
     try {
@@ -1347,19 +1386,13 @@ export default function App() {
   function toggleIncognito() {
     if (streaming || queued || codeModeRef.current) return;
     if (incognito) {
-      setIncognito(false);
       incognitoRef.current = false;
-      setMessages([]); setInput(loadDraft(null));
-      setFocusTick(t => t + 1);
+      newChat(true);
     } else {
-      flushDraft();
-      setActiveId(null); setMessages([]); setInput('');
+      newChat(true);
       incognitoRef.current = true;
-      resetChatView();
-      const gs = [tk('Greetings, whoever you are'), tk('No names, no traces'), tk('This one stays between us'), tk('Off the record')];
-      setIncognitoGreeting(gs[Math.floor(Math.random() * gs.length)]);
+      setInput('');
       setIncognito(true);
-      setFocusTick(t => t + 1);
       if (location.pathname !== HOME_PATH) history.pushState({}, '', HOME_PATH);
     }
   }
@@ -1376,8 +1409,9 @@ export default function App() {
   }
   const deleteMessage = useCallback(async (messageId) => {
     const id = activeIdRef.current;
-    if (!id || streamingRef.current || queuedRef.current) return;
+    if ((!id && !incognitoRef.current) || streamingRef.current || queuedRef.current) return;
     setMessages(ms => ms.filter(m => m.id !== messageId));
+    if (incognitoRef.current) return;
     try { await api.del('/api/chats/' + id + '/messages/' + messageId); await refreshMessages(id); }
     catch { refreshMessages(id); warn(); }
   }, []);
@@ -1457,7 +1491,7 @@ export default function App() {
   }
 
   function answerQuestion(answer) {
-    const chatId = activeIdRef.current;
+    const chatId = activeKey();
     if (!chatId || !asks[chatId]) return false;
     const skip = answer == null;
     if (!skip && !String(answer).trim()) return false;
@@ -1476,7 +1510,7 @@ export default function App() {
 
     dismissError();
     setCanContinue(false);
-    if (compareIds.length && !opts.call) {
+    if (compareIds.length && !opts.call && !incognito) {
       compareRef.current = { chatId: null, remaining: [...compareIds], messageId: null };
       setCompareIds([]);
     }
@@ -1495,13 +1529,9 @@ export default function App() {
     }
 
     if (incognito) {
-      const history = [...messages
-        .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-        .map(m => ({ role: m.role, content: m.content, truncated: !!m.truncated })),
-        { role: 'user', content: text }];
-      if (!wsSend({ type: 'incognito', modelId: currentId, extended, reasoningEffort, kwargValues, messages: history })) return;
-      queueRec('incognito', currentId);
-      setMessages(ms => [...ms, { id: 'u' + Date.now(), role: 'user', content: text, attachments: [], _enter: true }]);
+      const message = { id: 'u' + Date.now(), role: 'user', content: text, attachments };
+      if (!sendIncognito([...messages, message], { call: !!opts.call })) return;
+      setMessages(ms => [...ms, { ...message, _enter: true }]);
       setInput('');
       pinToBottom(true, 20);
       return;
@@ -1588,18 +1618,34 @@ export default function App() {
     history.pushState({}, '', pathForProject(id));
   }
 
+  function sendIncognito(list, extra) {
+    const turns = list
+      .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+      .map(m => ({ role: m.role, content: m.content, truncated: !!m.truncated, attachments: m.attachments, activity: m.activity, reasoning: m.reasoning, reasoning_segs: m.reasoningSegs }));
+    const sent = wsSend({ type: 'incognito', modelId: currentId, ...genOptsRef.current, params: chatGenParams, systemOverride: chatSysOverride, mcpOff: chatMcpOff, messages: turns, ...extra });
+    if (!sent) return false;
+    for (const m of turns) for (const a of m.attachments || []) heldFiles.current.add(a.url);
+    queueRec('incognito', currentId);
+    return true;
+  }
+
   const regenerate = useCallback((messageId) => {
-    if (streaming || !activeId || !currentId) return;
+    if (streaming || !currentId || (!activeId && !incognito)) return;
     dismissError();
-    if (!wsSend({ type: 'regenerate', chatId: activeId, modelId: currentId, messageId, ...genOptsRef.current })) return;
-    queueRec(activeId, currentId);
-    setMessages(ms => {
+    const rewind = (ms) => {
       const idx = ms.findIndex(m => m.id === messageId);
       if (idx === -1) return ms;
       return ms.slice(0, ms[idx].role === 'user' ? idx + 1 : idx);
-    });
+    };
+    if (incognito) {
+      if (!sendIncognito(rewind(messagesRef.current))) return;
+    } else {
+      if (!wsSend({ type: 'regenerate', chatId: activeId, modelId: currentId, messageId, ...genOptsRef.current })) return;
+      queueRec(activeId, currentId);
+    }
+    setMessages(rewind);
     resetJump();
-  }, [streaming, activeId, currentId]);
+  }, [streaming, activeId, currentId, incognito, chatGenParams, chatSysOverride, chatMcpOff]);
 
   useEffect(() => {
     msgActions.current.regenerate = regenerate;
@@ -1607,15 +1653,20 @@ export default function App() {
   }, [regenerate, forkChat]);
 
   const editMessage = useCallback((messageId, newContent) => {
-    if (streaming || !activeId || !currentId) return;
-    setMessages(ms => { const idx = ms.findIndex(m => m.id === messageId); if (idx === -1) return ms; const copy = ms.slice(0, idx + 1); copy[idx] = { ...copy[idx], content: newContent }; return copy; });
+    if (streaming || !currentId || (!activeId && !incognito)) return;
+    const revise = (ms) => { const idx = ms.findIndex(m => m.id === messageId); if (idx === -1) return ms; const copy = ms.slice(0, idx + 1); copy[idx] = { ...copy[idx], content: newContent }; return copy; };
+    const revised = revise(messagesRef.current);
+    setMessages(revise);
     pinToBottom(true, 20);
+    if (incognito) { sendIncognito(revised); return; }
     if (!wsSend({ type: 'edit', chatId: activeId, modelId: currentId, messageId, content: newContent, ...genOptsRef.current })) return;
     queueRec(activeId, currentId);
-  }, [streaming, activeId, currentId]);
+  }, [streaming, activeId, currentId, incognito, chatGenParams, chatSysOverride, chatMcpOff]);
 
   const editAssistantMessage = useCallback(async (messageId, newContent) => {
-    if (streaming || !activeId) return;
+    if (streaming) return;
+    if (incognito) { setMessages(ms => ms.map(m => (m.id === messageId ? { ...m, content: newContent } : m))); return; }
+    if (!activeId) return;
     let before = null;
     setMessages(ms => ms.map(m => {
       if (m.id !== messageId) return m;
@@ -1628,7 +1679,7 @@ export default function App() {
       if (before !== null) setMessages(ms => ms.map(m => m.id === messageId ? { ...m, content: before } : m));
       notify(t('Could not save these changes.'));
     }
-  }, [streaming, activeId]);
+  }, [streaming, activeId, incognito]);
 
   function stop() { socketSend({ type: 'stop', chatId: activeKey() }); stream.setQueued(false); setStopping(true); }
   const continueReply = useCallback((messageId) => resumeRef.current(messageId), []);
@@ -1641,12 +1692,11 @@ export default function App() {
     dismissError();
     setCanContinue(false);
     if (incognito) {
-      const history = messages.slice(0, idx + 1)
-        .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-        .map(m => ({ role: m.role, content: m.content, truncated: !!m.truncated }));
-      if (!wsSend({ type: 'incognito', resume: true, messageId, modelId: currentId, extended, reasoningEffort, kwargValues, messages: history })) return;
-    } else if (!wsSend({ type: 'continue', chatId: activeId, modelId: currentId, messageId, ...genOptsRef.current })) return;
-    queueRec(key, currentId);
+      if (!sendIncognito(messages.slice(0, idx + 1), { resume: true, messageId, limitHit: !!messages[idx].limitHit })) return;
+    } else {
+      if (!wsSend({ type: 'continue', chatId: activeId, modelId: currentId, messageId, ...genOptsRef.current })) return;
+      queueRec(key, currentId);
+    }
     pinToBottom(true, 20);
   }
   const stopChat = useCallback((chatId) => {
@@ -1676,36 +1726,36 @@ export default function App() {
   const activeChat = activeId ? chats.find(c => c.id === activeId) : null;
   const activeProject = activeChat?.projectId ? projects.find(p => p.id === activeChat.projectId) : null;
   const composerFolder = !codeMode && !incognito ? folders.find(f => f.id === (activeChat ? activeChat.folderId : newChatFolder)) || null : null;
-  const webSearchAvailable = !incognito && !!cfg.webSearchAvailable && (model ? model.webSearchAllowed !== false : true);
+  const webSearchAvailable = !!cfg.webSearchAvailable && (model ? model.webSearchAllowed !== false : true);
   const webSearchOn = webSearchAvailable && webSearch;
   const booting = bootView.current !== 'home';
   const empty = !activeId && messages.length === 0 && !callOpen && !booting;
   const bgInChat = user?.prefs?.modelBgInChat !== false;
-  const modelHasBg = !incognito && !!(model?.bgEnabled && model?.bgImage);
-  const activeBg = computeActiveBg(models, currentId, activeId, messages.length, incognito, user?.prefs);
+  const modelHasBg = !!(model?.bgEnabled && model?.bgImage);
+  const activeBg = computeActiveBg(models, currentId, activeId, messages.length, user?.prefs);
   sendRef.current = send;
   resumeRef.current = resumeReply;
   genOptsRef.current = { extended, reasoningEffort, kwargValues, webSearch, plan: codeMode && planMode, styleId };
 
   const composerProps = {
-    placeholder: activeId && !incognito ? t('Write a message...') : undefined,
+    placeholder: activeId || (incognito && messages.length > 0) ? t('Write a message...') : undefined,
     draftId: incognito ? undefined : activeId,
     projects,
     onSetProject: activeId ? (p) => moveChatToProject(activeId, p.id) : null,
     value: input, onChange: (v) => { if (safetyFlagged) { setSafetyFlagged(false); setSafetyReason(''); } setInput(v); saveDraft(activeId, v); }, onSend: send, onStop: stop, streaming: (streaming || queued) && !pendingAsk, stopping,
     queueCount: queuedList.length,
     onQueue: (t, atts) => setQueue(l => [...l, { id: 'q' + Date.now() + Math.random().toString(36).slice(2, 7), text: t, attachments: atts || [] }]),
-    onSteer: steer, canSteer: streaming && !!activeId && !incognito && user?.prefs?.steering === true,
-    compareIds, onSetCompare: setCompareIds,
+    onSteer: steer, canSteer: streaming && !!(activeId || incognito) && user?.prefs?.steering === true,
+    compareIds: incognito ? [] : compareIds, onSetCompare: incognito ? undefined : setCompareIds,
     safetyFlagged, safetyChecking, safetyReason, safetyVerbose: !!cfg.safetyCheckVerbose,
     styles: user?.styles || [], styleId, onSelectStyle: setStyleId, onSaveStyles: saveStyles,
     conversationEnded: chatEnded, endedReason: chatEndedReason,
     removedModel: activeId ? chatRemovedModel : null,
     skills, onToggleSkill: toggleSkill, onManageSkills: (mode) => openSettings('skills', { browse: mode === 'browse' }),
-    onManageConnectors: () => openSettings('mcp'), connectors: incognito ? [] : connectors, connectorsOff: chatMcpOff, onToggleConnector: toggleConnector, attachCombo: comboLabel(resolveKeybinds(user?.prefs).attachFiles),
+    onManageConnectors: () => openSettings('mcp'), connectors, connectorsOff: chatMcpOff, onToggleConnector: toggleConnector, attachCombo: comboLabel(resolveKeybinds(user?.prefs).attachFiles),
     models, modelsReady, currentId, onSelect: pickModel, extended, onToggleExtended: () => setExtended(e => !e),
     reasoningEffort, onSetEffort: setReasoningEffort, kwargValues, onSetKwarg: setKwarg,
-    visionSupported: !!model?.hasVision, canUseUnavailable: can(user, 'models.unavailable'), advanced: can(user, 'chats.advanced'), budget,
+    visionSupported: !!model?.hasVision, canUseUnavailable: can(user, 'models.unavailable'), advanced: can(user, 'chats.advanced'), onUsage: onUsageCb,
     modelHasBg, bgInChat, onToggleBgInChat: () => updatePref('modelBgInChat', !bgInChat),
     webSearch: webSearchOn, webSearchAvailable, onToggleWebSearch: () => { if (webSearchAvailable) setWebSearch(s => !s); },
     project: currentProject, onClearProject: clearChatProject, onOpenProject: openProjects,
@@ -1714,7 +1764,7 @@ export default function App() {
     incognito, onToggleIncognito: streaming || queued ? null : () => toggleIncognito(),
     onShowSummary: hasSummary && activeId ? () => setSummaryOpen(true) : null,
     onPromptLedger: activeId && !incognito ? () => setLedgerPrompt(true) : null,
-    voiceMic: !!cfg.voiceMic, voiceCall: !!cfg.voiceCall && !incognito, sttEngine: cfg.voiceStt || 'browser',
+    voiceMic: !!cfg.voiceMic, voiceCall: !!cfg.voiceCall, sttEngine: cfg.voiceStt || 'browser',
     callActive: callOpen, onStartCall: () => setCallOpen(o => !o)
   };
   function focusedMsg() {
@@ -1763,7 +1813,7 @@ export default function App() {
     findInChat: () => { if (!messagesRef.current.length) return false; setFindOpen(true); },
     branchMap: () => { if (!activeIdRef.current || !messagesRef.current.length) return false; setTreeOpen(true); },
     toggleOutline: () => { if (!outline.length) return false; setOutlineOpen(o => !o); },
-    focusMode: () => { if (!focusMode && !(activeIdRef.current && messagesRef.current.length)) return false; setFocusMode(o => !o); },
+    focusMode: () => { if (!focusMode && !(activeKey() && messagesRef.current.length)) return false; setFocusMode(o => !o); },
     msgNext: () => stepFocus(1),
     msgPrev: () => stepFocus(-1),
     clearFocus: () => { if (!kbFocusRef.current) return false; setKbFocus(null); },
@@ -1794,7 +1844,7 @@ export default function App() {
   const commands = [
     { id: 'new', label: t('New chat'), shortcut: comboLabel(kb.newChat), keywords: 'create start', action: () => newChat() },
     { id: 'sidebar', label: collapsed ? t('Show sidebar') : t('Hide sidebar'), shortcut: comboLabel(kb.toggleSidebar), keywords: 'toggle collapse panel', action: () => setCollapsed(c => !c) },
-    ...((activeId && messages.length > 0) || focusMode ? [{ id: 'focus', label: focusMode ? t('Exit focus mode') : t('Enter focus mode'), shortcut: comboLabel(kb.focusMode), keywords: 'reading distraction free immersive zen hide sidebar', action: () => setFocusMode(o => !o) }] : []),
+    ...(((activeId || incognito) && messages.length > 0) || focusMode ? [{ id: 'focus', label: focusMode ? t('Exit focus mode') : t('Enter focus mode'), shortcut: comboLabel(kb.focusMode), keywords: 'reading distraction free immersive zen hide sidebar', action: () => setFocusMode(o => !o) }] : []),
     ...(outline.length ? [{ id: 'outline', label: outlineOpen ? t('Hide contents') : t('Show contents'), shortcut: comboLabel(kb.toggleOutline), keywords: 'outline headings table of contents jump sections', action: () => setOutlineOpen(o => !o) }] : []),
     { id: 'chats', label: codeMode ? t('Browse all sessions') : t('Browse all chats'), keywords: 'overview history search archive', action: onChatsOverviewCb },
     { id: 'artifacts', label: t('Open Artifacts'), keywords: 'documents files library', action: onArtifactsCb },
@@ -1817,8 +1867,8 @@ export default function App() {
     { id: 'logout', label: t('Log out'), keywords: 'sign out exit', action: () => logout() }
   ];
 
-  const contextRing = activeId && !incognito
-    ? <ContextRing chatId={activeId} modelId={currentId} revision={ctxRevision} streaming={streaming || queued} live={liveCtx} className="chat-ring" />
+  const contextRing = activeId || (incognito && messages.length > 0)
+    ? <ContextRing chatId={activeId} modelId={currentId} revision={ctxRevision} streaming={streaming || queued} live={liveCtx} snapshot={incognitoContext} onUsage={onUsageCb} className="chat-ring" />
     : null;
 
   const modelPicker = (
@@ -1829,7 +1879,7 @@ export default function App() {
   );
 
   const callDock = callRender ? (
-    <CallPanel chatId={activeId} model={model} active={callOpen}
+    <CallPanel chatId={incognito ? 'incognito' : activeId} model={model} active={callOpen}
       voice={{ stt: cfg.voiceStt || 'browser', tts: cfg.voiceTts || 'browser', ttsVoice: cfg.voiceTtsVoice || '', ttsSpeed: cfg.voiceTtsSpeed || 1 }}
       onSendText={(txt) => send([], txt, { call: true })} />
   ) : null;
@@ -1838,6 +1888,13 @@ export default function App() {
   const { season } = seasonal;
   const SeasonIcon = season && SEASON_ICONS[season.id];
   const seasonTip = seasonal.on ? t('Turn seasonal effects off') : t('Turn seasonal effects on');
+  const incognitoTip = incognito ? t('Exit incognito') : t('Incognito chat, not saved');
+  const incognitoButton = (
+    <button className="paper-btn" onClick={toggleIncognito} data-tip={incognitoTip} aria-label={incognitoTip} disabled={streaming || queued}>
+      <Ghost />
+    </button>
+  );
+  const incognitoLabel = incognito ? <span className="incognito-title"><Ghost /> {t('Incognito chat')}</span> : null;
   const pageMenuBtn = (
     <button className="mobile-menu-btn empty-menu" onClick={() => setMobileDrawer(true)} data-tip={t("Menu")} aria-label={t("Menu")}><Menu style={{ width: 20 }} /></button>
   );
@@ -1864,13 +1921,14 @@ export default function App() {
         plan: planMode, onPlan: setPlanMode,
         revision: ctxRevision,
         liveTokens: liveCtx,
+        onUsage: onUsageCb,
         voiceMic: !!cfg.voiceMic, sttEngine: cfg.voiceStt || 'browser',
         attachCombo: comboLabel(kb.attachFiles)
       }}
       scroll={{ scrollRef, onScroll, onWheel, onTouchMove, showJump, jumpDown }}
       error={chatErrors[activeKey()]} onDismissError={() => dismissError()}
       onRename={renameChat} onToggleStar={() => { if (activeId) toggleStar(activeId); }} onDelete={() => { if (activeId) confirmDeleteChat(activeId); }}
-      onRetry={regenerate} onContinue={continueReply} onUndo={undoFiles} onOpenFile={openCodeFile}
+      onRetry={regenerate} onContinue={blocksModel(usage, model) ? null : continueReply} onUndo={undoFiles} onOpenFile={openCodeFile}
       onBuildPlan={() => { setPlanMode(false); send([], t('Go ahead and build the plan.'), { plan: false }); }}
       panelOpen={codePanel} onTogglePanel={toggleCodePanel} onOpenMenu={() => setMobileDrawer(true)} />
   ) : null;
@@ -1878,7 +1936,7 @@ export default function App() {
   return (
     <LayoutContext.Provider value={layout}>
     <ThemeProvider user={user} cfg={cfg}>
-    <div className={'app' + (incognito ? ' app-incognito' : '') + (bgVisible ? ' has-bg' : '') + (collapsed && !docsTarget ? ' sb-collapsed' : '')}>
+    <div className={'app' + (incognito ? ' app-incognito' : '') + (bgVisible ? ' has-bg' : '') + (collapsed && !docsTarget && !incognito ? ' sb-collapsed' : '')}>
       <a className="skip-link" href="#oq-composer">{t('Skip to message input')}</a>
       <AppBackground bg={activeBg} />
       <Sidebar user={user} chats={modeChats} mode={codeMode ? 'code' : 'chat'} onMode={onModeCb} chatsLoaded={chatsLoaded} projectsReady={projectsReady} activeId={activeId} appName={cfg.appName} appIcon={cfg.appIcon} onSearch={onSearchCb}
@@ -1893,14 +1951,14 @@ export default function App() {
         onNew={sbNewChat} onOpen={sbOpenChat} onDelete={sbDeleteChat} onToggleStar={sbToggleStar} onToggleArchive={sbToggleArchive} onSetTags={sbSetTags}
         collapsed={collapsed && !docsTarget} onToggle={onToggleSidebarCb}
         mobileOpen={mobileDrawer} onMobileClose={onMobileCloseCb}
-        onSettings={onSettingsCb} onAdmin={onAdminCb} waiting={waiting} onPlayground={onPlaygroundCb}
+        onSettings={onSettingsCb} onUsage={onUsageCb} onAdmin={onAdminCb} waiting={waiting} onPlayground={onPlaygroundCb}
         onCredits={onCreditsCb} onChangelog={onChangelogCb} onLicense={onLicenseCb} onPrivacy={onPrivacyCb} onLogout={sbLogout} version={cfg.version}
         onChatsOverview={onChatsOverviewCb}
         projects={projects} onProjects={sbProjects} onOpenProject={sbOpenProject} onNewProject={sbNewProject} onMoveToProject={sbMoveToProject} onShare={can(user, 'chats.share') ? sbShareChat : null}
         folders={folders} activeFolderId={activeChat ? activeChat.folderId || null : newChatFolder} onCreateFolder={sbCreateFolder} onRenameFolder={sbRenameFolder} onDeleteFolder={sbDeleteFolder} onReorderFolders={sbReorderFolders} onMoveToFolder={sbMoveToFolder} onNewChatInFolder={sbNewChatInFolder}
         busyChats={busyChats} unreadChats={unreadChats} onStopChat={stopChat} />
 
-      {collapsed && !docsTarget && (
+      {collapsed && !docsTarget && !incognito && (
         <Tip label={t('Open sidebar')} keys={sidebarCombo}>
           <button className="rail-open" onClick={onToggleSidebarCb} aria-label={t('Open sidebar')}>
             <Panel style={{ width: 16 }} />
@@ -1909,7 +1967,7 @@ export default function App() {
       )}
       {mobileDrawer && <div className="drawer-backdrop" onClick={() => setMobileDrawer(false)} />}
 
-      <div className={'main' + (incognito ? ' incognito' : '')} data-incognito={incognito ? 'on' : undefined}>
+      <div className="main">
         <Island />
         <ConfirmHost />
         <ThemeSlot name="main.top" />
@@ -1962,17 +2020,8 @@ export default function App() {
           </div>
         ) : null}
 
-        {incognito && (
-          <div className="incognito-bar">
-            <div className="incog-left">
-              {empty && <ModelPickerSlot at="topbar">{modelPicker}</ModelPickerSlot>}
-              <div className="incognito-title"><Ghost style={{ width: 18 }} /> {t("Incognito chat")}</div>
-            </div>
-            <button className="incognito-close" onClick={toggleIncognito} data-tip={t("Exit incognito")} aria-label={t("Exit incognito")} disabled={streaming || queued}><X style={{ width: 16 }} /></button>
-          </div>
-        )}
         {empty && !codeMode && !pageOpen && pageMenuBtn}
-        {!incognito && empty && !codeMode && (
+        {empty && !codeMode && (
           <TopbarActions className="home-actions"
             leading={<>
               {season && (
@@ -1980,20 +2029,17 @@ export default function App() {
                   <SeasonIcon />
                 </button>
               )}
-              <button className="paper-btn" onClick={toggleIncognito} data-tip={t("Incognito chat, not saved")} aria-label={t("Incognito chat, not saved")} disabled={streaming || queued}>
-                <Ghost />
-              </button>
+              {incognitoButton}
             </>}
             items={[
-              can(user, 'chats.advanced') && !incognito && { id: 'ctl', icon: <Sliders />, label: t("Chat controls (admin)"), active: ctlOpen, onClick: () => setCtlOpen(o => !o) },
+              can(user, 'chats.advanced') && { id: 'ctl', icon: <Sliders />, label: t("Chat controls (admin)"), active: ctlOpen, onClick: () => setCtlOpen(o => !o) },
             ]} />
         )}
-        {empty && !incognito && !codeMode && (
-          <ModelPickerSlot at="topbar">
-            <div className="home-topbar">
-              {modelPicker}
-            </div>
-          </ModelPickerSlot>
+        {empty && !codeMode && (
+          <div className="home-topbar">
+            <ModelPickerSlot at="topbar">{modelPicker}</ModelPickerSlot>
+            {incognitoLabel}
+          </div>
         )}
         {empty && !codeMode && !pageOpen && season && seasonal.on && (
           <Suspense fallback={null}><SeasonScene scenes={season.scenes} preview={seasonal.preview} /></Suspense>
@@ -2001,40 +2047,39 @@ export default function App() {
         {codeMode ? codeView : empty ? (
           <div className="center-wrap">
             <ThemeSlot name="home.above" />
-            <Greeting incognito={incognito} incognitoLine={incognitoGreeting}
-              greeting={cfg.greetingsChosen ? greeting : null} holiday={seasonal.holiday} userName={user?.displayName} icon={model?.staticIcon || ''} />
+            <Greeting greeting={cfg.greetingsChosen ? greeting : null} holiday={seasonal.holiday} userName={user?.displayName} icon={model?.staticIcon || ''} />
             <ThemeSlot name="composer.above" />
             <div className="composer-wrap">
               <Composer {...composerProps} autoFocus modelUp focusKey={focusTick} />
             </div>
             <div className="qp-slot">
-              {incognito ? (
-                <div className="incognito-note">{layout.incognitoWording === 'temporary' ? t("This chat won't appear in history. Incognito chats aren't saved.") : t("Incognito chats aren't saved to your history.")}</div>
-              ) : cfg.quickPrompts && cfg.quickPrompts.length > 0 && (
-                <QuickPrompts prompts={cfg.quickPrompts} visible={!input.trim()} disabled={streaming} onPick={(p) => send([], p)} />
+              {cfg.quickPrompts && cfg.quickPrompts.length > 0 && (
+                <QuickPrompts prompts={cfg.quickPrompts} visible={!incognito && !input.trim()} disabled={streaming} onPick={(p) => send([], p)} />
               )}
+              {incognito && <div className="incognito-note">{t('Incognito mode is on. Nothing in this chat will be saved.')}</div>}
             </div>
             <ThemeSlot name="home.below" />
           </div>
         ) : (
           <>
             <ChatTopbar
-              lead={<ModelPickerSlot at="topbar">{modelPicker}</ModelPickerSlot>}
+              lead={<ModelPickerSlot at="topbar">{modelPicker}</ModelPickerSlot>} label={incognitoLabel}
               chat={activeChat} chatId={activeId} project={activeProject} booting={booting} shared={chatShared}
               projects={projects} busy={busyChats.includes(activeId)}
               onOpenMenu={() => setMobileDrawer(true)} onOpenProject={openProjects} onRename={renameChat}
               onStopChat={stopChat} onToggleStar={toggleStar} onToggleArchive={toggleArchive} onSetTags={setChatTags} allTags={allTags} onMoveToProject={moveChatToProject} folders={folders} onMoveToFolder={moveChatToFolder} onDelete={deleteChat} onShare={can(user, 'chats.share') ? shareChat : null}
               actions={
               <TopbarActions
+                leading={incognito && incognitoButton}
                 items={[
                   activeId && (files.length > 0 || artPanel) && { id: 'artifacts', icon: <Artifact />, label: t('Artifacts'), active: artPanel, onClick: () => setArtPanel(o => !o) },
-                  hasSummary && { id: 'summary', icon: <Compact />, label: t("Conversation memory"), onClick: () => setSummaryOpen(true) },
+                  hasSummary && activeId && { id: 'summary', icon: <Compact />, label: t("Conversation memory"), onClick: () => setSummaryOpen(true) },
                   messages.length > 0 && { id: 'copyall', icon: <Copy />, label: t('Copy all'), onClick: () => copyConversation() },
-                  can(user, 'chats.advanced') && activeId && { id: 'ctl', icon: <Sliders />, label: t("Chat controls (admin)"), active: ctlOpen, onClick: () => setCtlOpen(o => !o) },
+                  can(user, 'chats.advanced') && (activeId || incognito) && { id: 'ctl', icon: <Sliders />, label: t("Chat controls (admin)"), active: ctlOpen, onClick: () => setCtlOpen(o => !o) },
                   messages.length > 0 && user?.prefs?.threadFind !== false && { id: 'find', icon: <Search />, label: t('Find in conversation'), active: findOpen, onClick: () => (findOpen ? closeFind() : setFindOpen(true)) },
                   activeId && messages.length > 0 && user?.prefs?.branchMap !== false && { id: 'tree', icon: <Fork />, label: t('Branch map'), active: treeOpen, onClick: () => setTreeOpen(o => !o) },
                   outline.length > 1 && user?.prefs?.threadOutline !== false && { id: 'outline', icon: <TextIcon />, label: t('Contents'), active: outlineOpen, onClick: () => setOutlineOpen(o => !o) },
-                  activeId && messages.length > 0 && { id: 'focus', icon: <Expand />, label: focusMode ? t('Exit focus mode') : t('Focus mode'), active: focusMode, onClick: () => setFocusMode(o => !o) },
+                  (activeId || incognito) && messages.length > 0 && { id: 'focus', icon: <Expand />, label: focusMode ? t('Exit focus mode') : t('Focus mode'), active: focusMode, onClick: () => setFocusMode(o => !o) },
                 ]} />
               } />
             {findOpen && user?.prefs?.threadFind !== false && <ThreadFind scrollRef={scrollRef} revision={findRevision} onMatches={onFindMatches} onClose={closeFind} />}
@@ -2051,14 +2096,14 @@ export default function App() {
                   let lastA = null;
                   for (let i = renderList.length - 1; i >= 0; i--) if (renderList[i].role === 'assistant') { lastA = renderList[i]; break; }
                   return renderList.map(msg => (
-                    <Message key={msg._k || msg.id} msg={msg} latest={msg === lastA} model={resolveMsgModel(msg, model)} chatId={chatShared ? null : activeId} pins={chatPins} chatEnded={chatEnded}
-                      canContinue={(canContinue || !!msg.truncated) && !streaming && !chatEnded && msg === lastA && !msg._streaming}
+                    <Message key={msg._k || msg.id} msg={msg} latest={msg === lastA} model={resolveMsgModel(msg, model)} chatId={chatShared ? null : askKey} pins={chatPins} chatEnded={chatEnded}
+                      canContinue={(canContinue || !!msg.truncated) && !streaming && !chatEnded && msg === lastA && !msg._streaming && !blocksModel(usage, model)}
                       onContinue={continueReply}
                       steers={msg._streaming ? liveSteers : (msg.steers || null)}
                       status={msg._streaming ? modelStatus : null}
                       statusDelay={statusDelay}
                       streaming={!!msg._streaming} phase={msg._streaming ? ((modelById.get(currentId)?.hideThinking && phase === 'thinking') ? 'generating' : phase) : 'static'} liveCall={msg._streaming ? liveCall : null} liveCalls={msg._streaming ? liveCalls : EMPTY_CALLS}
-                      onTogglePinFile={chatShared ? null : togglePinFile} onRegenerate={regenerate} onEdit={editMessage} onEditAssistant={editAssistantMessage} onDelete={deleteMessage} onSelectBranch={selectBranch} onFork={forkChat} onTogglePin={togglePin}
+                      onTogglePinFile={chatShared || incognito ? null : togglePinFile} onRegenerate={regenerate} onEdit={editMessage} onEditAssistant={editAssistantMessage} onDelete={deleteMessage} onSelectBranch={selectBranch} onFork={incognito ? null : forkChat} onTogglePin={chatShared || incognito ? null : togglePin}
                       showSpeed={showMsgSpeed}
                       showIcon={msg.role === 'assistant' && (layout.replyIcon === 'every' || (lastA && msg.id === lastA.id))}
                       fadeWords={fadeWords} />
@@ -2080,7 +2125,7 @@ export default function App() {
               {callDock}
               {chatShared ? <SharedBar owner={chatShared.owner} busy={copying} onCopy={can(user, 'chats.create') ? copySharedChat : null} /> : <Composer {...composerProps} thread focusKey={focusTick}
                 jump={showJump ? <button className="to-bottom" onClick={jumpDown} data-tip={t('Jump to latest')} aria-label={t('Jump to latest')}><Down style={{ width: 17 }} /></button> : null}
-                panel={!incognito && (plans.plan || question) ? <AgentPanel plan={plans.plan} previousPlan={plans.previousPlan} onDismissPlan={dismissPlan} question={question} onAnswer={answerQuestion} onSkip={() => answerQuestion(null)} /> : null}
+                panel={plans.plan || question ? <AgentPanel plan={plans.plan} previousPlan={plans.previousPlan} onDismissPlan={dismissPlan} question={question} onAnswer={answerQuestion} onSkip={() => answerQuestion(null)} /> : null}
                 contextRing={contextRing} footer={layout.id === 'card' ? <Disclaimer text={cfg.disclaimer} /> : null} />}
               {layout.id !== 'card' && <Disclaimer text={cfg.disclaimer} />}
             </div>
@@ -2093,7 +2138,7 @@ export default function App() {
           busy={streaming || queued} projectId={activeChat?.projectId || null} projects={projects}
           onFilesChanged={setFiles} onClose={() => setArtPanel(false)} />
       )}
-      {ctlOpen && can(user, 'chats.advanced') && !incognito && (
+      {ctlOpen && can(user, 'chats.advanced') && (
         <ChatControls chatId={activeId || null} initialParams={chatGenParams} initialOverride={chatSysOverride} onChange={(p, o) => { setChatGenParams(p && Object.keys(p).length ? p : null); setChatSysOverride(o || ''); }} onClose={() => setCtlOpen(false)} />
       )}
 

@@ -89,7 +89,7 @@ export const NAV = [
       index: [tk('Block public internet'), tk('Host allowlist'), tk('Connection log')] },
     { id: 'quotas', label: tk('Quotas'), Icon: Gear, title: tk('Quotas'),
       blurb: tk('Upload ceilings, sandbox storage, message limits, spend caps, request queueing, and automatic chat titles.'),
-      find: tk('limits budgets caps uploads sandbox queue sessions messages rate limit spam chat titles auto-title'),
+      find: tk('limits budgets caps usage window multiplier reset gift fallback uploads sandbox queue sessions messages rate limit spam chat titles auto-title'),
       index: [tk('Attachments'), tk('Sandbox storage'), tk('Scheduling'), tk('Spend caps'), tk('Message limits'), tk('Sessions'), tk('Chat titles')] }
   ] },
   { group: tk('Quality'), items: [

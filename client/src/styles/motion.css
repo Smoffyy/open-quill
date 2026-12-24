@@ -181,27 +181,13 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .app-incognito::after {
   content: ''; position: fixed; inset: 0; z-index: 60; pointer-events: none;
   border: 5px solid var(--incog-outline, #f4f1ea);
+  animation: incog-grow .55s var(--ease-out);
 }
+@keyframes incog-grow { from { transform: scale(var(--incog-from, 1.005, 1.01)); opacity: 0; } }
+@media (max-width: 768px) { .app-incognito::after { --incog-from: 1.025, 1.012; } }
+@media (prefers-reduced-motion: reduce) { .app-incognito::after { animation: none; } }
 /* incognito hides the sidebar and takes over the whole canvas */
-.app-incognito .sidebar { display: none; }
-.main.incognito {
-  background: #161514;
-  --bg: #161514;
-  --surface: #2a2927;
-  --surface-2: #2f2e2c;
-  --surface-hover: #353431;
-  --border: #3a3a37;
-  --border-soft: #ffffff14;
-  --text: #ece8e2;
-  --text-muted: #9b958c;
-  --text-faint: #6f6e66;
-  --user-bubble: #2a2927;
-  --menu-bg: #232220;
-  --input-bg: #232220;
-  --card-bg: #1d1c1b;
-  --hover-soft: #ffffff12;
-  --hover-mid: #ffffff1f;
-}
+.app-incognito :is(.sidebar, .mobile-menu-btn) { display: none; }
 
 /* ============ model unavailable banner ============ */
 .composer.blocked .composer-input,

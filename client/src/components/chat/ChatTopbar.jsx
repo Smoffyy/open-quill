@@ -4,7 +4,7 @@ import { ChatMenu, menuAtButton } from '../sidebar/ChatMenu.jsx';
 import { ChevDown, Menu, Users } from '../ui/icons.jsx';
 
 export default function ChatTopbar({
-  lead, actions, chat, chatId, project, booting = false, projects, busy = false, shared = null,
+  lead, label = null, actions, chat, chatId, project, booting = false, projects, busy = false, shared = null,
   allTags, onOpenMenu, onOpenProject, onRename, onStopChat, onToggleStar, onToggleArchive, onSetTags, onMoveToProject, folders, onMoveToFolder, onShare, onDelete
 }) {
   const [renaming, setRenaming] = useState(false);
@@ -31,7 +31,7 @@ export default function ChatTopbar({
     <div className="topbar">
       {lead}
       <button className="mobile-menu-btn" onClick={onOpenMenu} data-tip={t('Menu')} aria-label={t('Menu')}><Menu style={{ width: 20 }} /></button>
-      {renaming ? (
+      {label || (renaming ? (
         <span className="chat-rename" data-value={draft + ' '}>
           <input autoFocus size={1} value={draft} aria-label={t('Rename chat')}
             onFocus={(e) => e.target.select()}
@@ -71,7 +71,7 @@ export default function ChatTopbar({
               onClose={() => setMenu(null)} />
           )}
         </div>
-      )}
+      ))}
       {actions}
     </div>
   );

@@ -75,7 +75,7 @@ Models with the right tools can show their work above the composer:
 
 When calls are on and the field is empty, the waveform button starts a voice call. A full-screen panel shows an animated mark that reacts while it listens, thinks and speaks. Replies are read aloud as they are written.
 
-Use the call panel to mute your microphone or end the call. Calls are not available in incognito chats.
+Use the call panel to mute your microphone or end the call.
 
 ## Banners
 

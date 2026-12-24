@@ -8,6 +8,8 @@ export const SETTING_SECTIONS = {
   web_search_enabled: 'search', web_search_engine: 'search', searxng_url: 'search', web_search_count: 'search', web_search_domains: 'search',
   upload_limit_mb_admin: 'quotas', upload_limit_mb_user: 'quotas', sandbox_limit_mb_admin: 'quotas', sandbox_limit_mb_user: 'quotas',
   model_queue: 'quotas', budget_user: 'quotas', budget_admin: 'quotas', budget_warn_fraction: 'quotas', budget_enforce: 'quotas',
+  usage_window_hours: 'quotas', usage_window_user: 'quotas', usage_window_admin: 'quotas', usage_fallback_model: 'quotas',
+  usage_boost_factor: 'quotas', usage_boost_title: 'quotas', usage_boost_text: 'quotas', usage_boost_ends_at: 'quotas', usage_boost_covers: 'quotas',
   messages_per_minute: 'quotas', messages_per_day: 'quotas', session_ttl_days: 'quotas', max_sessions: 'quotas', auto_title_enabled: 'quotas', auto_title_model_mode: 'quotas', auto_title_model_id: 'quotas',
   membank_enabled: 'files', membank_hide_tools: 'files',
   voice_mic_enabled: 'voice', voice_call_enabled: 'voice', voice_stt_engine: 'voice', voice_stt_url: 'voice', voice_stt_key: 'voice',

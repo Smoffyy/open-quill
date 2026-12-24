@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { api } from '../../lib/api.js';
 import { t, fmtNumber } from '../../i18n.jsx';
 import { SegSlide } from '../ui/controls.jsx';
+import UsagePanel from '../usage/UsagePanel.jsx';
+import { loadUsage } from '../../lib/usage.js';
 import { Skel, SkelStats } from '../ui/Skeleton.jsx';
 
 const fmtN = (n) => fmtNumber(Number(n || 0));
@@ -16,6 +18,7 @@ export default function UsageTab() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
 
+  useEffect(() => { loadUsage(); }, []);
   useEffect(() => {
     let alive = true;
     setErr(''); setData(null);
@@ -36,7 +39,8 @@ export default function UsageTab() {
 
   return (
     <>
-      <div className="hint">{t("Tokens and estimated cost for your account, across every chat.")}</div>
+      <UsagePanel />
+      <div className="me-section-h">{t('History')}</div>
       <div className="usage-range">
         <SegSlide label={t("Usage window")} value={range} onPick={setRange}
           options={[{ v: '7', label: t('7 days') }, { v: '30', label: t('30 days') }, { v: '90', label: t('90 days') }, { v: 'all', label: t('All time') }]} />

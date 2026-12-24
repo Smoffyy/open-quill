@@ -34,7 +34,6 @@ export function killSessionSockets(sessionId) {
   const msg = JSON.stringify({ type: 'session_revoked' });
   for (const [ws, st] of clients.entries()) {
     if (st.sessionId === sessionId) {
-      try { for (const c of st.aborts.values()) c.abort(); } catch {}
       try { if (ws.readyState === 1) ws.send(msg); } catch {}
       try { ws.close(); } catch {}
     }

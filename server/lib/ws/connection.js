@@ -11,7 +11,7 @@ import { UPLOADS } from '../files/uploads.js';
 import { ensureChain, activePath } from '../chats/tree.js';
 import { resolveModel } from '../catalog/models.js';
 import { applyKwargs } from '../catalog/kwargs.js';
-import { budgetStatus } from '../members/budget.js';
+import { usageRefusal } from '../members/budget.js';
 import { messageRefusal } from '../members/pace.js';
 import { screenPrompt, blockedMessage } from '../prompt/safety.js';
 import { runQueued } from '../core/queue.js';
@@ -19,7 +19,7 @@ import { styleTextFor } from '../context/convo.js';
 import { cleanClient, rememberClient } from '../prompt/memberctx.js';
 import { clients, requestedKwargs } from './broadcast.js';
 import { runCompletion } from './turn.js';
-import { runIncognito, INCOGNITO } from './incognito.js';
+import { runIncognito, incognitoState, stopIncognito, INCOGNITO } from './incognito.js';
 import * as live from './live.js';
 import { isRouter, resolveRouted } from '../catalog/router.js';
 import { sameOrigin } from '../net/origin.js';
@@ -36,7 +36,6 @@ const MAX_STEER_CHARS = 2000;
 const HEARTBEAT_MS = 30000;
 const UPLOAD_URL = /^\/uploads\/[A-Za-z0-9._-]+$/;
 const TURN_TYPES = new Set(['chat', 'regenerate', 'edit', 'continue']);
-const liveState = { aborts: live.aborts, steers: live.steers };
 
 function textField(v, cap = MAX_CONTENT) {
   return typeof v === 'string' ? v.slice(0, cap) : '';
@@ -120,7 +119,7 @@ export function initWs(server) {
     if (!u || gateOf(u, r.session)) { ws.close(); return; }
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
-    clients.set(ws, { userId: u.id, sessionId: r.sessionId || null, isAdmin: can(u, 'admin.panel'), aborts: new Map(), steers: new Map(), stops: new Set() });
+    clients.set(ws, { userId: u.id, sessionId: r.sessionId || null, isAdmin: can(u, 'admin.panel'), incognito: incognitoState() });
     const userId = u.id;
     const sendFrame = (frame) => {
       if (ws.readyState !== 1) return;
@@ -157,38 +156,34 @@ export function initWs(server) {
         setPresence(state, msg.at);
         return;
       }
+      const turnKey = (chatId) => (chatId === INCOGNITO ? state.incognito.id : (ownsChat(chatId) ? chatId : null));
       if (msg.type === 'stop') {
-        if (msg.chatId === INCOGNITO) {
-          state.steers.delete(INCOGNITO);
-          state.stops.add(INCOGNITO);
-          state.aborts.get(INCOGNITO)?.abort();
-          state.aborts.delete(INCOGNITO);
-        } else if (ownsChat(msg.chatId) && live.activeTurn(msg.chatId)) {
-          live.requestStop(msg.chatId);
-        }
+        if (msg.chatId === INCOGNITO) stopIncognito(state.incognito);
+        else if (ownsChat(msg.chatId) && live.activeTurn(msg.chatId)) live.requestStop(msg.chatId);
         return;
       }
       if (msg.type === 'answer') {
-        if (!ownsChat(msg.chatId)) return;
-        if (msg.skip === true) { live.answerQuestion(msg.chatId, { skipped: true }); return; }
+        const key = turnKey(msg.chatId);
+        if (!key) return;
+        if (msg.skip === true) { live.answerQuestion(key, { skipped: true }); return; }
         const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, MAX_ANSWER_CHARS) : '';
         if (!text) return;
         const { allowed: passes } = await screenPrompt(u, text, msg.modelId);
-        live.answerQuestion(msg.chatId, passes ? { answer: text } : { skipped: true });
+        live.answerQuestion(key, passes ? { answer: text } : { skipped: true });
         return;
       }
       if (msg.type === 'steer') {
         if (!allowed('chats.create')) return;
         const text = String(msg.text || '').trim().slice(0, MAX_STEER_CHARS);
-        const own = msg.chatId === INCOGNITO ? state : (ownsChat(msg.chatId) ? liveState : null);
-        if (!text || !own || u.prefs?.steering !== true) return;
+        const key = turnKey(msg.chatId);
+        if (!text || !key || u.prefs?.steering !== true) return;
         if (!(await screenPrompt(u, text, msg.modelId)).allowed) return;
-        const controller = own.aborts.get(msg.chatId);
+        const controller = live.aborts.get(key);
         if (!controller) return;
-        const list = own.steers.get(msg.chatId) || [];
+        const list = live.steers.get(key) || [];
         if (list.length >= MAX_STEER_NOTES) return;
         list.push(text);
-        own.steers.set(msg.chatId, list);
+        live.steers.set(key, list);
         controller.abort();
         return;
       }
@@ -228,8 +223,8 @@ export function initWs(server) {
         if (model.unavailable && !can(u, 'models.unavailable')) return fail(msg.chatId, model.unavailable_reason || 'This model is currently unavailable.');
         if (chat.mode === 'code' && model.code_allowed === 0) return fail(msg.chatId, 'This model is not available in Code. Pick another model.');
         if (chat.ended) return fail(msg.chatId, 'This conversation was ended by the assistant and can no longer be continued.');
-        const budget = budgetStatus(u);
-        if (budget.enforce && budget.state === 'over') return fail(msg.chatId, 'You have reached your monthly usage budget. It resets at the start of next month.');
+        const spent = usageRefusal(u, model);
+        if (spent) return fail(msg.chatId, spent);
         const tooMany = messageRefusal(u);
         if (tooMany) return fail(chat.id, tooMany);
         const verdict = await screenPrompt(u, msg.type === 'chat' || msg.type === 'edit' ? content : db.messages.lastUserText(chat.id), msg.modelId);
@@ -267,11 +262,7 @@ export function initWs(server) {
     ws.on('error', () => {});
     ws.on('close', () => {
       const st = clients.get(ws);
-      if (st) {
-        st.steers.clear();
-        for (const c of st.aborts.values()) c.abort();
-        st.aborts.clear();
-      }
+      if (st) stopIncognito(st.incognito);
       clients.delete(ws);
       if (st?.presence) broadcastPresence();
     });

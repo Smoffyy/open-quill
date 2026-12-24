@@ -190,7 +190,8 @@ async function approveMcp(call, ctx, scope) {
   const a = await ctx.ask({ approval });
   if (a.answer === 'allow') return null;
   if (a.answer === 'allow_chat') {
-    db.chats.update(ctx.chat.id, { mcp_allowed_tools: [...granted, call.tool].slice(-100) });
+    ctx.chat.mcp_allowed_tools = [...granted, call.tool].slice(-100);
+    db.chats.update(ctx.chat.id, { mcp_allowed_tools: ctx.chat.mcp_allowed_tools });
     return null;
   }
   if (a.stopped) return refuse('The user stopped the reply instead of approving this call.');

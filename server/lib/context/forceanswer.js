@@ -1,5 +1,7 @@
 export const REASONING_CUT_NOTE = '[Reasoning was cut short here to fit the context window.]';
 
+export const REASONING_SPENT_NOTE = '[Reasoning was cut short here to leave usage for the answer.]';
+
 export const FORCE_ANSWER_INSTRUCTION = 'You ran out of room in the context window while thinking. Your reasoning ended with:\n\n{tail}\n\nStop reasoning now. Using what you worked out, write your final answer to my last message directly.';
 
 export function tailChars(ctx) {

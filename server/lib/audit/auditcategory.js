@@ -7,7 +7,7 @@ const RULES = [
     /^user\.(recover|mfa_reset|sessions_revoke)$/
   ]],
   ['provisioning', [/^scim\./, /^user\.(provision|register|delete)$/, /^account\.delete$/, /^auth\.ldap_sync$/]],
-  ['access', [/^share\./, /^group\./, /^role\./, /^review\./, /^user\.(role|approve|decline|commands|disable|enable|budget)$/]]
+  ['access', [/^share\./, /^group\./, /^role\./, /^review\./, /^user\.(role|approve|decline|commands|disable|enable|budget)$/, /^usage\.claim$/]]
 ];
 
 export function auditCategory(action) {

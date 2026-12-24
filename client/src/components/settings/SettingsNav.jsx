@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Gear, Info, Clock, Shield, Brain, Keyboard, Search, SkillIcon, Plug, Palette } from '../ui/icons.jsx';
+import { Gear, Info, Gauge, Shield, Brain, Keyboard, Search, SkillIcon, Plug, Palette } from '../ui/icons.jsx';
 import { t, tk } from '../../i18n.jsx';
 import { menuStyleOf, useAnchoredMenu } from '../../lib/anchor.js';
 import { can } from '../../lib/permissions.js';
@@ -12,7 +12,7 @@ export const NAV_GROUPS = [
     { id: 'security', label: tk('Security'), Icon: Shield },
     { id: 'keybinds', label: tk('Keybinds'), Icon: Keyboard },
     { id: 'memory', label: tk('Memory'), Icon: Brain },
-    { id: 'usage', label: tk('Usage'), Icon: Clock },
+    { id: 'usage', label: tk('Usage'), Icon: Gauge },
   ] },
   { label: tk('Customize'), items: [
     { id: 'skills', label: tk('Skills'), Icon: SkillIcon },
@@ -46,7 +46,7 @@ const SETTINGS_INDEX = {
   memory: [tk('Use memory in chats'), tk('Saved memories'), tk('Forget everything')],
   skills: [tk('Browse'), tk('Add'), tk('Create with the assistant'), tk('Write skill instructions'), tk('Upload a skill')],
   mcp: [tk('Add server'), tk('Server name'), tk('URL'), tk('Headers'), tk('From this workspace')],
-  usage: [tk('Usage window'), tk('By model')],
+  usage: [tk('Current session'), tk('This month'), tk('History'), tk('By model')],
   version: [tk('Release notes'), tk('Changelog'), tk('Copy details')],
 };
 

@@ -1,10 +1,12 @@
+import path from 'path';
 import multer from 'multer';
 import { getSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission, requireAnyPermission } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
 import * as referenceFiles from '../lib/files/referencefiles.js';
-import { diskStore, ensureSidecars, uploadPreview, recordUploads } from '../lib/files/uploads.js';
+import { diskStore, ensureSidecars, uploadPreview, recordUploads, uploadHeaders } from '../lib/files/uploads.js';
+import { holdUploads, heldUpload, heldPreview, dropHeld } from '../lib/files/held.js';
 import { canReadUpload } from '../lib/authz/acl.js';
 import { roleLimit } from '../lib/catalog/models.js';
 import { hostAddress } from '../lib/core/localhost.js';
@@ -25,30 +27,51 @@ export default function registerMediaRoutes(app) {
     });
   });
 
+  const memoryStore = multer.memoryStorage();
   const uploaders = new Map();
-  const uploaderFor = (mb) => {
-    let mw = uploaders.get(mb);
+  const receive = (storage, req, res, done) => {
+    const mb = Math.max(1, roleLimit('upload_limit_mb', can(req.user, 'admin.panel'), 8) || 8);
+    const key = (storage === diskStore ? 'disk:' : 'memory:') + mb;
+    let mw = uploaders.get(key);
     if (!mw) {
-      mw = multer({ storage: diskStore, defParamCharset: 'utf8', limits: { fileSize: mb * 1024 * 1024 } }).array('files', 10);
+      mw = multer({ storage, defParamCharset: 'utf8', limits: { fileSize: mb * 1024 * 1024 } }).array('files', 10);
       if (uploaders.size > 16) uploaders.clear();
-      uploaders.set(mb, mw);
+      uploaders.set(key, mw);
     }
-    return mw;
+    mw(req, res, (err) => {
+      if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `That file is too large (max ${mb} MB).` : 'Upload failed.' });
+      done(req.files || []);
+    });
   };
 
   app.post('/api/upload', authMiddleware, requirePermission('uploads.create'), (req, res) => {
-    const mb = Math.max(1, roleLimit('upload_limit_mb', can(req.user, 'admin.panel'), 8) || 8);
-    uploaderFor(mb)(req, res, async (err) => {
-      if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `That file is too large (max ${mb} MB).` : 'Upload failed.' });
-      recordUploads(req.files || [], req.user.id);
-      const files = (req.files || []).map(f => ({ url: `/uploads/${f.filename}`, name: f.originalname, type: f.mimetype, size: f.size }));
+    receive(diskStore, req, res, async (received) => {
+      recordUploads(received, req.user.id);
+      const files = received.map(f => ({ url: `/uploads/${f.filename}`, name: f.originalname, type: f.mimetype, size: f.size }));
       await ensureSidecars(files);
       res.json({ files });
     });
   });
 
+  app.post('/api/held', authMiddleware, requirePermission('uploads.create'), requirePermission('chats.incognito'), (req, res) => {
+    receive(memoryStore, req, res, async (received) => res.json({ files: await holdUploads(received, req.user.id) }));
+  });
+
+  app.get('/api/held/:id', authMiddleware, (req, res) => {
+    const file = heldUpload('/api/held/' + req.params.id);
+    if (file?.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+    uploadHeaders(req, res, () => res.type(path.extname(req.params.id) || 'bin').send(file.buffer));
+  });
+
+  app.delete('/api/held', authMiddleware, (req, res) => {
+    dropHeld(req.user.id, req.body?.urls);
+    res.json({ ok: true });
+  });
+
   app.get('/api/uploads/:file/text', authMiddleware, async (req, res) => {
     const file = String(req.params.file || '');
+    const held = heldUpload('/api/held/' + file);
+    if (held?.userId === req.user.id) return res.json(heldPreview(held));
     if (!canReadUpload(req.user, file)) return res.status(404).json({ error: 'not found' });
     const a = { url: '/uploads/' + file, name: file };
     await ensureSidecars([a]);

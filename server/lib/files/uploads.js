@@ -4,6 +4,7 @@ import multer from 'multer';
 import { db, uid, now, tx, getSetting, setSetting } from '../../db.js';
 import { dataPath } from '../core/dataroot.js';
 import { looksTextual, extractDocument, isRtf } from './extract.js';
+import { heldUpload } from './held.js';
 import { LruMap } from '../core/lru.js';
 
 export const UPLOADS = dataPath('uploads');
@@ -100,6 +101,8 @@ export function uploadHeaders(req, res, next) {
 }
 
 export function isTextLike(a) {
+  const held = heldUpload(a?.url);
+  if (held) return !!held.text;
   if (a?.type && (a.type.startsWith('text/') || a.type === 'application/json')) return true;
   const ext = path.extname(a?.name || '').toLowerCase();
   if (TEXT_EXT.has(ext)) return true;
@@ -217,6 +220,8 @@ function cacheSet(store, key, mtime, size, value) {
 const UPLOADS_PREFIX = UPLOADS + path.sep;
 
 export function readUploadText(url) {
+  const held = heldUpload(url);
+  if (held) return held.text;
   try {
     const direct = path.join(UPLOADS, path.basename(url || ''));
     if (!direct.startsWith(UPLOADS_PREFIX)) return '';
@@ -241,6 +246,8 @@ export function uploadPreview(a) {
 }
 
 export function readImageDataUri(a) {
+  const held = heldUpload(a.url);
+  if (held) return `data:${imageMime(a) || 'image/png'};base64,${held.buffer.toString('base64')}`;
   try {
     const p = path.join(UPLOADS, path.basename(a.url || ''));
     if (!p.startsWith(UPLOADS_PREFIX)) return null;

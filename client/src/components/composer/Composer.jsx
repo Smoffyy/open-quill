@@ -7,6 +7,8 @@ import Tip from '../ui/Tip.jsx';
 import { api } from '../../lib/api.js';
 import { notify } from '../../lib/notify.js';
 import { useAttachments, NO_VISION } from '../../lib/attachments.js';
+import { blocksModel, isPriced, tightestLimit, useUsage } from '../../lib/usage.js';
+import { percentText, resetText } from '../usage/usagetext.js';
 import { useDictation } from '../../lib/dictation.js';
 import { captureScreenshot, screenshotSupported, isCaptureCancel } from '../../lib/screenshot.js';
 import { Plus, Mic, Wave, Up, Enter, Stop, FileText, Cube, Check, Globe, Box, X, Chevron, NewChatIcon, Sliders, Steer, Screenshot, Plug, SkillIcon, ImageIcon, Copy, Folder, ChevDown, Calendar, Ghost, Sparkles, Compact, Eye } from '../ui/icons.jsx';
@@ -54,7 +56,7 @@ const SAFETY_HOLD_MS = 700;
 
 export default function Composer({
   value, onChange, onSend, onStop, streaming, stopping = false, models, modelsReady = true,
-  currentId, onSelect, extended, onToggleExtended, autoFocus, placeholder, modelUp, focusKey, visionSupported, canUseUnavailable, advanced, budget, webSearch, webSearchAvailable, onToggleWebSearch, modelHasBg, bgInChat, onToggleBgInChat, project, onClearProject, onOpenProject, folder, onClearFolder, projects = [], onSetProject, onNewChat, onShortcuts,
+  currentId, onSelect, extended, onToggleExtended, autoFocus, placeholder, modelUp, focusKey, visionSupported, canUseUnavailable, advanced, onUsage, webSearch, webSearchAvailable, onToggleWebSearch, modelHasBg, bgInChat, onToggleBgInChat, project, onClearProject, onOpenProject, folder, onClearFolder, projects = [], onSetProject, onNewChat, onShortcuts,
   voiceMic = false, voiceCall = false, sttEngine = 'browser', onStartCall, callActive = false,
   safetyFlagged = false, safetyChecking = false, safetyVerbose = false, safetyReason = '',
   styles = [], styleId = 'normal', onSelectStyle, onSaveStyles,
@@ -65,6 +67,7 @@ export default function Composer({
   contextRing = null, thread = false, footer = null, draftId, panel = null, jump = null,
   incognito = false, onToggleIncognito = null, onShowSummary = null, onPromptLedger = null
 }) {
+  const uploadFiles = incognito ? api.holdFiles : api.uploadFiles;
   const composerPlaceholder = useThemeText('composer.placeholder', t('How can I help you today?'));
   const layout = useLayout();
   const [safetyShown, setSafetyShown] = useState(false);
@@ -244,7 +247,7 @@ export default function Composer({
       let attachments = [];
       if (files.length) {
         setUploading(true);
-        try { const r = await api.uploadFiles(files.map(f => f.file)); attachments = r.files || []; }
+        try { const r = await uploadFiles(files.map(f => f.file)); attachments = r.files || []; }
         catch (e) { setUploading(false); setUpErr(e?.message || t('Upload failed, the file may be too large.')); return; }
         setUploading(false);
         clearFiles();
@@ -257,7 +260,7 @@ export default function Composer({
     let attachments = [];
     if (files.length) {
       setUploading(true);
-      try { const r = await api.uploadFiles(files.map(f => f.file)); attachments = r.files || []; }
+      try { const r = await uploadFiles(files.map(f => f.file)); attachments = r.files || []; }
       catch (e) { setUploading(false); setUpErr(e?.message || t('Upload failed, the file may be too large.')); return; }
       setUploading(false);
     }
@@ -339,9 +342,10 @@ export default function Composer({
     return () => clearTimeout(id);
   }, [unavailable]);
   const hasImage = files.some(f => f.preview);
-  const budgetState = budget && budget.cap ? budget.state : 'none';
-  const budgetBlock = budgetState === 'over' && budget?.enforce;
-  const showBudgetBanner = budgetState === 'warn' || budgetState === 'over';
+  const usage = useUsage();
+  const budgetBlock = blocksModel(usage, activeModel);
+  const usageLimit = isPriced(activeModel) ? tightestLimit(usage) : null;
+  const showBudgetBanner = usageLimit?.state === 'warn' || usageLimit?.state === 'over';
   const otherBanner = showBudgetBanner || safetyFlagged || conversationEnded || removedModel || panel;
   const bannerNow = !!(unavailable || otherBanner || sunsetInfo);
   const sunsetOnly = !!sunsetInfo && !unavailable && !otherBanner;
@@ -362,7 +366,6 @@ export default function Composer({
   const canSend = (hasText || files.length > 0) && !uploading && !blockSend && !budgetBlock && !safetyFlagged && !safetyChecking && !conversationEnded;
   const [multiline, setMultiline] = useState(false);
   const cls = 'composer' + (multiline ? ' ml' : '') + (chipsBelow && activeTools.length > 0 ? ' has-chips' : '') + (hasImage ? ' glowing' : '') + ((unavailable || removedModel) ? ' unavailable' : '') + ((blockSend || budgetBlock) ? ' blocked' : '');
-  const fmtUsd = (n) => '$' + (Number(n || 0) > 0 && Number(n || 0) < 0.01 ? Number(n).toFixed(4) : Number(n || 0).toFixed(2));
 
   return (
     <div className={'composer-stack' + (backdrop.mounted ? ' has-banner' : '')}>
@@ -407,13 +410,13 @@ export default function Composer({
     </PopBanner>
     <PopBanner show={showBudgetBanner}>
       {showBudgetBanner && (
-        <div className={'unavail-banner budget-banner ' + budgetState}>
+        <div className={'unavail-banner budget-banner ' + usageLimit.state}>
           <div className="unavail-row">
             <span className="unavail-msg">
-              {budgetState === 'over'
-                ? <><strong>{t("Monthly budget reached.")}</strong> {t('{spent} of {cap} used.', { spent: fmtUsd(budget.spent), cap: fmtUsd(budget.cap) })}{budget.enforce ? ' ' + t('New messages are paused until next month.') : ''}</>
-                : <><strong>{t("Approaching your monthly budget.")}</strong> {t('{spent} of {cap} used.', { spent: fmtUsd(budget.spent), cap: fmtUsd(budget.cap) })}</>}
+              <strong>{usageLimit.state === 'over' ? t('Usage limit reached.') : t('{percent} of your usage limit used.', { percent: percentText(usageLimit) })}</strong>
+              {' '}{resetText(usage.resetsAt || usageLimit.resetsAt)}.{budgetBlock ? ' ' + t('Pick a free model to keep going.') : ''}
             </span>
+            {onUsage && <button type="button" className="unavail-learn" onClick={onUsage}>{t('View usage')}</button>}
           </div>
         </div>
       )}

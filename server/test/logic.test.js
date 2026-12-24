@@ -43,6 +43,8 @@ import { safeUrl } from '../lib/shared/safeurl.js';
 import { runQueued } from '../lib/core/queue.js';
 import { isText } from '../sandbox/ignore.js';
 import { openFence, seamFor, steerInstruction } from '../lib/context/steer.js';
+import { wrapInstruction, limitName } from '../lib/context/wrapup.js';
+import { resumeAfterLimit, LIMIT_RESUME_INSTRUCTION } from '../lib/context/resume.js';
 import { createLoopGuard } from '../tools/loopguard.js';
 import { stops, beginTurn, endTurn, onTurnFlush, flushTurns } from '../lib/ws/live.js';
 import { historyText } from '../lib/context/history.js';
@@ -3335,4 +3337,17 @@ test('the LRU map keeps the most recently used entries', async () => {
   m.set('a', 4);
   assert.deepEqual([...m.entries()], [['c', 3], ['a', 4]]);
   assert.equal(m.get('missing'), undefined);
+});
+
+test('usage: the wrap-up names the limit and the reset, and Continue carries on in a new paragraph', () => {
+  assert.equal(limitName({ kind: 'window', hours: 2.5 }), '2.5-hour usage limit');
+  assert.equal(limitName({ kind: 'month' }), 'monthly usage limit');
+  const said = wrapInstruction({ kind: 'month' }, 'Friday, January 1', true);
+  assert.match(said, /monthly usage limit, that it resets Friday, January 1/);
+  assert.match(said, /do not write a closing fence/);
+  assert.doesNotMatch(wrapInstruction({ kind: 'month' }, 'soon', false), /fence/);
+  const plan = resumeAfterLimit('Half an answer.\n\nYou have reached your limit.');
+  assert.equal(plan.mode, 'tools', 'nothing is stitched onto the goodbye');
+  assert.deepEqual(plan.messages.map(m => m.content), ['Half an answer.\n\nYou have reached your limit.', LIMIT_RESUME_INSTRUCTION]);
+  assert.equal(resumeAfterLimit('  '), null);
 });

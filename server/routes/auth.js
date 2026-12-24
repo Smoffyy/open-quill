@@ -17,7 +17,6 @@ import { announceWaiting } from '../lib/members/waiting.js';
 import { plainSnippet } from '../lib/context/history.js';
 import { purgeUserChats, purgeUser } from '../lib/chats/purge.js';
 import { resolveModelOrDefault } from '../lib/catalog/models.js';
-import { budgetStatus } from '../lib/members/budget.js';
 import { presetId } from '../lib/shared/presets.js';
 import { memoriesOf, changeMemory, setMemories } from '../lib/members/memory.js';
 import { killSessionSockets, closeUserSockets } from '../lib/ws/index.js';
@@ -372,8 +371,6 @@ export default function registerAuthRoutes(app) {
     if (others.length) logAudit(req, 'account.sessions_revoke', { type: 'user', id: req.user.id, meta: { count: others.length } });
     res.json({ ok: true, revoked: others.length });
   });
-
-  app.get('/api/me/budget', authMiddleware, (req, res) => res.json(budgetStatus(req.user)));
 
   app.post('/api/me/password', authAccount, async (req, res) => {
     const current = String(req.body?.current || '');

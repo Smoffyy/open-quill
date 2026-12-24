@@ -42,6 +42,14 @@ export const handlers = {
     if (m.job && typeof m.job.id === 'string') ctx.actions.evalJob?.(m.job);
   },
 
+  usage(m, ctx) {
+    ctx.actions.usage?.(m.status);
+  },
+
+  usage_changed(_m, ctx) {
+    ctx.actions.usageChanged?.();
+  },
+
   mcp_status(m, ctx) {
     if (typeof m.id === 'string') ctx.actions.mcpStatus?.({ id: m.id, status: String(m.status || ''), error: String(m.error || ''), toolCount: Number(m.toolCount) || 0 });
   },
@@ -285,6 +293,9 @@ export const handlers = {
     const rec = ctx.mirror.recFor(m.chatId);
     rec.done = true;
     rec.truncated = !!(m.truncated || m.stopped);
+    rec.activity = m.activity;
+    rec.limitHit = m.limitHit || null;
+    rec.context = m.context;
     ctx.mirror.syncBusy();
     ctx.actions.loadBudget();
     if (!m.stopped) ctx.actions.turnFinished?.(m.chatId, false);

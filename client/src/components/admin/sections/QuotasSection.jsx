@@ -1,5 +1,6 @@
 import { useAdmin } from '../store.jsx';
 import { Card, Rows, Row, ToggleRow, Fields, Field, Input, Seg, Select } from '../ui.jsx';
+import UsageCards from './UsageCards.jsx';
 import { t } from '../../../i18n.jsx';
 
 export default function QuotasSection() {
@@ -27,21 +28,7 @@ export default function QuotasSection() {
         </Fields>
       </Card>
 
-      <Card title={t('Spend caps')}
-        sub={t('Monthly ceilings derived from per-model pricing. A member-specific override in Members wins over these. Zero means no cap.')}>
-        <Fields cols={3}>
-          <Field label={t('Member cap ($/month)')}>{num('budgetUser', 0, { step: 'any' })}</Field>
-          <Field label={t('Admin cap ($/month)')}>{num('budgetAdmin', 0, { step: 'any' })}</Field>
-          <Field label={t('Warn at fraction')} hint={t('The banner appears once this share of the cap is spent.')}>
-            {num('budgetWarnFraction', 0.8, { min: '0.1', max: '0.99', step: '0.05' })}
-          </Field>
-        </Fields>
-        <Rows>
-          <ToggleRow label={t('Block sending at the cap')} on={!!settings.budgetEnforce}
-            onToggle={() => set('budgetEnforce', !settings.budgetEnforce)}
-            note={t('On, a member at or past their cap cannot send until the month rolls over. Off, the banner is advisory. Admins are never blocked either way.')} />
-        </Rows>
-      </Card>
+      <UsageCards settings={settings} set={set} num={num} models={catalog.models} />
 
       <Card title={t('Message limits')} sub={t('How many messages a member may send, new replies and edits included. Zero means no limit. Admins are never limited.')}>
         <Fields cols={2}>

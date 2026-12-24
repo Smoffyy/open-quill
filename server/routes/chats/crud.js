@@ -6,6 +6,7 @@ import * as sandbox from '../../sandbox.js';
 import { attachmentUrlsOf, purgeUnreferencedUploads } from '../../lib/files/uploads.js';
 import { stopTurn } from '../../lib/ws/index.js';
 import { cleanTags } from '../../lib/chats/chattags.js';
+import { cleanGenParams, cleanSystemOverride, cleanMcpOff } from '../../lib/chats/params.js';
 import { removeArtifacts } from '../../lib/files/artifacts.js';
 import { forgetChats } from '../../lib/evals/quality.js';
 import { levelOf, ownsUpload, forgetResource } from '../../lib/authz/acl.js';
@@ -53,18 +54,10 @@ export default function registerCrudRoutes(app) {
       if ('starred' in req.body) patch.starred = req.body.starred ? 1 : 0;
       if ('archived' in req.body) patch.archived = req.body.archived ? 1 : 0;
       if ('tags' in req.body) patch.tags = cleanTags(req.body.tags);
-      if (can(req.user, 'chats.advanced') && 'genParams' in req.body) {
-        const g = req.body.genParams && typeof req.body.genParams === 'object' ? req.body.genParams : {};
-        const out = {};
-        for (const k of ['temperature', 'top_p', 'top_k', 'min_p', 'max_tokens', 'frequency_penalty', 'presence_penalty', 'repeat_penalty']) {
-          const n = Number(g[k]);
-          if (g[k] !== '' && g[k] != null && Number.isFinite(n)) out[k] = n;
-        }
-        patch.gen_params = Object.keys(out).length ? out : null;
-      }
-      if (can(req.user, 'chats.advanced') && 'systemOverride' in req.body) patch.system_override = String(req.body.systemOverride || '').slice(0, 24000);
+      if (can(req.user, 'chats.advanced') && 'genParams' in req.body) patch.gen_params = cleanGenParams(req.body.genParams);
+      if (can(req.user, 'chats.advanced') && 'systemOverride' in req.body) patch.system_override = cleanSystemOverride(req.body.systemOverride);
       if ('instructions' in req.body) patch.instructions = String(req.body.instructions || '').slice(0, 8000);
-      if ('mcpOff' in req.body) patch.mcp_off = (Array.isArray(req.body.mcpOff) ? req.body.mcpOff : []).filter(id => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)).slice(0, 100);
+      if ('mcpOff' in req.body) patch.mcp_off = cleanMcpOff(req.body.mcpOff);
       if ('projectId' in req.body && c.mode !== 'code') {
         const pid = req.body.projectId;
         if (pid === null || pid === '') patch.project_id = null;

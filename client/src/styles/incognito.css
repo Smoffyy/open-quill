@@ -1,14 +1,8 @@
-.incognito-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 18px; position: relative; z-index: 30;
-
+.home-topbar { position: absolute; top: 14px; left: 20px; z-index: 20; display: flex; align-items: center; gap: 12px; min-height: 34px; }
+.incognito-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.incognito-title svg { width: 18px; height: 18px; flex-shrink: 0; }
+.topbar .incognito-title { margin-left: 8px; }
+.incognito-note {
+  position: absolute; top: 18px; left: 0; right: 0; padding: 0 12px;
+  font-size: 13px; color: var(--text-faint); text-align: center; text-wrap: balance;
 }
-.incog-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.incognito-title { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 600; color: #ece8e2; }
-.incognito-close {
-  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
-  color: #b9b4ac; font-size: 15px; transition: background var(--fx-t, .15s) ease, color var(--fx-t, .15s) ease;
-}
-.incognito-close:hover { background: #ffffff14; color: #fff; }
-.incognito-close:disabled { opacity: .4; pointer-events: none; }
-.incognito-note { margin-top: 16px; font-size: 13px; color: #9b958c; text-align: center; }

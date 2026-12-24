@@ -57,7 +57,7 @@ export default function CodeComposer({
   access = null,
   value, onChange, onSend, onStop, streaming, stopping, ended, empty, placeholder, autoFocus, focusKey, panel,
   models, modelsReady = true, currentId, onSelect, kwargValues, onSetKwarg, reasoningEffort, extended, onToggleExtended, advanced, canUseUnavailable, showRouters,
-  plan, onPlan, chatId, revision, liveTokens, voiceMic, sttEngine, draftId, attachCombo = ''
+  plan, onPlan, chatId, revision, liveTokens, onUsage, voiceMic, sttEngine, draftId, attachCombo = ''
 }) {
   const layout = useLayout();
   const taRef = useRef(null);
@@ -240,7 +240,7 @@ export default function CodeComposer({
                   <MenuItem checked={plan} kbd="2" desc={t('Explores and writes a plan before making changes')} onClick={() => pickMode(1)}>{t('Plan')}</MenuItem>
                 </CodeMenu>
               </div>
-              <ContextRing chatId={chatId} modelId={currentId} revision={revision} streaming={streaming} live={liveTokens} className="chat-ring" />
+              <ContextRing chatId={chatId} modelId={currentId} revision={revision} streaming={streaming} live={liveTokens} onUsage={onUsage} className="chat-ring" />
             </div>
             {voiceMic && (
               <Tip label={dictating ? t('Stop dictation') : transcribing ? t('Transcribing…') : t('Dictate')}>

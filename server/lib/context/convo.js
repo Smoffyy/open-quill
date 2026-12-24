@@ -1,4 +1,5 @@
 import { db, getSetting } from '../../db.js';
+import { recordUsage } from '../members/budget.js';
 import { roleOf } from '../authz/effective.js';
 import { roleName } from '../authz/roles.js';
 import { memberContext, languageName } from '../prompt/memberctx.js';
@@ -41,6 +42,11 @@ export function historyRows(chat, model) {
 
 export function chatHistory(chat, model, skipId = null) {
   return historyRows(chat, model).filter(r => !r.summarized && r.id !== skipId).map(r => r.msg);
+}
+
+export function messageHistory(rows, model) {
+  const replay = !!replayField(model);
+  return rows.map(m => historyMessage(m, model, replay));
 }
 
 export const CUT_NOTE = '[This reply was cut off here before it was finished.]';
@@ -105,17 +111,17 @@ const IMAGE_DETAIL_TOKENS = 1024;
 const MAX_SUMMARY_IMAGES = 24;
 const DESCRIBE_IMAGE = 'You describe an image in full detail so the description can stand in for the image later, in a text-only conversation. Cover what it shows, its layout and composition, every piece of visible text quoted exactly, all numbers, labels and colours, and anything else someone might ask about. Plain prose, no preamble.';
 
-async function describeImage(model, a) {
+async function describeImage(model, a, onUsage) {
   if (!model || !model.has_vision) return '';
   const uri = readImageDataUri(a);
   if (!uri) return '';
   return oneShotAnswer(model, [
     { role: 'system', content: DESCRIBE_IMAGE },
     { role: 'user', content: [{ type: 'text', text: `Describe the attached image "${a.name || 'image'}".` }, { type: 'image_url', image_url: { url: uri } }] }
-  ], { maxTokens: IMAGE_DETAIL_TOKENS });
+  ], { maxTokens: IMAGE_DETAIL_TOKENS, onUsage });
 }
 
-async function enrichForSummary(model, rows) {
+async function enrichForSummary(model, rows, onUsage) {
   const out = [];
   for (const m of rows) {
     let text = m.content || '';
@@ -128,7 +134,7 @@ async function enrichForSummary(model, rows) {
       const name = a.name || 'image';
       let detail = typeof a.image_detail === 'string' ? a.image_detail : '';
       if (!detail) {
-        detail = await describeImage(model, a);
+        detail = await describeImage(model, a, onUsage);
         if (detail) { a.image_detail = detail; changed = true; }
       }
       if (detail) images.push({ url: a.url, name, detail });
@@ -213,7 +219,8 @@ export async function foldStep(notify, chat, model) {
   const { ctx } = await contextBudget(model);
   const cap = ctx > 0 ? summaryCap(ctx) : 0;
   const prior = fresh.summary || '';
-  const enriched = await enrichForSummary(model, batch.filter(m => !m.pinned));
+  const onUsage = (usage) => recordUsage(fresh.user_id, model, usage);
+  const enriched = await enrichForSummary(model, batch.filter(m => !m.pinned), onUsage);
   let next = 0;
   const entries = batch.map(row => ({ row, msg: row.pinned ? null : enriched[next++] }));
   const exact = canCount(model) && ctx > 0;
@@ -223,7 +230,7 @@ export async function foldStep(notify, chat, model) {
   let summary = '';
   while (take > 0) {
     const msgs = entries.slice(0, take).filter(e => e.msg).map(e => e.msg);
-    summary = msgs.length ? await summarizeConversation(model, prior, msgs, { maxTokens: cap }) : prior;
+    summary = msgs.length ? await summarizeConversation(model, prior, msgs, { maxTokens: cap, onUsage }) : prior;
     if (summary || exact) break;
     take = Math.floor(take / 2);
   }

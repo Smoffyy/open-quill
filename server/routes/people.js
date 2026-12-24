@@ -2,7 +2,7 @@ import { db, tx, uid, now, setSetting } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { logAudit } from '../lib/audit/audit.js';
 import { purgeUser } from '../lib/chats/purge.js';
-import { monthStartMs } from '../lib/members/budget.js';
+import { monthUsedByUser } from '../lib/members/budget.js';
 import { requirePermission, requireAnyPermission, requireOwner } from '../lib/authz/middleware.js';
 import { roleOf, isOwner, explain, ACTIVE, DISABLED } from '../lib/authz/effective.js';
 import { canActOn, canAssign, isLastOwner } from '../lib/authz/rules.js';
@@ -11,7 +11,7 @@ import { commandPolicy } from '../lib/authz/commands.js';
 import { roleList, roleExists, isBuiltinRole, CUSTOM_MIN_RANK, CUSTOM_MAX_RANK, PENDING, OWNER, USER } from '../lib/authz/roles.js';
 import { PERMISSIONS, MEMBER, cleanPermissions } from '../lib/authz/permissions.js';
 import { setStatus, endActivity, accountChanged } from '../lib/authz/accounts.js';
-import { broadcastAll } from '../lib/ws/index.js';
+import { broadcastAll, broadcastToUser } from '../lib/ws/index.js';
 import { hasTotp, removeFactors } from '../lib/identity/mfa.js';
 
 const OUTRANKED = 'You can only manage accounts below your own role.';
@@ -84,7 +84,7 @@ export default function registerPeopleRoutes(app) {
     const all = db.users.all();
     const hits = all.filter(u => matches(u, f))
       .sort((a, b) => (roleOf(b) === PENDING) - (roleOf(a) === PENDING) || (a.created_at || 0) - (b.created_at || 0));
-    const spend = db.usage.spendSinceByUser(monthStartMs());
+    const spend = monthUsedByUser();
     const seen = db.sessions.lastSeenByUser();
     const roles = roleList().map(r => r.id);
     res.json({
@@ -164,6 +164,7 @@ export default function registerPeopleRoutes(app) {
     const patch = (v === null || v === '' || v === undefined) ? { budget: null } : { budget: Math.max(0, Number(v) || 0) };
     db.users.update(u.id, patch);
     logAudit(req, 'user.budget', { type: 'user', id: u.id, meta: { budget: patch.budget } });
+    broadcastToUser(u.id, { type: 'usage_changed' });
     res.json({ ok: true, budget: patch.budget });
   });
 

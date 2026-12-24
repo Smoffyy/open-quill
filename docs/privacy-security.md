@@ -5,10 +5,12 @@
 Press the ghost button at the top right, `Alt+I`, or start one from the command palette. While an incognito chat is open:
 
 - Nothing is saved to your history. Leaving it ends it for good.
-- Web search and voice calls are unavailable.
+- It works like any other chat, with the same tools, voice calls and attachments. Attachments are held in the server's memory only and never written to disk.
+- What would save something is off: artifacts, saving memories, branching, pinning and ratings.
 - Nothing you type is stored as a draft.
+- Web searches, connectors and your model provider still receive what you send them.
 
-Leave with the close button on the incognito bar, or by opening or starting a normal chat.
+An outline around the window shows that incognito is on. Leave with the ghost button at the top right, `Alt+I`, or by opening or starting a normal chat.
 
 ## Two-factor authentication
 

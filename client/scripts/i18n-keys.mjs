@@ -19,7 +19,6 @@ const EXTRA_KEYS = [
   'Write a Python function that checks whether a string is a palindrome.',
   'How far away is the sun from Earth?',
   'Give me practical advice for a life problem.',
-  'Greetings, whoever you are', 'No names, no traces', 'This one stays between us', 'Off the record',
   'How can I help you?', 'Assistants can make mistakes, double-check responses.',
   'Advanced', 'Tools', 'Effort', 'Context', 'Icons', 'Sandbox', 'Grouped', 'Vision', 'Reasoning', 'Appearance',
   'Low', 'Fair', 'Medium', 'High', 'Highest', 'Slow', 'Steady', 'Fast', 'Fastest',

@@ -11,7 +11,6 @@ export const LAYOUTS = Object.freeze({
     reasoning: 'rolling',
     instantReveal: false,
     keepQuickPromptSpace: false,
-    incognitoWording: 'incognito',
     cursor: Object.freeze({ on: false, style: 'block' })
   }),
   pill: Object.freeze({
@@ -24,7 +23,6 @@ export const LAYOUTS = Object.freeze({
     reasoning: 'card',
     instantReveal: true,
     keepQuickPromptSpace: true,
-    incognitoWording: 'temporary',
     cursor: Object.freeze({ on: true, style: 'circle' })
   })
 });

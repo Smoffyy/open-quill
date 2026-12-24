@@ -1486,6 +1486,52 @@ test('a Claude model runs a full chat turn with thinking and a tool round trip',
   }
 });
 
+test('an incognito turn has tools and attachments like any chat, and saves nothing', async () => {
+  const { mockAnthropic } = await import('./mockapis.js');
+  const mock = await mockAnthropic({
+    key: 'sk-ant-incog',
+    models: [{ id: 'claude-opus-5-5', max_input_tokens: 1000000, max_tokens: 128000 }],
+    respond: (body) => {
+      if (!body.stream) return { text: 'A title' };
+      const results = body.messages.flatMap(m => (Array.isArray(m.content) ? m.content : [])).filter(b => b.type === 'tool_result');
+      if (!results.length) return { text: 'Let me check.', tools: [{ id: 'toolu_incog', name: 'calculator', input: { expression: '17*23' } }] };
+      return { text: 'The product is 391.' };
+    }
+  });
+  try {
+    const provider_id = await connection('anthropic', mock.url, 'sk-ant-incog');
+    const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'Claude', internal_name: 'claude-opus-5-5', provider_id, calculator_allowed: true, memory_allowed: true } })).json.id;
+    const boundary = 'oqheld' + Date.now();
+    const raw = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="secret.txt"\r\nContent-Type: text/plain\r\n\r\nthe code word is heron\r\n--${boundary}--\r\n`);
+    const up = await browser('POST', '/api/held', { raw, headers: { 'Content-Type': 'multipart/form-data; boundary=' + boundary } });
+    assert.equal(up.status, 200);
+    const [file] = up.json.files;
+    assert.match(file.url, /^\/api\/held\//);
+    assert.equal((await request('GET', file.url)).status, 401, 'a held file needs a session');
+    assert.equal((await browser('GET', '/api/uploads/' + file.url.split('/').pop() + '/text')).json.text, 'the code word is heron');
+
+    const before = (await browser('GET', '/api/chats')).json.length;
+    const frames = await chatTurn({ type: 'incognito', chatId: 'incognito', modelId: model, messages: [{ role: 'user', content: 'What is 17*23?', attachments: [file] }] });
+    assert.equal(frames.find(f => f.type === 'error'), undefined, JSON.stringify(frames.find(f => f.type === 'error')));
+    assert.ok(frames.filter(f => f.type !== 'usage').every(f => f.chatId === 'incognito'), 'every frame is addressed to the incognito chat');
+    assert.ok(frames.some(f => f.type === 'tool_exec'), 'tools run');
+    const done = frames.at(-1);
+    assert.match(done.messageId, /^inc-/);
+    assert.ok(done.context.used > 0, 'the context ring has a number to show');
+    const first = mock.requests.filter(r => r.body.stream)[0];
+    assert.deepEqual(first.body.tools.map(t => t.name), ['calculator'], 'tools that would save something are not offered');
+    assert.match(JSON.stringify(first.body.messages), /the code word is heron/);
+    assert.equal((await browser('GET', '/api/chats')).json.length, before, 'no chat is created');
+
+    assert.equal((await browser('DELETE', '/api/held', { body: { urls: [file.url] } })).status, 200);
+    assert.equal((await browser('GET', file.url)).status, 404, 'leaving incognito forgets the file');
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
+    await browser('DELETE', `/api/admin/providers/${provider_id}`);
+  } finally {
+    await mock.close();
+  }
+});
+
 test('a project chat reads its knowledge, keeps notes and writes an artifact that can be saved back', async () => {
   const { mockAnthropic } = await import('./mockapis.js');
   const steps = [
@@ -2815,5 +2861,104 @@ test('an admin makes a backup while the server runs, and members cannot see them
   } finally {
     await browser('PUT', '/api/admin/backups', { body: { daily: true, keep: 7 } });
     await browser('DELETE', '/api/admin/users/' + plain.id);
+  }
+});
+
+test('a reply that runs out of usage is wrapped up, and limits reset, stretch and fall back as the admin set them', async () => {
+  const { mockOpenAi } = await import('./mockapis.js');
+  const lastOf = (body) => String(body.messages.at(-1).content);
+  const mock = await mockOpenAi({ key: 'k', respond: (body) => {
+    if (!body.stream) return { text: '{"title": "Limits"}' };
+    if (/usage limit, so this reply has to end now/.test(lastOf(body))) return { text: 'You have reached your limit.', usage: { prompt_tokens: 30, completion_tokens: 20 } };
+    if (body.max_tokens) return { text: 'A long answer that is cut', finish: 'length', usage: { prompt_tokens: 30, completion_tokens: body.max_tokens } };
+    return { text: 'A free answer.' };
+  } });
+  const publish = async (values) => {
+    assert.equal((await browser('PATCH', '/api/admin/settings', { body: values })).status, 200);
+    assert.equal((await browser('POST', '/api/admin/changes/publish', { body: {} })).status, 200);
+  };
+  const eve = await joinAs('eve.usage@example.com');
+  const status = async () => (await as(eve)('GET', '/api/me/budget')).json;
+  const near = (got, want, note) => assert.ok(Math.abs(got - want) < 1e-9, `${note}: ${got} is not ${want}`);
+  try {
+    const provider_id = await connection('vllm', mock.url, 'k');
+    const add = async (name, extra) => (await browser('POST', '/api/admin/models', { body: { display_name: name, internal_name: name, provider_id, artifacts_allowed: false, ...extra } })).json.id;
+    const paid = await add('paid', {});
+    await browser('PATCH', '/api/admin/models', { body: { rows: [{ id: paid, cost_in: 0, cost_out: 50 }] } });
+    const free = await add('free', {});
+    await publish({ budgetUser: 0.1, budgetAdmin: 0.0001, budgetEnforce: true, usageWindowUser: 0.04, usageWindowHours: 5, usageFallbackModel: free, autoTitleEnabled: false });
+    const chatId = (await as(eve)('POST', '/api/chats', { body: {} })).json.id;
+    const say = (frame, modelId = paid) => chatTurn({ chatId, modelId, ...frame }, { session: eve.cookie });
+    const errorIn = (frames) => frames.find(m => m.type === 'error')?.error;
+    const streams = () => mock.requests.filter(r => r.body.stream).map(r => r.body);
+
+    assert.equal((await status()).window.startsAt, null, 'the window waits for the first message');
+    const cut = await say({ type: 'chat', content: 'write a lot' });
+    assert.equal(errorIn(cut), undefined);
+    assert.equal(streams()[0].max_tokens, 400, 'a reply can only spend what is left, less the wrap-up');
+    assert.match(lastOf(streams()[1]), /5-hour usage limit/);
+    assert.match(lastOf(streams()[1]), /resets \w+day, /, 'the model can say when it resets');
+    assert.equal(streams().length, 2);
+    assert.equal(cut.at(-1).limitHit.kind, 'window');
+    const live = cut.filter(f => f.type === 'usage');
+    assert.ok(live.length >= 2 && live[0].status.window.used > 0, 'usage moves while the reply is written');
+    const saved = lastAssistant((await as(eve)('GET', '/api/chats/' + chatId)).json);
+    assert.match(saved.content, /^A long answer that is cut\n\nYou have reached your limit\.$/);
+    assert.equal(saved.limitHit.kind, 'window');
+
+    const spent = await status();
+    near(spent.window.used, 0.021, 'window');
+    near(spent.month.used, 0.021, 'month');
+    assert.deepEqual([spent.state, spent.window.state, spent.month.state, spent.fallback], ['over', 'over', 'ok', free]);
+    assert.equal(spent.resetsAt, spent.window.startsAt + 5 * 3600000);
+    assert.match(errorIn(await say({ type: 'chat', content: 'more' })), /reached your usage limit/);
+    assert.equal(streams().length, 2, 'a refused message never reaches the model');
+
+    const messageId = saved.id;
+    assert.equal(errorIn(await say({ type: 'continue', messageId }, free)), undefined);
+    assert.match(lastOf(streams().at(-1)), /pressed Continue/);
+    const carried = lastAssistant((await as(eve)('GET', '/api/chats/' + chatId)).json);
+    assert.match(carried.content, /reached your limit\.\n\nA free answer\.$/);
+    assert.equal(carried.limitHit, null, 'a finished reply no longer shows the limit');
+    near((await status()).window.used, 0.021, 'a free model costs nothing');
+
+    assert.equal((await as(eve)('POST', '/api/me/usage-reset', { body: {} })).status, 409);
+    assert.equal((await as(eve)('POST', '/api/admin/usage-reset', { body: {} })).status, 403);
+    assert.equal((await as(eve)('PUT', '/api/admin/usage-gift', { body: { expiresAt: Date.now() + 60000 } })).status, 403);
+    assert.equal((await browser('PUT', '/api/admin/usage-gift', { body: { expiresAt: Date.now() - 1000 } })).status, 400);
+    assert.equal((await browser('PUT', '/api/admin/usage-gift', { body: { expiresAt: Date.now() + 3600000 } })).status, 200);
+    assert.ok((await status()).gift.expiresAt > Date.now());
+    const claimed = (await as(eve)('POST', '/api/me/usage-reset', { body: {} })).json;
+    assert.deepEqual([claimed.window.used, claimed.month.used, claimed.state, claimed.gift], [0, 0, 'ok', null]);
+    assert.equal((await as(eve)('POST', '/api/me/usage-reset', { body: {} })).status, 409, 'a gift works once');
+    assert.ok((await as(eve)('GET', '/api/me/usage')).json.totals.cost > 0.02, 'a reset keeps the history');
+
+    await publish({ usageBoostFactor: 2, usageBoostTitle: 'Holiday', usageBoostCovers: 'window', usageBoostEndsAt: Date.now() + 3600000 });
+    await say({ type: 'chat', content: 'again' });
+    assert.equal(streams().at(-2).max_tokens, 1200, 'twice the usage while the multiplier is on');
+    const stretched = await status();
+    assert.deepEqual([stretched.window.factor, stretched.month.factor, stretched.boost.title], [2, 1, 'Holiday']);
+    near(stretched.window.used, 0.0305, 'the window counts half');
+    near(stretched.month.used, 0.061, 'the month was not covered');
+    near(stretched.boost.saved, 0.0305, 'what the multiplier saved');
+
+    const listed = (await browser('GET', '/api/admin/users?q=eve.usage')).json.users[0];
+    near(listed.monthSpend, 0.061, 'the member list agrees');
+    assert.equal((await browser('POST', '/api/admin/usage-reset', { body: {} })).status, 200);
+    const fresh = await status();
+    assert.deepEqual([fresh.window.used, fresh.month.used, fresh.window.startsAt], [0, 0, null]);
+
+    await publish({ usageBoostFactor: 1, autoTitleEnabled: true });
+    const ownChat = (await browser('POST', '/api/chats', { body: {} })).json.id;
+    for (let i = 0; i < 2; i++) assert.equal(errorIn(await chatTurn({ type: 'chat', chatId: ownChat, modelId: free, content: 'hi' })), undefined);
+    await browser('PATCH', '/api/admin/models', { body: { rows: [{ id: paid, max_tokens: 100 }] } });
+    for (let i = 0; i < 2; i++) assert.equal(errorIn(await chatTurn({ type: 'chat', chatId: ownChat, modelId: paid, content: 'hi' })), undefined, 'an admin past a cap is never blocked');
+    const own = (await browser('GET', '/api/me/budget')).json;
+    assert.deepEqual([own.enforce, own.month.state], [false, 'over']);
+  } finally {
+    await publish({ budgetUser: 0, budgetAdmin: 0, budgetEnforce: false, usageWindowUser: 0, usageFallbackModel: '', usageBoostFactor: 1, usageBoostTitle: '', usageBoostEndsAt: 0, usageBoostCovers: 'both' });
+    await browser('DELETE', '/api/admin/usage-gift');
+    await browser('DELETE', '/api/admin/users/' + eve.id);
+    await mock.close();
   }
 });

@@ -3,6 +3,7 @@ import Markdown, { ReasonSegs, FileRefs } from '../chat/Markdown.jsx';
 import ReasoningBlock from '../chat/ReasoningBlock.jsx';
 import Weave, { ModelMark } from '../ui/Weave.jsx';
 import { useStatusLabel } from '../../lib/status.js';
+import LimitNote from '../usage/LimitNote.jsx';
 import { Chevron, Copy, Check, Retry, FileText, CodeTag } from '../ui/icons.jsx';
 import { copyText } from '../../lib/clipboard.js';
 import { highlight } from '../../lib/hljs.js';
@@ -342,6 +343,7 @@ const AssistantTurn = React.memo(function AssistantTurn({ msg, streaming, liveCa
         </div>
       )}
       {changes.length > 0 && <ChangesCard changes={changes} undone={!!msg.filesUndone} onOpenFile={onOpenFile} onUndo={onUndo && reversible(parts, changes) ? () => onUndo(msg.id, changes) : null} />}
+      {!streaming && msg.limitHit && <LimitNote hit={msg.limitHit} />}
       {!streaming && msg.content && <TurnActions msg={msg} onRetry={onRetry} onContinue={onContinue} />}
     </div>
   );

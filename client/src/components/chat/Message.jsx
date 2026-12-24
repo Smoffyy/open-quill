@@ -8,6 +8,7 @@ import BranchCompare from './BranchCompare.jsx';
 import ToolCard from './ToolCard.jsx';
 import { ModelMark } from '../ui/Weave.jsx';
 import Tip from '../ui/Tip.jsx';
+import LimitNote from '../usage/LimitNote.jsx';
 import { Copy, Check, ThumbUp, ThumbDown, Retry, FileText, Pencil, Fork, Pin, Trash, Chevron, Columns, Steer, Speaker, SpeakerOff } from '../ui/icons.jsx';
 import { api } from '../../lib/api.js';
 import { extLabel } from '../../lib/files.js';
@@ -338,13 +339,12 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
   );
   const statusInfo = useStatusLabel(status, statusDelay);
 
-  const incognito = String(msg.id).startsWith('inc-');
   const menuItems = [
-    msg.role !== 'user' && onEditAssistant && !incognito && { label: t('Edit'), icon: <Pencil style={{ width: 15 }} />, run: startEdit },
+    msg.role !== 'user' && onEditAssistant && { label: t('Edit'), icon: <Pencil style={{ width: 15 }} />, run: startEdit },
     msg.branchCount > 1 && chatId && { label: t('Compare versions'), icon: <Columns style={{ width: 15 }} />, run: () => setCompare(true) },
     onFork && { label: t('Branch'), icon: <Fork style={{ width: 15 }} />, run: () => onFork(msg.id) },
     onTogglePin && { label: msg.pinned ? t('Unpin') : t('Pin'), icon: <Pin style={{ width: 15 }} />, on: !!msg.pinned, run: () => onTogglePin(msg.id, !msg.pinned) },
-    onDelete && chatId && (msg.role === 'user' || !incognito) && { label: t('Delete'), icon: <Trash style={{ width: 15 }} />, danger: true, run: () => onDelete(msg.id) }
+    onDelete && chatId && { label: t('Delete'), icon: <Trash style={{ width: 15 }} />, danger: true, run: () => onDelete(msg.id) }
   ].filter(Boolean);
   const [menu, setMenu] = useState(null);
   const closeMenu = React.useCallback(() => setMenu(null), []);
@@ -451,6 +451,7 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
           <button className="action-btn" onClick={doCopy} data-tip={t("Copy what's written so far")} aria-label={t("Copy what's written so far")}>{copied ? <Check /> : <Copy />}</button>
         </div>
       )}
+      {!streaming && msg.limitHit && <LimitNote hit={msg.limitHit} />}
       {!streaming && (msg.content || msg.truncated) && !editing && (
         <div className={'actions' + (finished ? ' fade-in' : '')}>
           <button className="action-btn" onClick={doCopy} data-tip={t("Copy")} aria-label={copied ? t("Copied") : t("Copy")}>{copied ? <Check /> : <Copy />}</button>

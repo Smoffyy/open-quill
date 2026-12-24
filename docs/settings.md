@@ -107,7 +107,9 @@ Memory works only with models an admin has given the memory tool.
 
 ## Usage
 
-Your token counts and estimated cost, broken down by model, for the last 7, 30 or 90 days, or all time.
+Your limits at the top, when you have any: how much you have used, what is left and when each one resets. [Usage limits](usage-limits.md) explains them.
+
+**History** shows your token counts and estimated cost, broken down by model, for the last 7, 30 or 90 days, or all time.
 
 Cost is estimated from prices an admin set. Models marked **no price** are local or free.
 

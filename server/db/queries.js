@@ -70,9 +70,16 @@ export function createCollections(sdb) {
   usageCol.since = since => usageSinceStmt.all(since || 0).map(r => JSON.parse(r.data));
   const usageNameStmt = sdb.prepare("SELECT json_extract(data,'$.model_name') AS name FROM usage WHERE model_id=? AND json_extract(data,'$.model_name') NOT IN ('', 'null') LIMIT 1");
   usageCol.nameForModel = modelId => { const r = usageNameStmt.get(modelId); return (r && r.name) || ''; };
-  const usageSpendStmt = sdb.prepare("SELECT COALESCE(SUM(json_extract(data,'$.cost')), 0) AS cost FROM usage WHERE user_id=? AND created_at >= ?");
-  usageCol.spendSince = (userId, since) => { try { return Number(usageSpendStmt.get(userId, since)?.cost) || 0; } catch { return 0; } };
-  const usageSpendAllStmt = sdb.prepare("SELECT user_id, COALESCE(SUM(json_extract(data,'$.cost')), 0) AS cost FROM usage WHERE created_at >= ? GROUP BY user_id");
+  const countedAs = (field) => `COALESCE(SUM(COALESCE(json_extract(data,'$.${field}'), json_extract(data,'$.cost'))), 0)`;
+  const usageCountedStmt = sdb.prepare(`
+    SELECT COALESCE(SUM(json_extract(data,'$.cost')), 0) AS cost, ${countedAs('count_month')} AS month, ${countedAs('count_window')} AS window
+    FROM usage WHERE user_id=? AND created_at >= ?`);
+  usageCol.countedSince = (userId, since) => {
+    const r = usageCountedStmt.get(userId, since);
+    return { cost: Number(r.cost) || 0, month: Number(r.month) || 0, window: Number(r.window) || 0 };
+  };
+  const usageCountedAllStmt = sdb.prepare(`SELECT user_id, ${countedAs('count_month')} AS month FROM usage WHERE created_at >= ? GROUP BY user_id`);
+  usageCol.countedByUser = (since) => new Map(usageCountedAllStmt.all(since).map(r => [r.user_id, Number(r.month) || 0]));
   const USAGE_SUMS = `
     COUNT(*) AS count,
     COALESCE(SUM(json_extract(data,'$.prompt')), 0) AS prompt,
@@ -102,11 +109,6 @@ export function createCollections(sdb) {
       byModel: usageByModelAggStmt.all(from).map(r => ({ modelId: r.model_id || 'unknown', name: r.model_name || '', count: num(r.count), prompt: num(r.prompt), completion: num(r.completion), cost: num(r.cost) })),
       byDay: usageByDayAggStmt.all(from).map(r => ({ day: r.day, prompt: num(r.prompt), completion: num(r.completion), cost: num(r.cost) }))
     };
-  };
-  usageCol.spendSinceByUser = (since) => {
-    const out = new Map();
-    try { for (const r of usageSpendAllStmt.all(since)) out.set(r.user_id, Number(r.cost) || 0); } catch (e) { console.error('[db] could not total spend', e.message); }
-    return out;
   };
 
   const sessionsCol = collection('sessions');

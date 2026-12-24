@@ -5,14 +5,14 @@ import { runTool, resolveCall, unknownTool, changesFiles } from '../../tools/dis
 import { cleanCall, cutOffError } from '../../tools/calls.js';
 import { resultPayload, formatToolResult } from '../../sandbox/results.js';
 import { MAX_SILENT_RETRIES, SILENT_INSTRUCTION } from '../context/continuation.js';
-import { resumeTurn, createStitcher, isPrefillRefusal, fileStep, fileRest, joinFile, STOPPED_FILE, STOPPED_CALL } from '../context/resume.js';
+import { resumeTurn, resumeAfterLimit, createStitcher, isPrefillRefusal, fileStep, fileRest, joinFile, STOPPED_FILE, STOPPED_CALL } from '../context/resume.js';
 import * as sandbox from '../../sandbox.js';
 import * as referenceFiles from '../files/referencefiles.js';
 import * as mcp from '../mcp/index.js';
 import * as projectfiles from '../projects/projectfiles.js';
 import { stripToolSyntax } from '../context/history.js';
 import { encodeRecord, thinkMark, afterLastThinkMark } from '../context/records.js';
-import { chatHistory, foldStep, foldHistory, trimInTurn } from '../context/convo.js';
+import { chatHistory, messageHistory, foldStep, foldHistory, trimInTurn } from '../context/convo.js';
 import { isContextOverflowError, parseOverflow, learnImageCost, imageTokenCost, countImages } from '../catalog/llamacpp.js';
 import { contextBudget, fitToWindow, noteRealCtx, shrinkByRatio, shedBulk, canCount, countExact } from '../context/ctxwindow.js';
 import { noteToolCall, classifyToolError } from '../audit/toolstats.js';
@@ -22,9 +22,11 @@ import { createLoopGuard, STUCK_NOTES, REPEAT_NOTE } from '../../tools/loopguard
 import { toolState, systemPrompt, toolsFor } from '../prompt/systemprompt.js';
 import { resolveProvider, isLocalType } from '../catalog/providers.js';
 import * as quality from '../evals/quality.js';
-import { recordUsage } from '../members/budget.js';
+import { recordUsage, usageGuard, budgetStatus, modelWithinLimit } from '../members/budget.js';
+import { WRAP_TOKENS, MIN_OUTPUT_ROOM, wrapInstruction, resetTime } from '../context/wrapup.js';
+import { broadcastToUser } from './broadcast.js';
 import { ensureChatSidecars } from '../files/uploads.js';
-import { forceAnswer, answerNudge, REASONING_CUT_NOTE } from '../context/forceanswer.js';
+import { forceAnswer, answerNudge, REASONING_CUT_NOTE, REASONING_SPENT_NOTE } from '../context/forceanswer.js';
 import { listArtifacts } from '../files/artifacts.js';
 import * as live from './live.js';
 
@@ -97,26 +99,30 @@ function createToolPreview(send, hideTools) {
   };
 }
 
-export async function runCompletion({ chat, model, extended = false, sandboxOn = false, sandboxCap = 0, webSearchOn = false, callMode = false, styleText = '', client = null, resume = null, plan = false, interactive = false }) {
-  const send = (type, fields) => live.sendLive(chat.user_id, { type, chatId: chat.id, ...fields });
+export async function runCompletion({ chat, model, extended = false, sandboxOn = false, sandboxCap = 0, webSearchOn = false, callMode = false, styleText = '', client = null, resume = null, plan = false, interactive = false, ephemeral = null }) {
+  const send = ephemeral
+    ? (type, fields) => ephemeral.send({ type, ...fields })
+    : (type, fields) => live.sendLive(chat.user_id, { type, chatId: chat.id, ...fields });
+  const past = (skipId) => (ephemeral ? messageHistory(ephemeral.rows, model) : chatHistory(chat, model, skipId));
+  const countTool = (tool, ok, error) => noteToolCall(model, tool, ok, ephemeral ? '' : error);
   const stopSignal = live.stopSignal(chat.id);
   const stopRequested = () => live.stops.has(chat.id);
   const startRow = db.chats.byId(chat.id) || chat;
   if (startRow.gen_params && typeof startRow.gen_params === 'object') model = { ...model, ...startRow.gen_params };
   if (sandboxOn) await sandbox.refreshBoxes();
-  const flags = toolState(chat, model, { sandboxOn, webSearchOn, canAsk: interactive, plan });
+  const flags = toolState(chat, model, { sandboxOn, webSearchOn, canAsk: interactive, plan, ephemeral: !!ephemeral });
   const { toolsOn } = flags;
   const promptOpts = { styleText, callMode, client };
   const keepThinking = !!replayField(model);
-  await ensureChatSidecars(chat.id);
-  const history = chatHistory(chat, model, resume ? resume.id : null);
+  if (!ephemeral) await ensureChatSidecars(chat.id);
+  const history = past(resume ? resume.id : null);
   const chatRow = db.chats.byId(chat.id) || chat;
   if (flags.membankOn) { try { await referenceFiles.ensureIndexedAll(); } catch {} }
   const hideTools = !!model.hide_tool_calls;
   const space = projectfiles.workspaceFor(chatRow);
   let conversationEnded = false;
   const systemText = () => systemPrompt(chat, model, flags, promptOpts).text;
-  const rebuildBase = () => buildMessages(model, chatHistory(chat, model, assistantId), extended, systemText());
+  const rebuildBase = () => buildMessages(model, past(assistantId), extended, systemText());
   let base = buildMessages(model, history, extended, systemText());
   const refreshSystem = () => {
     const [sys] = buildMessages(model, [], extended, systemText());
@@ -125,7 +131,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   let inTurn = [];
   const activity = resume && Array.isArray(resume.activity) ? resume.activity.slice() : [];
   const logEvent = (event) => activity.push({ at: Date.now(), ...event });
-  const assistantId = resume ? resume.id : uid();
+  const assistantId = resume ? resume.id : (ephemeral ? 'inc-' : '') + uid();
   const assistantParent = resume ? (resume.parent_id ?? null) : (chatRow.active_leaf || null);
   let content = '', reasoning = '', usage = null, lastStepCompletion = 0;
   let checkpointed = false;
@@ -135,7 +141,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   let speed = null;
   let reasonStart = 0, reasonMs = 0;
   const checkpoint = () => {
-    if (!content.trim() && !reasoning.trim()) return;
+    if (ephemeral || (!content.trim() && !reasoning.trim())) return;
     const row = {
       content, reasoning,
       reasoning_segs: reasonSegs.length ? reasonSegs : null,
@@ -178,13 +184,22 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
     if (i >= 0) segMs[i] = (segMs[i] || 0) + spent;
     else reasonMs += spent;
   };
+  const guard = usageGuard(chat.user_id, chat.id, model);
+  let limitHit = null;
+  let promptSize = 0;
+  const sendUsage = () => broadcastToUser(chat.user_id, { type: 'usage', status: budgetStatus({ id: chat.user_id }) });
+  const trackSpend = () => {
+    if (!guard || !usage) return;
+    guard.track(usage);
+    sendUsage();
+  };
   let stitcher = null;
   let seed = null;
   let filePlan = null;
   let fileStopped = false;
   if (resume) {
     checkpointed = true;
-    let resumePlan = resumeTurn(resume.content, canPrefill(model));
+    let resumePlan = resume.limit_hit ? resumeAfterLimit(resume.content) : resumeTurn(resume.content, canPrefill(model));
     if (resumePlan && resumePlan.mode === 'file') {
       let partial = null;
       if (sandboxOn) { try { partial = sandbox.readText(space, resumePlan.path); } catch {} }
@@ -192,7 +207,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       else filePlan = { ...resumePlan, partial };
     }
     if (resumePlan) {
-      content = resume.content;
+      content = resume.content + (resume.limit_hit ? seamFor(resume.content) : '');
       reasoning = resume.reasoning || '';
       if (Array.isArray(resume.reasoning_segs)) reasonSegs.push(...resume.reasoning_segs);
       if (Array.isArray(resume.reasoning_seg_ms)) segMs.push(...resume.reasoning_seg_ms);
@@ -234,7 +249,9 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   };
 
   const counting = canCount(model);
-  const ollama = modelProvider(model).spec.protocol === 'ollama';
+  const { protocol } = modelProvider(model).spec;
+  const ollama = protocol === 'ollama';
+  const keepsTools = protocol === 'anthropic';
   const budgetInfo = await contextBudget(model);
   let ctxFull = budgetInfo.ctx;
   let budget = budgetInfo.budget;
@@ -244,14 +261,22 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   let overflowRetries = 0;
   let sharedWaits = 0;
   let forcedAnswer = false;
-  const capForOutput = (m) => {
-    if (ollama && ctxFull > 0 && !(parseInt(m.num_ctx, 10) > 0)) m = { ...m, num_ctx: ctxFull };
-    if (!counting || !ctxFull) return m;
+  const contextRoom = () => {
+    if (!counting || !ctxFull) return Infinity;
     const room = lastFitTokens > 0 ? Math.max(32, ctxFull - lastFitTokens - 64) : budgetInfo.reserve;
-    if (!(room > 0)) return m;
+    return room > 0 ? room : Infinity;
+  };
+  const usageRoom = () => {
+    if (limitHit) return WRAP_TOKENS;
+    if (!guard) return Infinity;
+    const prompt = lastFitTokens || promptSize;
+    return guard.outputRoom(prompt, { resend: counting, started: !!content.trim(), again: inTurn[inTurn.length - 1]?.forced ? promptSize : prompt });
+  };
+  const capForOutput = (m, spendable = Infinity) => {
+    if (ollama && ctxFull > 0 && !(parseInt(m.num_ctx, 10) > 0)) m = { ...m, num_ctx: ctxFull };
     const want = parseInt(m.max_tokens, 10);
-    const cap = Number.isFinite(want) && want > 0 ? Math.min(want, room) : room;
-    return cap === want ? m : { ...m, max_tokens: cap };
+    const cap = Math.min(Number.isFinite(want) && want > 0 ? want : Infinity, contextRoom(), spendable);
+    return cap === want || cap === Infinity ? m : { ...m, max_tokens: cap };
   };
   const notifyWindow = (dropped, trimmed) => {
     const total = (dropped || 0) + (trimmed ? 1 : 0);
@@ -287,8 +312,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
     live.steers.delete(chat.id);
     return notes;
   };
-  const applySteer = (notes, partial) => {
-    steerNotes.push(...notes);
+  const interject = (partial, instruct) => {
     const written = settle(stripThink(model, String(partial || '')));
     const hadText = !!written.trim();
     const wasInBlock = hadText && !!openFence(content);
@@ -298,10 +322,37 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
     }
     const list = [...inTurn];
     if (hadText) list.push({ role: 'assistant', content: written + seamFor(written) });
-    logEvent({ kind: 'steer', notes });
-    list.push({ role: 'user', content: steerInstruction(notes, hadText, wasInBlock) });
+    list.push({ role: 'user', content: instruct(hadText, wasInBlock) });
     inTurn = list;
+  };
+  const applySteer = (notes, partial) => {
+    steerNotes.push(...notes);
+    logEvent({ kind: 'steer', notes });
+    interject(partial, (hadText, wasInBlock) => steerInstruction(notes, hadText, wasInBlock));
     send('steered', { notes });
+  };
+  const writeOn = async (partial) => {
+    if (!counting) return false;
+    const last = inTurn[inTurn.length - 1];
+    const written = (last?.prefill ? last.content : '') + stripThink(model, partial);
+    const next = resumeTurn(written, canPrefill(model), { file: false });
+    const messages = [...(last?.prefill ? inTurn.slice(0, -1) : inTurn), ...next.messages];
+    const tokens = await countExact(model, base.concat(messages), tools);
+    if (!tokens || !guard.worthWriting(tokens)) return false;
+    inTurn = messages;
+    stitcher = createStitcher(content, next);
+    maxSteps++;
+    return true;
+  };
+  const wrapUp = (partial) => {
+    limitHit = guard.reached() || { kind: 'month', resetsAt: null };
+    stitcher = null;
+    logEvent({ kind: 'note', text: 'The user reached their usage limit here, so this reply was wrapped up early.' });
+    const when = resetTime(limitHit, db.users.byId(chat.user_id), client);
+    interject(partial, (_hadText, wasInBlock) => wrapInstruction(limitHit, when, wasInBlock));
+    const thinks = !!reasoning.trim() || reasonSegs.length > 0;
+    if (thinks && canPrefill(model)) inTurn = [...inTurn, forceAnswer(model, '', ctxFull, true)];
+    maxSteps++;
   };
   const writeFile = async (path, text) => {
     const call = { tool: 'create_file', path, content: text };
@@ -378,7 +429,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
         return false;
       }
       const { call, r } = await writeFile(path, text);
-      noteToolCall(model, 'create_file', r.ok !== false, r.ok === false ? r.error : '');
+      countTool('create_file', r.ok !== false, r.ok === false ? r.error : '');
       replace(recordBlock(call, resultPayload(call, r)));
       const id = 'call_resume_' + uid().replace(/-/g, '').slice(0, 12);
       logEvent({ kind: 'call', name: 'create_file', args: JSON.stringify({ path, content: text }) });
@@ -412,7 +463,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
         stats.failed++;
         const msg = cutOffError(call.tool, cut, stepFinish === 'length');
         stats.failKinds.add(call.tool + ':' + classifyToolError(msg));
-        noteToolCall(model, call.tool, false, msg);
+        countTool(call.tool, false, msg);
         if (!hideTools) send('tool_exec', { call: cleanCall(call) });
         appendRecord(call, { ok: false, error: msg });
         answer(call.tool, `${call.tool} → ERROR: ${msg}`, false);
@@ -426,7 +477,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       const out = (await runTool(call, toolCtx)) || unknownTool(call, offered);
       if (out.ended) conversationEnded = true;
       const failed = !out.payload || out.payload.ok === false;
-      noteToolCall(model, call.tool, !failed, failed ? (out.payload && out.payload.error) : '');
+      countTool(call.tool, !failed, failed ? (out.payload && out.payload.error) : '');
       let formatted = out.formatted;
       const sig = call.tool + '|' + (tc.argsText || '');
       if (failed) {
@@ -457,7 +508,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
     if (filePlan && !(await resumeFile(filePlan))) maxSteps = 0;
     for (let step = 0; step < maxSteps; step++) {
       const makeRoom = async () => {
-        if (await foldStep(send, chat, model)) base = rebuildBase();
+        if (!ephemeral && await foldStep(send, chat, model)) base = rebuildBase();
         const t = trimInTurn(inTurn);
         if (t.trimmed) {
           inTurn = t.list;
@@ -479,7 +530,13 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       }
       let stepPromptTokens = 0;
       let stepUsage = null;
+      let spendCapped = false;
       if (stopRequested()) break;
+      const spendable = usageRoom();
+      if (!limitHit && spendable < MIN_OUTPUT_ROOM) {
+        wrapUp('');
+        continue;
+      }
       const controller = new AbortController();
       live.aborts.set(chat.id, controller);
       let stepText = '';
@@ -612,7 +669,9 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
           sendStatus({ phase: 'waiting', ms: waited }, true);
         }, SILENT_MS);
         silentTimer.unref();
-        await streamCompletion({ model: capForOutput(model), messages: convo, tools, signal: controller.signal, onEvent });
+        const sized = capForOutput(model, spendable);
+        spendCapped = !limitHit && Number(sized.max_tokens) === spendable;
+        await streamCompletion({ model: sized, messages: convo, tools: limitHit && !keepsTools ? [] : tools, signal: controller.signal, onEvent });
         stopSilenceWatch();
       } catch (err) {
         stopSilenceWatch();
@@ -657,7 +716,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
             }
           }
           if (!counting) {
-            if (await foldStep(send, chat, model)) { base = rebuildBase(); freed = true; }
+            if (!ephemeral && await foldStep(send, chat, model)) { base = rebuildBase(); freed = true; }
             if (!freed) {
               const lean = shedBulk(base);
               if (lean.shed) { base = lean.msgs; freed = true; }
@@ -710,6 +769,9 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       }
       flushStitch();
       addStepUsage(stepUsage);
+      if (stepUsage) promptSize = stepUsage.prompt;
+      trackSpend();
+      if (limitHit) toolCalls = [];
       if (inTurn.some(m => m.forced)) inTurn = inTurn.filter(m => !m.forced);
       if (!aborted) {
         const notes = takeSteers();
@@ -722,12 +784,21 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
         }
       }
       if (stepFinish) lastFinish = stepFinish;
+      const thoughtOnly = !stepText.trim() && !!stepReasoning.trim() && !partials.size;
+      const answerNow = spendCapped && thoughtOnly && !forcedAnswer && guard.worthWriting(promptSize);
+      if (!aborted && spendCapped && stepFinish === 'length' && !answerNow) {
+        if (!partials.size && stepText.trim() && await writeOn(stepText)) continue;
+        if (toolsOn && partials.size) await saveStopped(partials);
+        wrapUp(stepText);
+        preview.clear();
+        continue;
+      }
       if (aborted || !toolsOn || !toolCalls.length) {
         preview.clear();
         if (!aborted && !stopRequested() && stepFinish === 'length' && !forcedAnswer && !stepText.trim() && stepReasoning.trim()) {
           forcedAnswer = true;
           lastFinish = '';
-          const note = '\n\n' + REASONING_CUT_NOTE;
+          const note = '\n\n' + (spendCapped ? REASONING_SPENT_NOTE : REASONING_CUT_NOTE);
           if (reasonSegs.length) reasonSegs[reasonSegs.length - 1] += note;
           else reasoning += note;
           send('reasoning', { text: note, seg: reasonSegs.length ? reasonSegs.length - 1 : null });
@@ -736,7 +807,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
           continue;
         }
         if (aborted && toolsOn && partials.size) await saveStopped(partials);
-        if (!aborted && !stopRequested() && toolsOn && !stepText.trim() && silentRetries < MAX_SILENT_RETRIES && step + 1 < maxSteps) {
+        if (!aborted && !limitHit && !stopRequested() && toolsOn && !stepText.trim() && silentRetries < MAX_SILENT_RETRIES && step + 1 < maxSteps) {
           silentRetries++;
           inTurn = [...inTurn, { role: 'user', content: SILENT_INSTRUCTION }];
           continue;
@@ -777,33 +848,42 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   live.steers.delete(chat.id);
   live.stops.delete(chat.id);
 
+  guard?.settle();
   const usageRec = recordUsage(chat.user_id, model, usage);
+  if (guard) sendUsage();
   const outCap = Number(model.max_tokens) || 0;
   const hitCap = outCap > 0 && lastStepCompletion >= outCap - 2;
-  const truncated = (lastFinish === 'length' || hitCap || wasStopped || turnFailed || fileStopped) && !conversationEnded;
+  const truncated = (lastFinish === 'length' || hitCap || wasStopped || turnFailed || fileStopped || !!limitHit) && !conversationEnded;
   const hasOutput = !!(content.trim() || reasoning.trim());
-  if (hasOutput || usageRec) {
+  if (!ephemeral && (hasOutput || usageRec)) {
     const finalRow = {
       id: assistantId, chat_id: chat.id, role: 'assistant', content, reasoning, activity,
       reasoning_segs: reasonSegs.length ? reasonSegs : null, reasoning_seg_ms: reasonSegs.length ? segMs : null,
       model_id: model.id, model_name: model.display_name || '', model_icon: model.static_icon || '', parent_id: assistantParent,
       usage: resume ? addUsage(resume.usage, usageRec) : usageRec, speed, reasoning_ms: reasonMs || null, extended: !!extended,
       reasoning_effort: model.reasoning_effort_level || null, kwarg_values: model.kwarg_values || null,
-      steers: steerNotes.length ? steerNotes.slice(0, MAX_STEERS) : null, truncated: truncated || null,
+      steers: steerNotes.length ? steerNotes.slice(0, MAX_STEERS) : null, truncated: truncated || null, limit_hit: limitHit,
       plan_mode: flags.planMode ? 1 : null, ctx_used: lastStepTokens || null, created_at: (resume && resume.created_at) || now()
     };
     if (checkpointed) db.messages.update(assistantId, finalRow);
     else db.messages.insert(finalRow);
     db.chats.update(chat.id, { active_leaf: assistantId });
   }
-  send('done', { messageId: (hasOutput || usageRec) ? assistantId : null, truncated, stopped: wasStopped });
+  const done = { messageId: (hasOutput || usageRec) ? assistantId : null, truncated, stopped: wasStopped, limitHit };
+  if (ephemeral) {
+    const reply = { role: 'assistant', content, reasoning, reasoning_segs: reasonSegs, activity, truncated };
+    const counted = counting ? await countExact(model, buildMessages(model, messageHistory([...ephemeral.rows, reply], model), extended, systemText()), tools) : 0;
+    send('done', { ...done, activity, context: { used: counted || lastStepTokens, limit: ctxFull || 0, budget } });
+    return;
+  }
+  send('done', done);
   if (hasOutput && !turnFailed) {
     quality.afterReply(assistantId);
     const nextPrompt = () => buildMessages(model, chatHistory(chat, model), extended, systemText());
     const measure = counting ? () => countExact(model, nextPrompt(), tools) : null;
     (async () => {
       const used = measure ? await measure() : lastStepTokens;
-      if (await foldHistory(chat, model, used, measure)) send('folded');
+      if (!limitHit && await foldHistory(chat, model, used, measure)) send('folded');
     })().catch(e => console.warn('[fold]', e.message));
   }
 
@@ -814,8 +894,9 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
     const lastUserText = lastUser && (Array.isArray(lastUser.content)
       ? (lastUser.content.find(p => p.type === 'text')?.text || 'Image')
       : lastUser.content);
-    if (lastUserText) {
-      generateTitle(resolveTitleModel(model), lastUserText, cleanContent).then((title) => {
+    const titleModel = modelWithinLimit({ id: chat.user_id }, resolveTitleModel(model));
+    if (lastUserText && titleModel) {
+      generateTitle(titleModel, lastUserText, cleanContent, (used) => recordUsage(chat.user_id, titleModel, used)).then((title) => {
         db.chats.update(chat.id, { title });
         send('title', { title });
       }).catch(() => {});

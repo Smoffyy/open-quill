@@ -269,8 +269,8 @@ body:has(.app.has-bg) > .model-submenu.pinned {
   /* safe-area aware bars + floating buttons */
   .topbar { padding-top: env(safe-area-inset-top); height: calc(48px + env(safe-area-inset-top)); }
   .lib-col { padding-top: calc(56px + env(safe-area-inset-top)); }
-  .incognito-bar { padding-top: calc(8px + env(safe-area-inset-top)); }
   .mobile-menu-btn.empty-menu { top: calc(8px + env(safe-area-inset-top)); }
+  .home-topbar { top: calc(14px + env(safe-area-inset-top)); }
   .home-actions, .topbar > .topbar-actions { top: calc(12px + env(safe-area-inset-top)); }
   .sidebar-head { padding-top: calc(8px + env(safe-area-inset-top)); }
 

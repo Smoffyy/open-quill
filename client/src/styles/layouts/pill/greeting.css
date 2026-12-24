@@ -1,6 +1,5 @@
 [data-layout="pill"] .greeting { font-size: 28px; line-height: normal; font-weight: 600; font-family: var(--font-sans); gap: 10px; margin-bottom: 26px; }
 [data-layout="pill"] .greeting .greeting-icon { display: none; }
-[data-layout="pill"] .greeting .incog-title { font-size: 24px; font-weight: 600; }
 [data-layout="pill"] .greeting svg { width: 26px; height: 26px; }
 [data-layout="pill"] .center-wrap { justify-content: center; padding-top: 24px; padding-bottom: 24px; }
 
@@ -12,8 +11,6 @@
 [data-layout="pill"] .quick-prompt:hover, [data-layout="pill"] .quick-prompt:focus-visible { background: transparent; opacity: 1; }
 
 [data-layout="pill"] .quick-prompts.qp-ghost { visibility: hidden; pointer-events: none; }
-
-[data-layout="pill"] .incognito-note { font-family: var(--font-sans); font-size: 13px; color: var(--text-muted); text-align: center; max-width: 560px; margin: 10px auto 0; }
 
 @media (max-width: 768px) {
   [data-layout="pill"] .center-wrap { padding: 16px; justify-content: center; }

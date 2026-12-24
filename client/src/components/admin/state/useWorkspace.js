@@ -13,6 +13,8 @@ export const SETTINGS_DEFAULTS = {
   webSearchDomains: '',
   membankEnabled: false, membankHideTools: false,
   budgetUser: 0, budgetAdmin: 0, budgetWarnFraction: 0.8, budgetEnforce: false,
+  usageWindowHours: 5, usageWindowUser: 0, usageWindowAdmin: 0, usageFallbackModel: '',
+  usageBoostFactor: 1, usageBoostTitle: '', usageBoostText: '', usageBoostEndsAt: 0, usageBoostCovers: 'both',
   messagesPerMinute: 30, messagesPerDay: 0,
   sessionTtlDays: 30, maxSessions: 0,
   voiceMicEnabled: false, voiceCallEnabled: false,

@@ -1,8 +1,6 @@
 import { t } from '../../i18n.jsx';
-import { Ghost } from '../ui/icons.jsx';
 import { ModelMark } from '../ui/Weave.jsx';
 import { HOLIDAY_GREETINGS } from './seasonlabels.js';
-import { useLayout } from '../../lib/uselayout.js';
 
 function timeOfDay(hour) {
   if (hour < 5) return t('Working late');
@@ -12,17 +10,7 @@ function timeOfDay(hour) {
   return t('Burning the midnight oil');
 }
 
-export default function Greeting({ incognito, incognitoLine, greeting, holiday, userName, icon }) {
-  const layout = useLayout();
-  if (incognito) {
-    return (
-      <div className="greeting">
-        {layout.incognitoWording === 'temporary'
-          ? <span className="incog-title">{t('Temporary Chat')}</span>
-          : <><Ghost style={{ width: 44 }} /> {t(incognitoLine)}</>}
-      </div>
-    );
-  }
+export default function Greeting({ greeting, holiday, userName, icon }) {
   const first = (userName || '').split(' ')[0];
   const part = holiday ? t(HOLIDAY_GREETINGS[holiday]) : timeOfDay(new Date().getHours());
   const line = greeting ? t(greeting) : (first ? part + ', ' + first : part);

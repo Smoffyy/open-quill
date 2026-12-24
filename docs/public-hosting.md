@@ -30,7 +30,7 @@ Open Quill is built for people an organization knows. The safest choices, best f
 | **Roles → User** | Turn off **Personal connectors** | They make your server connect to addresses that members choose, including ones on your private network |
 | **Roles → User** | Turn off what people do not need, such as web search, scheduled tasks and voice | Each one uses your model or your server |
 | **Quotas → Message limits** | `10` a minute and a daily number you can afford | Stops scripts and shares the model fairly |
-| **Quotas → Spend caps** | A monthly cap, with **Block sending at the cap** on | There is no cap by default |
+| **Quotas → Usage limits** | A monthly cap, with **Enforce the limits** on | There is no cap by default |
 | **Quotas → Attachments** | A small limit, such as `5` MB | Uploads stay on your disk |
 | **Guardrails** | On | Screens every message before the assistant sees it |
 | **Network** | Keep **Block public internet** on | The server then reaches only what you allow |

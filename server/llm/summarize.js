@@ -18,12 +18,12 @@ export function stripThink(model, raw) {
   return raw.replace(new RegExp(esc(to) + '[\\s\\S]*?' + esc(tc), 'g'), '');
 }
 
-export async function generateTitle(model, userText, assistantText) {
+export async function generateTitle(model, userText, assistantText, onUsage) {
   try {
     let raw = await oneShotAnswer(model, [
       { role: 'system', content: 'Generate a short 2-5 word title for this conversation. Respond with ONLY a single JSON object in exactly this format and nothing else: {"title": "your concise title here"}. No markdown, no code fences, no commentary. The title must be plain text with no surrounding quotes or trailing punctuation.' },
       { role: 'user', content: `User: ${userText}\nAssistant: ${assistantText}`.slice(0, 1500) }
-    ], { maxTokens: canPrefill(model) ? TITLE_TOKENS : 0 });
+    ], { maxTokens: canPrefill(model) ? TITLE_TOKENS : 0, onUsage });
     raw = raw.replace(/```(?:json)?/gi, '').trim();
     let t = '';
     const match = raw.match(/\{[\s\S]*?\}/);
@@ -76,14 +76,17 @@ function closedThought(model) {
   return { role: 'assistant', content: open + '\n\n' + close + '\n\n', prefill: true };
 }
 
-export async function summarizeConversation(model, priorSummary, msgs, { maxTokens = 0 } = {}) {
-  return oneShotAnswer(model, summaryMessages(priorSummary, msgs, maxTokens), { maxTokens });
+export async function summarizeConversation(model, priorSummary, msgs, { maxTokens = 0, onUsage } = {}) {
+  return oneShotAnswer(model, summaryMessages(priorSummary, msgs, maxTokens), { maxTokens, onUsage });
 }
 
-export async function oneShotAnswer(model, messages, { maxTokens = 0 } = {}) {
+export async function oneShotAnswer(model, messages, { maxTokens = 0, onUsage } = {}) {
   const ask = async (list) => {
-    try { return stripThink(model, (await oneShotFull(model, list, { maxTokens })).text || '').trim(); }
-    catch { return ''; }
+    try {
+      const r = await oneShotFull(model, list, { maxTokens });
+      if (r.usage) onUsage?.(r.usage);
+      return stripThink(model, r.text || '').trim();
+    } catch { return ''; }
   };
   const key = String(model.id || model.internal_name || '');
   if (!skipThinking.has(key)) {

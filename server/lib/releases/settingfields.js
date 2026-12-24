@@ -4,6 +4,7 @@ import { autoTitleDefault } from '../prompt/autotitle.js';
 import { keyHint } from '../core/secrets.js';
 import { LOCAL_HOST, hostAddress } from '../core/localhost.js';
 import { DEFAULT_PER_MINUTE } from '../members/pace.js';
+import { DEFAULT_WINDOW_HOURS } from '../members/budget.js';
 
 const domainList = (v) => JSON.stringify([...new Set(
   String(v ?? '').slice(0, 20000)
@@ -36,6 +37,15 @@ export const SETTING_FIELDS = {
   budgetAdmin: { key: 'budget_admin', num: [0, 1e9], def: 0, perm: POLICY },
   budgetWarnFraction: { key: 'budget_warn_fraction', num: [0.1, 0.99], def: 0.8, perm: POLICY },
   budgetEnforce: { key: 'budget_enforce', bool: true, perm: POLICY },
+  usageWindowHours: { key: 'usage_window_hours', num: [0.25, 720], def: DEFAULT_WINDOW_HOURS, perm: POLICY },
+  usageWindowUser: { key: 'usage_window_user', num: [0, 1e9], def: 0, perm: POLICY },
+  usageWindowAdmin: { key: 'usage_window_admin', num: [0, 1e9], def: 0, perm: POLICY },
+  usageFallbackModel: { key: 'usage_fallback_model', text: 64, trim: true, perm: POLICY },
+  usageBoostFactor: { key: 'usage_boost_factor', num: [1, 100], def: 1, perm: POLICY },
+  usageBoostTitle: { key: 'usage_boost_title', text: 80, trim: true, perm: POLICY },
+  usageBoostText: { key: 'usage_boost_text', text: 300, trim: true, perm: POLICY },
+  usageBoostEndsAt: { key: 'usage_boost_ends_at', num: [0, 8.64e15], def: 0, perm: POLICY },
+  usageBoostCovers: { key: 'usage_boost_covers', enum: ['both', 'window', 'month'], def: 'both', perm: POLICY },
   messagesPerMinute: { key: 'messages_per_minute', int: [0, 10000], def: DEFAULT_PER_MINUTE, perm: POLICY },
   messagesPerDay: { key: 'messages_per_day', int: [0, 1000000], def: 0, perm: POLICY },
   sessionTtlDays: { key: 'session_ttl_days', int: [1, 365], def: 30, perm: POLICY },
@@ -122,6 +132,15 @@ export function adminSettings() {
     budgetAdmin: Number(draftGet('budget_admin', 0)) || 0,
     budgetWarnFraction: Number(draftGet('budget_warn_fraction', 0.8)) || 0.8,
     budgetEnforce: draftGet('budget_enforce', '0') === '1',
+    usageWindowHours: Number(draftGet('usage_window_hours', DEFAULT_WINDOW_HOURS)) || DEFAULT_WINDOW_HOURS,
+    usageWindowUser: Number(draftGet('usage_window_user', 0)) || 0,
+    usageWindowAdmin: Number(draftGet('usage_window_admin', 0)) || 0,
+    usageFallbackModel: draftGet('usage_fallback_model', ''),
+    usageBoostFactor: Number(draftGet('usage_boost_factor', 1)) || 1,
+    usageBoostTitle: draftGet('usage_boost_title', ''),
+    usageBoostText: draftGet('usage_boost_text', ''),
+    usageBoostEndsAt: Number(draftGet('usage_boost_ends_at', 0)) || 0,
+    usageBoostCovers: draftGet('usage_boost_covers', 'both'),
     messagesPerMinute: Number(draftGet('messages_per_minute', DEFAULT_PER_MINUTE)) || 0,
     messagesPerDay: Number(draftGet('messages_per_day', 0)) || 0,
     sessionTtlDays: Number(draftGet('session_ttl_days', 30)) || 30,

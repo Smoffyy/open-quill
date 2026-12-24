@@ -35,6 +35,9 @@ export const SETTINGS = {
   sandbox_limit_mb_admin: tk('Sandbox storage for admins'), sandbox_limit_mb_user: tk('Sandbox storage for members'),
   model_queue: tk('Scheduling'), budget_user: tk('Member spend cap'), budget_admin: tk('Admin spend cap'),
   budget_warn_fraction: tk('Spend warning'), budget_enforce: tk('Enforce spend caps'),
+  usage_window_hours: tk('Window length'), usage_window_user: tk('Member window limit'), usage_window_admin: tk('Admin window limit'),
+  usage_fallback_model: tk('Model after the limit'), usage_boost_factor: tk('Usage multiplier'), usage_boost_title: tk('Usage multiplier'),
+  usage_boost_text: tk('Usage multiplier'), usage_boost_ends_at: tk('Usage multiplier'), usage_boost_covers: tk('Usage multiplier'),
   messages_per_minute: tk('Messages per minute'), messages_per_day: tk('Messages per day'),
   session_ttl_days: tk('Session length'), max_sessions: tk('Sessions per account'),
   auto_title_enabled: tk('Chat titles'), auto_title_model_mode: tk('Title model'), auto_title_model_id: tk('Title model'),
@@ -59,7 +62,8 @@ export const SETTING_DETAIL = {
   __proto__: null,
   voice_stt_url: 'URL', voice_stt_key: 'key', voice_stt_model: 'model',
   voice_tts_url: 'URL', voice_tts_key: 'key', voice_tts_model: 'model',
-  safety_model_id: 'id', auto_title_model_id: 'id'
+  safety_model_id: 'id', auto_title_model_id: 'id', usage_fallback_model: 'id',
+  usage_boost_title: 'title', usage_boost_text: 'text', usage_boost_ends_at: 'end', usage_boost_covers: 'limits'
 };
 
 export const THEME_FIELDS = {

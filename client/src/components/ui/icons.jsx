@@ -97,6 +97,7 @@ export const Box = (p) => <I {...p}>
 export const X = (p) => <I {...p}><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></I>;
 export const Wand = (p) => <I {...p}><path d="M4.5 19.5L14 10" /><path d="M17 2.5c.4 2.6 1.3 3.7 4 4-2.7.3-3.6 1.4-4 4-.4-2.6-1.3-3.7-4-4 2.7-.3 3.6-1.4 4-4z" /></I>;
 export const Plug = (p) => <I {...p}><path d="M7 9h10v3.5a5 5 0 0 1-10 0zM9.5 3.5V9M14.5 3.5V9M12 17.5V21" /></I>;
+export const Gift = (p) => <I {...p}><path d="M4.5 12v8h15v-8M3.5 7.8h17V12h-17zM12 7.8V20M12 7.6C10.6 3.6 6.6 3 6.8 5.7c.1 1.6 2.6 2 5.2 1.9zM12 7.6c1.4-4 5.4-4.6 5.2-1.9-.1 1.6-2.6 2-5.2 1.9z" /></I>;
 export const Gauge = (p) => <I {...p}><path d="M4 17a8.5 8.5 0 1 1 16 0M12 14.2l4-5" /><circle cx="12" cy="14.2" r="1.5" /></I>;
 export const Steer = (p) => <I {...p}><path d="M12 3.5L19 20.5l-7-4-7 4z" /></I>;
 export const Eye = (p) => <I {...p}><path d={Eyelid} /><circle cx="12" cy="12" r="3" /></I>;

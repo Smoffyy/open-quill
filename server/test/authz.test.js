@@ -758,4 +758,5 @@ test('every audit action falls into exactly one category', () => {
     for (const action of actions) assert.equal(auditCategory(action), category, String(action));
   }
   assert.equal(auditCategory('auth.login_failed_extra'), 'administration', 'names match whole, not by prefix');
+  assert.deepEqual(['usage.claim', 'usage.reset', 'usage.gift'].map(auditCategory), ['access', 'administration', 'administration']);
 });

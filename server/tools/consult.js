@@ -1,4 +1,5 @@
-import { recordUsage } from '../lib/members/budget.js';
+import { db } from '../db.js';
+import { recordUsage, usageRefusal } from '../lib/members/budget.js';
 import { oneShotFull, stripThink } from '../llm/index.js';
 import { resolveModel } from '../lib/catalog/models.js';
 import { can } from '../lib/authz/effective.js';
@@ -70,6 +71,8 @@ export async function runConsult({ model, targets, call, chatId, userId, client 
   const label = target.display_name || target.internal_name;
   const question = String(call.question ?? '').trim().slice(0, QUESTION_MAX);
   if (!question) return { ok: false, model: label, error: 'question is required.' };
+  const user = db.users.byId(userId);
+  if (user && usageRefusal(user, target)) return { ok: false, model: label, error: 'The user has reached their usage limit, so this model cannot be consulted now.' };
   const images = model.consult_images && target.has_vision && wantsImages(call.include_images) ? latestImages(chatId) : [];
   const system = renderPrompt(target.system_prompt || '', { vars: promptVars(userId, { model: target, client }) }).text;
   const messages = [];

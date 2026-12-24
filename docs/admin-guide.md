@@ -116,7 +116,7 @@ Who can sign in and what they can do. The full guide is [Identity and access](id
 | --- | --- |
 | **Guardrails** | Screens every message with a model before the assistant sees it, including edits, private chats and scheduled tasks. The **Refusal log** lists what was blocked |
 | **Network** | **Block public internet** (on by default), the host allowlist, an exemption for web search, and a **Connection log** of every outbound attempt |
-| **Quotas** | Upload caps, sandbox storage caps, request scheduling, monthly spend caps with warnings, message limits, session lifetime and devices per member, and automatic chat titles |
+| **Quotas** | Upload caps, sandbox storage caps, request scheduling, [usage limits](usage-limits.md) per month and per time window with multipliers and resets, message limits, session lifetime and devices per member, and automatic chat titles |
 
 ## Records
 

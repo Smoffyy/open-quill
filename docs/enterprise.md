@@ -27,7 +27,7 @@ Open Quill is one Node.js server. It serves the web app, the API and the live co
 | Close **Registration** under **Users**, or limit it to your domains | Only people you provision or approve get in |
 | Connect single sign-on, and SCIM or LDAP | See [The recommended setup](provisioning.md#the-recommended-setup) |
 | Set the two-factor policy to **Admins** or **Everyone** | For any password or directory sign-ins that remain |
-| Review **Admin Panel → Quotas** | Session lifetime, devices per person, message limits, upload and spend caps |
+| Review **Admin Panel → Quotas** | Session lifetime, devices per person, message limits, upload caps and [usage limits](usage-limits.md) |
 | Review the User baseline and create groups | Decide who may use Code sessions, connectors, web search, sharing and exports |
 | Schedule an event log export into your SIEM | See [Monitoring and audit](#monitoring-and-audit) |
 | Back up the data folder and the key | See [Backups](#backups) |

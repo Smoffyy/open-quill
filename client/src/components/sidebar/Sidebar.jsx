@@ -7,7 +7,7 @@ import { ChatMenu, menuAtButton, menuAtPointer } from './ChatMenu.jsx';
 import DocsNav from './DocsNav.jsx';
 import SectionHead from './SectionHead.jsx';
 import FolderSection from './FolderSection.jsx';
-import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Compact, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, ArrowOut, Sparkles, Paper, Ghost, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
+import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Compact, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, Gauge, ArrowOut, Sparkles, Paper, Ghost, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
 import { t, tp, fmtNumber } from '../../i18n.jsx';
 import { useThemeText } from '../../lib/theme/store.jsx';
 import ThemeSlot from '../builder/ThemeSlot.jsx';
@@ -74,7 +74,7 @@ function readFolded() {
   try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch { return new Set(); }
 }
 
-function ProfileMenu({ user, waiting, anchorRef, onSettings, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, onClose }) {
+function ProfileMenu({ user, waiting, anchorRef, onSettings, onUsage, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, onClose }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
   useLayoutEffect(() => {
@@ -94,6 +94,7 @@ function ProfileMenu({ user, waiting, anchorRef, onSettings, onAdmin, onPlaygrou
       {can(user, 'admin.panel') && <button onClick={() => onAdmin(waiting ? 'users' : '')}><Shield /> {t('Admin Panel')}{waiting > 0 && <span className="pm-count">{fmtNumber(waiting)}</span>}</button>}
       {can(user, 'admin.models') && <button onClick={onPlayground}><Flask /> {t('Playground')}</button>}
       <button onClick={onSettings}><Gear /> {t('Settings')}</button>
+      <button onClick={onUsage}><Gauge /> {t('Usage')}</button>
       <button onClick={onCredits}><Heart /> {t('Credits')}</button>
       {can(user, 'admin.panel') && <button onClick={onChangelog}><Sparkles /> {t('Changelog')}</button>}
       <button onClick={onLicense}><Paper /> {t('Licensing')}</button>
@@ -153,7 +154,7 @@ function ChatRow({ c, active, showTrash, projects = [], projectsReady = true, fo
 
 function Sidebar({
   user, chats, onSearch, chatsLoaded = true, activeId, appName, appIcon, onNew, onOpen, onDelete, onToggleStar,
-  collapsed, onToggle, onSettings, waiting = 0, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, version, onChatsOverview,
+  collapsed, onToggle, onSettings, onUsage, waiting = 0, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, version, onChatsOverview,
   projects = [], projectsReady = true, onProjects, onOpenProject, onNewProject, onMoveToProject, onShare = null, mobileOpen = false, onMobileClose,
   onArtifacts, onScheduled, onCustomize, onModelDocs, showModelDocs = true, onVersion, dest = null,
   docs = null, busyChats = [], onStopChat, mode = 'chat', onMode, onToggleArchive, onSetTags, unreadChats = [],
@@ -421,6 +422,7 @@ function Sidebar({
       <div className="profile">
         {menu && <ProfileMenu user={user} waiting={waiting} anchorRef={profileBtnRef}
           onSettings={() => { setMenu(false); onSettings(); }}
+          onUsage={() => { setMenu(false); onUsage(); }}
           onPlayground={() => { setMenu(false); onPlayground && onPlayground(); }}
           onAdmin={(section) => { setMenu(false); onAdmin(section); }}
           onCredits={() => { setMenu(false); onCredits(); }}

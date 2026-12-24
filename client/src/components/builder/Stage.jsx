@@ -237,11 +237,7 @@ function SampleStates() {
   if (!host) return null;
   return createPortal(
     <div className="bx-stage-states">
-      <div className="incognito-bar">
-        <div className="incog-left">
-          <div className="incognito-title"><Ghost style={{ width: 18 }} /> {t('Incognito chat')}</div>
-        </div>
-      </div>
+      <span className="incognito-title"><Ghost /> {t('Incognito chat')}</span>
       <div className="unavail-banner">
         <div className="unavail-row">
           <span className="unavail-msg"><strong>{t('Sample model')}</strong> {t('is unavailable right now.')}</span>
