@@ -265,8 +265,10 @@ export function useCatalog({ confirm, features, history, changes }) {
 
   const patchProvider = useCallback(async (id, patch) => {
     setProviders(ps => ps.map(p => (p.id === id ? { ...p, ...patch } : p)));
-    try { await api.patch('/api/admin/providers/' + id, patch); }
-    catch { await loadProviders(); }
+    try {
+      const { provider } = await api.patch('/api/admin/providers/' + id, patch);
+      setProviders(ps => ps.map(p => (p.id === id ? { ...p, key_moved: provider.key_moved } : p)));
+    } catch { await loadProviders(); }
   }, [loadProviders]);
 
   const removeProvider = useCallback(async (id) => {

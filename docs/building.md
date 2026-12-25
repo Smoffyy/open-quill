@@ -82,7 +82,7 @@ The server reads a `.env` file in the project root. If there is none, it creates
 | `DB_ENCRYPTION_KEY_FILE` | empty | A file to read the database key from, instead of `DB_ENCRYPTION_KEY` |
 | `CODE_COMMANDS` | owner | Who can run commands in Code. `trusted` lets owners allow more people, see [Let other people run commands](#let-other-people-run-commands). `off` stops everyone, owners included |
 | `TRUST_PROXY` | off | How many reverse proxies add to `X-Forwarded-For`, so `1` for a single proxy. Leave it off without one, or the header can be forged |
-| `TRUSTED_ORIGINS` | empty | Extra origins allowed to make changes, comma separated. Only needed when a proxy rewrites the `Host` header and the browser is old |
+| `TRUSTED_ORIGINS` | empty | Other origins allowed to make changes and connect, comma separated. Only needed when a proxy rewrites the `Host` header without sending `X-Forwarded-Host` |
 | `PUBLIC_URL` | empty | The `https` address people reach the server at. Single sign-on and SCIM build their addresses from it. See [Sign-in methods](sign-in.md#the-public-address) |
 | `TRUSTED_HEADER_*` | off | Sign-in through an authenticating reverse proxy. See [Trusted reverse proxy](sign-in.md#trusted-reverse-proxy) |
 

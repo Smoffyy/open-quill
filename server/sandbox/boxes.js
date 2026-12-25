@@ -3,6 +3,7 @@ import path from 'path';
 import http from 'http';
 import { list } from './files.js';
 import { lockWorkspace, unlockWorkspace, isBusy, whenFree, BUSY_MESSAGE } from './lock.js';
+import { fileError } from '../lib/core/fileerror.js';
 
 const DIR = process.env.CODE_RUNNER_DIR || '';
 const SOCKET = /^box-\d+\.sock$/;
@@ -157,7 +158,7 @@ export async function runInBox(job, signal) {
   if (!box) return { ...empty, reason: 'unavailable', message: NO_BOX };
 
   try { lockWorkspace(job.key, list(job.key)); }
-  catch (e) { box.key = ''; box.userId = ''; next(); return { ...empty, reason: 'failed', message: e.message }; }
+  catch (e) { box.key = ''; box.userId = ''; next(); return { ...empty, reason: 'failed', message: fileError(e) }; }
 
   const id = `${job.key}-${Date.now()}`;
   const stop = () => { ask(box, 'POST', '/stop', { body: { id } }).catch(() => {}); };

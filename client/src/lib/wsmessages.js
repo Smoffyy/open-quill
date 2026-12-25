@@ -1,5 +1,6 @@
 import { voiceEmit } from './voice.js';
 import { EMPTY_CALLS, mergeCall } from './livetools.js';
+import { reloadView } from './viewas.js';
 
 const isActive = (ctx, chatId) => chatId === ctx.activeKey();
 
@@ -7,6 +8,10 @@ export const handlers = {
   __proto__: null,
   session_revoked() {
     location.href = '/';
+  },
+
+  view_changed() {
+    reloadView();
   },
 
   config(m, ctx) {
@@ -275,7 +280,7 @@ export const handlers = {
     } else {
       ctx.mirror.dropRec(m.chatId);
     }
-    ctx.set.errors(prev => ({ ...prev, [m.chatId]: String(m.error || ctx.text.modelError) }));
+    ctx.set.errors(prev => ({ ...prev, [m.chatId]: { message: String(m.error || ctx.text.modelError), reference: String(m.ref || ''), detail: String(m.detail || '') } }));
     ctx.actions.turnFinished?.(m.chatId, true);
   },
 
@@ -293,7 +298,7 @@ export const handlers = {
     const rec = ctx.mirror.recFor(m.chatId);
     rec.done = true;
     rec.truncated = !!(m.truncated || m.stopped);
-    rec.activity = m.activity;
+    rec.sealed = m.sealed;
     rec.limitHit = m.limitHit || null;
     rec.context = m.context;
     ctx.mirror.syncBusy();

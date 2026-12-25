@@ -2,7 +2,7 @@ import { modelProvider, endpoint, authHeaders } from './provider.js';
 import { ollamaOptions } from './sampling.js';
 import { oneShotKwargPayload, stripNestedKwargs } from '../lib/catalog/kwargs.js';
 import { oneShotAnthropic } from './anthropic.js';
-import { memoFor, postWithRecovery, upstreamMessage } from './compat.js';
+import { memoFor, postWithRecovery, upstreamError } from './compat.js';
 import { queueKey, inLine } from './slots.js';
 import { normalizeMessages } from './wire.js';
 import { prefillWire, chunkText } from './stream.js';
@@ -27,7 +27,7 @@ async function oneShotDirect(model, messages, signal, maxTokens) {
       method: 'POST', headers: authHeaders(key),
       body: JSON.stringify({ model: model.internal_name, messages: normalizeMessages(spec.protocol, messages), stream: false, think: false, options: { ...ollamaOptions(model, spec), ...(maxTokens > 0 ? { num_predict: maxTokens } : {}) }, ...stripNestedKwargs(oneShotKwargPayload(model)) })
     }, signal);
-    if (!res.ok) throw new Error(upstreamMessage(res.status, await res.text().catch(() => '')));
+    if (!res.ok) throw upstreamError(res.status, await res.text().catch(() => ''));
     const json = await res.json();
     return { text: json.message?.content?.trim() || '', usage: usageOf(json.prompt_eval_count, json.eval_count) };
   }

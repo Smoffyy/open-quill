@@ -5,6 +5,7 @@ import { Wrench, FileText, Trash, Folder, Download, Search, Copy, Check, Termina
 import { baseName, dirOf } from '../../lib/files.js';
 import { extOf } from '../../lib/artifacts.js';
 import FileChip from '../artifacts/FileChip.jsx';
+import HiddenTag from '../ui/HiddenTag.jsx';
 import { t, tk, tp, fmtNumber } from '../../i18n.jsx';
 import { safeUrl } from '../../lib/safeurl.js';
 
@@ -184,7 +185,7 @@ function resultNote(call, res) {
   }
 }
 
-function BashCard({ call, result }) {
+function BashCard({ call, result, hidden }) {
   const [open, setOpen] = useState(null);
   const [copied, setCopied] = useState(false);
   const cmd = call?.cmd || '';
@@ -200,6 +201,7 @@ function BashCard({ call, result }) {
   return (
     <div className={'tool-bash' + (result ? '' : ' pending') + (failed ? ' err' : '') + (isOpen ? ' open' : '')}>
       <button className="tb-head" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen}>
+        {hidden && <HiddenTag />}
         <Terminal style={{ width: 14 }} />
         <span className="tb-label">{result ? t('Terminal') : t('Running')}</span>
         <code className="tb-peek">{oneLine}</code>
@@ -234,7 +236,7 @@ function BashCard({ call, result }) {
 
 function NamePending() { return <span className="tl-skel" aria-label={t('reading arguments')} />; }
 
-function ToolLine({ call, result, note, diff }) {
+function ToolLine({ call, result, note, diff, hidden }) {
   const v = verbsFor(call) || [call.tool, call.tool];
   const pending = !result;
   const verb = v[pending ? 0 : 1];
@@ -250,6 +252,7 @@ function ToolLine({ call, result, note, diff }) {
       tabIndex={openPath ? 0 : undefined}
       onKeyDown={openPath ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openArtifact(openPath); } } : undefined}
       data-tip={full || (target && target.text) || undefined}>
+      {hidden && <HiddenTag />}
       <Icon style={{ width: 20 }} className="tl-icon" />
       <span className="tl-verb">{verb}</span>
       {target ? <Target target={target} /> : pending ? <NamePending /> : null}
@@ -265,7 +268,7 @@ function ToolLine({ call, result, note, diff }) {
   );
 }
 
-function FileCard({ call, result }) {
+function FileCard({ call, result, hidden }) {
   const adds = result?.adds, dels = result?.dels;
   const unchanged = result && result.ok && result.unchanged;
   const showDiff = result && result.ok && (adds || dels) && (call.tool === 'create_file' || call.tool === 'str_replace');
@@ -275,10 +278,10 @@ function FileCard({ call, result }) {
       {dels ? <span className="del">−{dels}</span> : null}
     </span>
   ) : null;
-  return <ToolLine call={call} result={result} diff={diff} note={unchanged ? t('unchanged') : null} />;
+  return <ToolLine call={call} result={result} diff={diff} note={unchanged ? t('unchanged') : null} hidden={hidden} />;
 }
 
-function ArtifactCard({ call, result }) {
+function ArtifactCard({ call, result, hidden }) {
   const pending = !result;
   const failed = result && !result.ok;
   const name = (result && result.name) || call.path || call.partialPath || call.name || '';
@@ -291,6 +294,7 @@ function ArtifactCard({ call, result }) {
   return (
     <button type="button" className={'tool-artifact' + (pending ? ' pending' : '') + (failed ? ' err' : '')}
       disabled={!name} onClick={() => openArtifact(name)} aria-label={name ? t('Open {name}', { name }) : undefined}>
+      {hidden && <HiddenTag />}
       <FileChip ext={extOf(name)} size="md" />
       <span className="ta-body">
         <span className="ta-name">{name ? baseName(name) : <NamePending />}</span>
@@ -301,8 +305,8 @@ function ArtifactCard({ call, result }) {
   );
 }
 
-function ChipCard({ call, result }) {
-  return <ToolLine call={call} result={result} note={resultNote(call, result)} />;
+function ChipCard({ call, result, hidden }) {
+  return <ToolLine call={call} result={result} note={resultNote(call, result)} hidden={hidden} />;
 }
 
 function hostOf(url) {
@@ -311,7 +315,7 @@ function hostOf(url) {
   catch { return raw.replace(/^[a-z]+:\/\//i, '').split(/[/?#]/)[0]; }
 }
 
-function WebSearchCard({ call, result }) {
+function WebSearchCard({ call, result, hidden }) {
   const [open, setOpen] = useState(false);
   const pending = !result;
   const failed = result && !result.ok;
@@ -319,6 +323,7 @@ function WebSearchCard({ call, result }) {
   return (
     <div className={'tool-bash ws' + (pending ? ' pending' : '') + (failed ? ' err' : '') + (open ? ' open' : '')}>
       <button className="tb-head" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {hidden && <HiddenTag />}
         <Search style={{ width: 14 }} />
         <span className="tb-label">{pending ? t('Searching the web') : t('Web search')}</span>
         <code className="tb-peek">{call.query ? `"${call.query}"` : ''}</code>
@@ -354,7 +359,7 @@ function WebSearchCard({ call, result }) {
   );
 }
 
-function ConsultCard({ call, result }) {
+function ConsultCard({ call, result, hidden }) {
   const [open, setOpen] = useState(false);
   const pending = !result;
   const failed = result && !result.ok;
@@ -362,6 +367,7 @@ function ConsultCard({ call, result }) {
   return (
     <div className={'tool-bash tool-consult' + (pending ? ' pending' : '') + (failed ? ' err' : '') + (open ? ' open' : '')}>
       <button className="tb-head" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {hidden && <HiddenTag />}
         <Users style={{ width: 14 }} />
         <span className="tb-label">{pending ? t('Consulting {name}', { name }) : t('Consulted {name}', { name })}</span>
         {!pending && !failed && result.images > 0 && <span className="tl-note">{plural(result.images, '{n} image', '{n} images')}</span>}
@@ -391,15 +397,19 @@ function ConsultCard({ call, result }) {
 
 const TOOL_ALIAS = { run: 'bash', shell: 'bash', write_file: 'create_file', edit_file: 'str_replace', insert_lines: 'str_replace', read_file: 'view', cat: 'view', ls: 'list_files', tree: 'list_files', glob: 'find', grep: 'search', mv: 'move_file', cp: 'copy_file', rm: 'delete_file', mkdir: 'make_dir', unzip: 'extract_zip', zip: 'bundle_zip', reset: 'clear_sandbox' };
 
-function ToolCard({ call, result }) {
+function cardFor(tool) {
+  if (tool === 'web_search') return WebSearchCard;
+  if (tool === 'bash') return BashCard;
+  if (tool === 'consult_model') return ConsultCard;
+  if (tool === 'artifact' || tool === 'artifact_edit') return ArtifactCard;
+  return FILE_TOOLS.has(tool) ? FileCard : ChipCard;
+}
+
+function ToolCard({ call, result, hidden = false }) {
   if (!call || !call.tool) return null;
   const c = TOOL_ALIAS[call.tool] ? { ...call, tool: TOOL_ALIAS[call.tool] } : call;
-  if (c.tool === 'web_search') return <WebSearchCard call={c} result={result} />;
-  if (c.tool === 'bash') return <BashCard call={c} result={result} />;
-  if (c.tool === 'consult_model') return <ConsultCard call={c} result={result} />;
-  if (c.tool === 'artifact' || c.tool === 'artifact_edit') return <ArtifactCard call={c} result={result} />;
-  if (FILE_TOOLS.has(c.tool)) return <FileCard call={c} result={result} />;
-  return <ChipCard call={c} result={result} />;
+  const Card = cardFor(c.tool);
+  return <Card call={c} result={result} hidden={hidden} />;
 }
 export default React.memo(ToolCard, (a, b) =>
-  JSON.stringify(a.call) === JSON.stringify(b.call) && JSON.stringify(a.result) === JSON.stringify(b.result));
+  a.hidden === b.hidden && JSON.stringify(a.call) === JSON.stringify(b.call) && JSON.stringify(a.result) === JSON.stringify(b.result));

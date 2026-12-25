@@ -65,6 +65,8 @@ import Greeting from './components/chat/Greeting.jsx';
 import { SEASON_ICONS } from './components/chat/seasonlabels.js';
 import { useSeason } from './lib/useseason.js';
 import ChatError from './components/chat/ChatError.jsx';
+import ViewFrame from './components/ui/ViewFrame.jsx';
+import { unsavedError, withoutFailure } from './lib/chaterrors.js';
 import QueuedMessages from './components/chat/QueuedMessages.jsx';
 import ChordHint from './components/ui/ChordHint.jsx';
 import Outline from './components/chat/Outline.jsx';
@@ -899,7 +901,7 @@ export default function App() {
 
   function wsSend(obj) {
     if (socketSend(withClient(obj, getLang()))) return true;
-    setChatErrors(prev => ({ ...prev, [activeKey()]: t('Connection lost, reconnecting. Try again in a moment.') }));
+    setChatErrors(prev => ({ ...prev, [activeKey()]: { message: t('Connection lost, reconnecting. Try again in a moment.') } }));
     return false;
   }
 
@@ -908,6 +910,12 @@ export default function App() {
     const k = key || activeKey();
     setChatErrors(prev => { if (!(k in prev)) return prev; const n = { ...prev }; delete n[k]; return n; });
   }
+  const dismissFailure = useCallback((messageId) => {
+    dismissError();
+    setMessages(ms => withoutFailure(ms, messageId));
+    api.patch('/api/chats/' + activeIdRef.current + '/messages/' + messageId, { failure: null }).catch(() => {});
+  }, []);
+  const chatError = unsavedError(chatErrors[activeKey()], messages);
   const steer = useCallback((text) => {
     const id = activeKey();
     const body = String(text || '').trim();
@@ -998,13 +1006,13 @@ export default function App() {
     const out = stream.commit();
     const id = out.assistantId || (r && r.assistantId) || ('a' + Date.now());
     const mid = out.modelId || (r ? r.model_id : currentIdRef.current);
-    const session = key === 'incognito' && r ? { reasoningSegs: r.reasonSegs, activity: r.activity, steers: r.steers, limitHit: r.limitHit } : null;
+    const session = key === 'incognito' && r ? { reasoningSegs: r.reasonSegs, sealed: r.sealed, steers: r.steers, limitHit: r.limitHit } : null;
     if (session && r.context) setIncognitoContext(r.context);
     if (r && r.done) dropRec(key);
     setStopping(false);
     if (out.content || out.reasoning) {
       setMessages(ms => ms.some(m => m.id === id)
-        ? ms.map(m => (m.id === id ? { ...m, ...session, content: out.content, reasoning: out.reasoning || m.reasoning, truncated: !!(r && r.truncated) } : m))
+        ? ms.map(m => (m.id === id ? { ...m, ...session, failure: null, content: out.content, reasoning: out.reasoning || m.reasoning, truncated: !!(r && r.truncated) } : m))
         : [...ms,{ id, role: 'assistant', content: out.content, reasoning: out.reasoning, model_id: mid, truncated: !!(r && r.truncated), ...session }]);
     }
     clearLive();
@@ -1639,7 +1647,7 @@ export default function App() {
   function sendIncognito(list, extra) {
     const turns = list
       .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-      .map(m => ({ role: m.role, content: m.content, truncated: !!m.truncated, attachments: m.attachments, activity: m.activity, reasoning: m.reasoning, reasoning_segs: m.reasoningSegs }));
+      .map(m => ({ role: m.role, content: m.content, truncated: !!m.truncated, attachments: m.attachments, sealed: m.sealed }));
     const sent = wsSend({ type: 'incognito', modelId: currentId, ...genOptsRef.current, params: chatGenParams, systemOverride: chatSysOverride, mcpOff: chatMcpOff, messages: turns, ...extra });
     if (!sent) return false;
     for (const m of turns) for (const a of m.attachments || []) heldFiles.current.add(a.url);
@@ -1653,7 +1661,8 @@ export default function App() {
     const rewind = (ms) => {
       const idx = ms.findIndex(m => m.id === messageId);
       if (idx === -1) return ms;
-      return ms.slice(0, ms[idx].role === 'user' ? idx + 1 : idx);
+      const kept = ms.slice(0, ms[idx].role === 'user' ? idx + 1 : idx);
+      return withoutFailure(kept, kept.at(-1)?.id);
     };
     if (incognito) {
       if (!sendIncognito(rewind(messagesRef.current))) return;
@@ -1672,7 +1681,7 @@ export default function App() {
 
   const editMessage = useCallback((messageId, newContent) => {
     if (streaming || !currentId || (!activeId && !incognito)) return;
-    const revise = (ms) => { const idx = ms.findIndex(m => m.id === messageId); if (idx === -1) return ms; const copy = ms.slice(0, idx + 1); copy[idx] = { ...copy[idx], content: newContent }; return copy; };
+    const revise = (ms) => { const idx = ms.findIndex(m => m.id === messageId); if (idx === -1) return ms; const copy = ms.slice(0, idx + 1); copy[idx] = { ...copy[idx], content: newContent, failure: null }; return copy; };
     const revised = revise(messagesRef.current);
     setMessages(revise);
     pinToBottom(true, 20);
@@ -1943,7 +1952,7 @@ export default function App() {
         attachCombo: comboLabel(kb.attachFiles)
       }}
       scroll={{ scrollRef, onScroll, onWheel, onTouchMove, showJump, jumpDown }}
-      error={chatErrors[activeKey()]} onDismissError={() => dismissError()}
+      error={chatError} onDismissError={() => dismissError()} onDismissFailure={dismissFailure}
       onRename={renameChat} onToggleStar={() => { if (activeId) toggleStar(activeId); }} onDelete={() => { if (activeId) confirmDeleteChat(activeId); }}
       onRetry={regenerate} onContinue={blocksModel(usage, model) ? null : continueReply} onUndo={undoFiles} onOpenFile={openCodeFile}
       onBuildPlan={() => { setPlanMode(false); send([], t('Go ahead and build the plan.'), { plan: false }); }}
@@ -2113,20 +2122,23 @@ export default function App() {
                   let lastA = null;
                   for (let i = renderList.length - 1; i >= 0; i--) if (renderList[i].role === 'assistant') { lastA = renderList[i]; break; }
                   return renderList.map(msg => (
-                    <Message key={msg._k || msg.id} msg={msg} speech={speech} latest={msg === lastA} model={resolveMsgModel(msg, model)} chatId={chatShared ? null : askKey} pins={chatPins} chatEnded={chatEnded}
+                    <React.Fragment key={msg._k || msg.id}>
+                    <Message msg={msg} speech={speech} latest={msg === lastA} model={resolveMsgModel(msg, model)} chatId={chatShared ? null : askKey} pins={chatPins} chatEnded={chatEnded}
                       canContinue={(canContinue || !!msg.truncated) && !streaming && !chatEnded && msg === lastA && !msg._streaming && !blocksModel(usage, model)}
                       onContinue={continueReply}
                       steers={msg._streaming ? liveSteers : (msg.steers || null)}
                       status={msg._streaming ? modelStatus : null}
                       statusDelay={statusDelay}
-                      streaming={!!msg._streaming} phase={msg._streaming ? ((modelById.get(currentId)?.hideThinking && phase === 'thinking') ? 'generating' : phase) : 'static'} liveCall={msg._streaming ? liveCall : null} liveCalls={msg._streaming ? liveCalls : EMPTY_CALLS}
+                      streaming={!!msg._streaming} phase={msg._streaming ? phase : 'static'} liveCall={msg._streaming ? liveCall : null} liveCalls={msg._streaming ? liveCalls : EMPTY_CALLS}
                       onTogglePinFile={chatShared || incognito ? null : togglePinFile} onRegenerate={regenerate} onEdit={editMessage} onEditAssistant={editAssistantMessage} onDelete={deleteMessage} onSelectBranch={selectBranch} onFork={incognito ? null : forkChat} onTogglePin={chatShared || incognito ? null : togglePin}
                       showSpeed={showMsgSpeed}
                       showIcon={msg.role === 'assistant' && (layout.replyIcon === 'every' || (lastA && msg.id === lastA.id))}
                       fadeWords={fadeWords} />
+                    {msg.failure && <ChatError {...msg.failure} onDismiss={() => dismissFailure(msg.id)} />}
+                    </React.Fragment>
                   ));
                 })()}
-                {chatErrors[activeKey()] && <ChatError message={chatErrors[activeKey()]} onDismiss={() => dismissError()} />}
+                {chatError && <ChatError {...chatError} onDismiss={() => dismissError()} />}
                 <QueuedMessages items={queuedList} onRemove={(id) => setQueue(l => l.filter(x => x.id !== id))} />
                 {queued && !streaming && (
                   <div className="msg assistant"><div className="queue-wait"><BrandMark className="think-dot" state="thinking" /> {t("Waiting for queue…")}</div></div>
@@ -2192,6 +2204,7 @@ export default function App() {
       {cmdkOpen && <CommandPalette commands={commands} ready={modelsReady && chatsLoaded} onClose={() => setCmdkOpen(false)} />}
     </div>
     {can(user, 'admin.interface') && <Suspense fallback={null}><BuildMode user={user} /></Suspense>}
+    <ViewFrame view={user?.view} />
     </ThemeProvider>
     </LayoutContext.Provider>
   );

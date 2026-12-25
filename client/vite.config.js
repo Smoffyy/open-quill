@@ -38,11 +38,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:3001',
-      '/health': 'http://localhost:3001',
-      '/uploads': 'http://localhost:3001',
-      '/scim': 'http://localhost:3001',
-      '/ws': { target: 'ws://localhost:3001', ws: true }
+      ...Object.fromEntries(['/api', '/health', '/uploads', '/scim'].map(path => [path, { target: 'http://localhost:3001', changeOrigin: false }])),
+      '/ws': { target: 'ws://localhost:3001', ws: true, changeOrigin: false }
     }
   }
 });

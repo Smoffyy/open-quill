@@ -5,6 +5,7 @@ import { readStore, writeStore, writeLiveStore, THEME_STORE_KEY } from '../appea
 import { invalidateModelShapes } from '../catalog/models.js';
 import { draftFeatures, syncAllModels } from '../prompt/systemprompt.js';
 import { diffState, applyState, expandKeys, touchedModelIds } from './changes.js';
+import { draftFrameFor } from './visibility.js';
 import { broadcastConfig, broadcastAdmins } from '../ws/broadcast.js';
 
 const KEEP_RELEASES = 50;
@@ -193,7 +194,7 @@ const remaining = () => diffState(readState('live'), readState('draft'));
 
 function settle(rel) {
   broadcastConfig(rel.version);
-  broadcastAdmins({ type: 'admin_draft', scope: 'release', version: rel.version });
+  broadcastAdmins(() => ({ type: 'admin_draft', scope: 'release', version: rel.version }));
 }
 
 export function publish(user, { keys = null, note = '', base = null } = {}) {
@@ -236,7 +237,7 @@ export function discard(user, { keys = null, onlyOwn = false } = {}) {
     if (Object.keys(after).some(k => after[k] !== before[k])) syncAllModels(before, after);
     pruneEdits(remaining());
   });
-  broadcastAdmins({ type: 'admin_draft', scope: 'all', by: user?.id || null });
+  broadcastAdmins(() => ({ type: 'admin_draft', scope: 'all', by: user?.id || null }));
   return { count: chosen.length };
 }
 
@@ -301,5 +302,6 @@ export const tabOf = (req) => String(req?.get?.('x-oq-tab') || '').slice(0, 64);
 
 export function staged(req, scope, { keys = [], ...data } = {}) {
   noteEdits(req.user, keys);
-  broadcastAdmins({ type: 'admin_draft', scope, tab: tabOf(req), by: req.user?.id || null, ...data });
+  const frame = { type: 'admin_draft', scope, tab: tabOf(req), by: req.user?.id || null, ...data };
+  broadcastAdmins(user => draftFrameFor(user, frame));
 }

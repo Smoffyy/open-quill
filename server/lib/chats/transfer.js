@@ -10,6 +10,7 @@ import { createProject, projectText } from '../projects/projectrows.js';
 import { cleanTags, parseTags } from './chattags.js';
 import { createFolder, folderName, foldersOf } from './folders.js';
 import { ensureChain, sortedMsgs } from './tree.js';
+import { visibleReply } from './replyview.js';
 
 const TITLE_MAX = 200;
 const INSTRUCTIONS_MAX = 8000;
@@ -25,11 +26,12 @@ function exportMessage(m, user, files) {
     if (file) files.add(file);
     return { name: a.name, type: a.type, size: a.size, file };
   });
+  const shown = visibleReply(user, m);
   return {
-    id: m.id, parent_id: m.parent_id ?? null, role: m.role, content: m.content || '', created_at: m.created_at,
+    id: m.id, parent_id: m.parent_id ?? null, role: m.role, content: shown.content, created_at: m.created_at,
     model_id: m.model_id || undefined, model_name: m.model_name || undefined,
-    reasoning: m.reasoning || undefined, reasoning_ms: m.reasoning_ms || undefined,
-    reasoning_segs: m.reasoning_segs || undefined, reasoning_seg_ms: m.reasoning_seg_ms || undefined,
+    reasoning: shown.reasoning || undefined, reasoning_ms: m.reasoning_ms || undefined,
+    reasoning_segs: shown.segs || undefined, reasoning_seg_ms: shown.segMs || undefined,
     pinned: m.pinned || undefined, truncated: m.truncated || undefined,
     attachments: attachments.length ? attachments : undefined
   };

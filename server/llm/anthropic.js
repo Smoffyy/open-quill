@@ -295,7 +295,7 @@ export function friendlyError(err, model, base) {
     if (cause?.code === 'EGRESS_BLOCKED' || cause?.name === 'AbortError') return cause;
     let where = base;
     try { where = new URL(base).origin; } catch {}
-    return new Error(`Could not reach the model provider at ${where} (${cause?.code || cause?.message || err.message}).`, { cause: err });
+    return Object.assign(new Error(`Could not reach the model provider at ${where} (${cause?.code || cause?.message || err.message}).`, { cause: err }), { code: 'UNREACHABLE' });
   }
   if (!(err instanceof APIError)) return err;
   const detail = errorText(err);
@@ -309,7 +309,7 @@ export function friendlyError(err, model, base) {
     429: 'Anthropic is rate limiting this key. Try again shortly',
     529: 'Anthropic is overloaded right now. Try again shortly'
   }[err.status] || 'Anthropic returned an error';
-  return new Error(`Upstream error ${err.status}: ${lead}. ${detail}`.trim(), { cause: err });
+  return Object.assign(new Error(`Upstream error ${err.status}: ${lead}. ${detail}`.trim(), { cause: err }), { upstream: err.status });
 }
 
 const FINISH = { __proto__: null, end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length', tool_use: 'tool_calls', pause_turn: 'pause_turn', refusal: 'refusal' };

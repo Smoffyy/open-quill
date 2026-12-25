@@ -9,8 +9,9 @@ import { buildSkillFile, skillLines, CONTENT_MAX } from '../lib/skills/skillfile
 
 const WORKSPACE = 'Workspace';
 
-function workspaceView() {
-  return workspaceSkills.list().map(s => ({
+function workspaceView(user) {
+  const visible = can(user, 'admin.tools') ? workspaceSkills.list() : workspaceSkills.getEnabled();
+  return visible.map(s => ({
     id: s.id,
     name: s.name,
     description: s.description || '',
@@ -43,7 +44,7 @@ export default function registerSkillRoutes(app) {
       const s = db.skills.byId(id);
       if (s && s.user_id !== req.user.id) shared.push(viewFor(req.user, s, level));
     }
-    res.json({ skills: [...workspaceView(), ...mine, ...shared] });
+    res.json({ skills: [...workspaceView(req.user), ...mine, ...shared] });
   });
 
   app.post('/api/skills', authMiddleware, requirePermission('skills.create'), (req, res) => {

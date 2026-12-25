@@ -75,7 +75,7 @@ export default function McpSection() {
     setError('');
     setBusy('save');
     try {
-      const { headersTouched, envTouched, headerNames, envNames, tools, ...body } = draft;
+      const { headersTouched, envTouched, headerNames, envNames, headersMoved, tools, ...body } = draft;
       if (draft.id && !headersTouched) delete body.headers;
       if (draft.id && !envTouched) delete body.env;
       const r = draft.id ? await api.patch('/api/admin/mcp/' + draft.id, body) : await api.post('/api/admin/mcp', body);
@@ -253,7 +253,7 @@ export default function McpSection() {
                 )}
               </Field>
             )}
-            <Field label={t('Name')} hint={t('Shown to admins only. Tool names come from the server itself.')}>
+            <Field label={t('Name')} hint={t('Members see this name. Tool names come from the server itself.')}>
               <Input value={draft.name} placeholder={t('filesystem')}
                 onChange={(e) => setDraft(d => ({ ...d, name: e.target.value }))} />
             </Field>
@@ -297,6 +297,7 @@ export default function McpSection() {
                   {draft.headerNames?.length > 0 && !draft.headersTouched && (
                     <Acts><Btn size="sm" kind="quiet" onClick={() => setDraft(d => ({ ...d, headers: '', headersTouched: true }))}>{t('Remove saved headers')}</Btn></Acts>
                   )}
+                  {draft.headersMoved && !draft.headersTouched && <Note>{t('The saved headers were entered for another address, so they are not sent to this one. Enter them again to use them here.')}</Note>}
                 </Field>
               </>
             )}

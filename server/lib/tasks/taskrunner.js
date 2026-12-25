@@ -18,7 +18,9 @@ async function runTask(user, task, turn) {
   const verdict = await screenPrompt(user, task.prompt, task.model_id);
   if (verdict.allowed) return runCompletion(turn);
   const chatId = turn.chat.id;
-  live.sendLive(user.id, { type: 'error', chatId, error: blockedMessage(verdict) });
+  const failure = { error: blockedMessage(verdict) };
+  db.messages.update(db.chats.byId(chatId)?.active_leaf, { failure });
+  live.sendLive(user.id, { type: 'error', chatId, ...failure });
   live.sendLive(user.id, { type: 'done', chatId });
 }
 
@@ -76,7 +78,10 @@ export function runDueTasks() {
   for (const task of dueTasks(at)) {
     let r;
     try { r = fireTask(task); }
-    catch (err) { r = { error: err?.message || 'The task could not start.' }; }
+    catch (err) {
+      console.error('[tasks] could not start', task.id, err);
+      r = { error: 'The task could not start.' };
+    }
     const patch = { updated_at: at, next_run: nextRun(task.schedule, at), last_error: r.error || '' };
     if (r.error) console.warn('[tasks] could not run', task.id, '-', r.error);
     else Object.assign(patch, { last_run: at, last_chat_id: r.chatId });

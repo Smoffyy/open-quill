@@ -13,7 +13,7 @@ export function requestCode(user) {
 }
 
 export function announceWaiting(user = null) {
-  const online = new Set([...clients.values()].map(c => c.userId));
+  const online = new Set([...clients.values()].filter(c => !c.session?.view_as).map(c => c.userId));
   const approvers = [...online].filter(id => can(db.users.byId(id), 'admin.users'));
   broadcastToUsers(approvers, { type: 'waiting', count: db.users.waiting(), ...(user ? { email: user.email } : {}) });
 }

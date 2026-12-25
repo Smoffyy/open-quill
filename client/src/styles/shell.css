@@ -226,11 +226,11 @@ body:has(.app.has-bg) > .model-submenu.pinned {
 
   .overlay { padding: 16px !important; place-items: center; }
   .summary-modal {
-    width: 100% !important; max-width: 100% !important; max-height: min(720px, calc(100dvh - 32px)); overflow: hidden auto;
+    width: 100% !important; max-width: 100% !important; max-height: min(720px, calc(100dvh - 32px - var(--view-space, 0px))); overflow: hidden auto;
   }
 
   /* settings modal: stack nav on top */
-  .modal { width: 100% !important; max-width: 100% !important; height: min(720px, calc(100dvh - 32px)) !important; max-height: calc(100dvh - 32px); flex-direction: column; }
+  .modal { width: 100% !important; max-width: 100% !important; height: min(720px, calc(100dvh - 32px - var(--view-space, 0px))) !important; max-height: calc(100dvh - 32px - var(--view-space, 0px)); flex-direction: column; }
   :root:root .modal > .modal-side {
     display: flex; width: 100%; height: auto; flex-direction: row; align-items: center; gap: 4px;
     overflow: auto hidden; padding: 8px 12px 16px; border-right: none;

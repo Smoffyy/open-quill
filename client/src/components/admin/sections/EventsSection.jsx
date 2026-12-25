@@ -11,7 +11,8 @@ const CATEGORIES = [
   { value: 'signin', label: tk('Sign-in') },
   { value: 'access', label: tk('Access') },
   { value: 'provisioning', label: tk('Provisioning') },
-  { value: 'administration', label: tk('Administration') }
+  { value: 'administration', label: tk('Administration') },
+  { value: 'system', label: tk('System') }
 ];
 
 function meta(m) {

@@ -3,6 +3,7 @@ import { graph, groupsOfUser, pathTo } from './groups.js';
 import { MEMBER, ADMIN as ADMIN_TIER, tierOf } from './permissions.js';
 import { mfaPolicy, hasTotp } from '../identity/mfa.js';
 import { LruMap } from '../core/lru.js';
+import { shownRole, storedRole } from './viewas.js';
 
 export const ACTIVE = 'active';
 export const DISABLED = 'disabled';
@@ -11,18 +12,18 @@ const EMPTY = new Set();
 const MEMO_MAX = 2000;
 const memo = new LruMap(MEMO_MAX);
 
-export const roleOf = (user) => (user && typeof user.role === 'string' && user.role ? user.role : PENDING);
+export const roleOf = (user) => shownRole(user) || storedRole(user);
 export const isActive = (user) => !!user && user.status !== DISABLED;
 export const isManaged = (user) => ['scim', 'ldap', 'header'].includes(user?.source);
 export const isOwner = (user) => isActive(user) && roleOf(user) === OWNER;
 export const rankOf = (user) => rankOfRole(roleOf(user));
 export function mfaRequired(user) {
   const policy = mfaPolicy();
-  return policy === 'everyone' || (policy === 'admins' && [...permissionsOfRole(roleOf(user))].some(p => tierOf(p) === ADMIN_TIER));
+  return policy === 'everyone' || (policy === 'admins' && [...permissionsOfRole(storedRole(user))].some(p => tierOf(p) === ADMIN_TIER));
 }
 
 export function gateOf(user, session = null) {
-  if (roleOf(user) === PENDING) return 'pending';
+  if (storedRole(user) === PENDING) return 'pending';
   if (session?.mfa === 'idp') return null;
   return mfaRequired(user) && !hasTotp(user.id) ? 'mfa' : null;
 }
@@ -30,7 +31,7 @@ export function gateOf(user, session = null) {
 const holdsEverything = (role) => role === OWNER || role === ADMIN;
 
 export function groupIdsOf(user) {
-  if (!isActive(user) || roleOf(user) === PENDING) return EMPTY;
+  if (!isActive(user) || roleOf(user) === PENDING || shownRole(user)) return EMPTY;
   return new Set(groupsOfUser(user.id).keys());
 }
 
@@ -39,7 +40,7 @@ export function permissionsOf(user) {
   const role = roleOf(user);
   if (role === PENDING) return EMPTY;
   const base = permissionsOfRole(role);
-  if (holdsEverything(role)) return base;
+  if (holdsEverything(role) || shownRole(user)) return base;
   const key = `${role}:${graph().key}:${rolesKey()}`;
   const hit = memo.get(user.id);
   if (hit && hit.key === key) return hit.set;

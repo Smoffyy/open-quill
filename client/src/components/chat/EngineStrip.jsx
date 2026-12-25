@@ -66,7 +66,7 @@ export default function EngineStrip({ telemetry, streaming, route }) {
       <div ref={trackLift} className={'engine-strip' + (streaming ? '' : ' final')} role="status" aria-live="off">
       <span className="es-icon"><Gauge style={{ width: 13 }} /></span>
       {route && (
-        <span className="es-stat es-route" data-tip={t('Chosen by {hub} because of: {via}', { hub: route.hubName, via: route.via })}>
+        <span className="es-stat es-route" data-tip={route.via ? t('Chosen by {hub} because of: {via}', { hub: route.hubName, via: route.via }) : t('Chosen by {hub}', { hub: route.hubName })}>
           <span className="es-label">{t('via')}</span> {route.modelName}
         </span>
       )}

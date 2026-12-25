@@ -4,6 +4,7 @@ import { copyText } from '../../lib/clipboard.js';
 import { t } from '../../i18n.jsx';
 import { parseSteps, lastSentence, thoughtSeconds, LINE_HOLD_MS } from '../../lib/reasoning.js';
 import { useLayout } from '../../lib/uselayout.js';
+import HiddenTag from '../ui/HiddenTag.jsx';
 
 const COLLAPSE_MS = 560;
 
@@ -43,7 +44,7 @@ function elapsedLabel(secs) {
   return t('{m}m {s}s', { m: Math.floor(secs / 60), s: secs % 60 });
 }
 
-export default function ReasoningBlock({ text, live, durationMs = 0, collapsible = true }) {
+export default function ReasoningBlock({ text, live, durationMs = 0, restricted = false }) {
   const layout = useLayout();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -137,7 +138,17 @@ export default function ReasoningBlock({ text, live, durationMs = 0, collapsible
     return () => clearTimeout(timer);
   }, [copied]);
 
-  if (!text) return null;
+  if (!text) {
+    if (!live || !restricted) return null;
+    return (
+      <div className={'reasoning live' + (rolling ? ' rolling' : ' carded')}>
+        <div className="reasoning-head static live">
+          {!rolling && <Bulb className="rb-icon" />}
+          <span className="rb-label shimmer">{t('Thinking…')}</span>
+        </div>
+      </div>
+    );
+  }
 
   const shim = live ? ' shimmer' : '';
   const headLine = rolling && (live || line.cur) ? (
@@ -148,17 +159,6 @@ export default function ReasoningBlock({ text, live, durationMs = 0, collapsible
     </span>
   ) : null;
 
-  if (!collapsible) {
-    if (!live) return null;
-    return (
-      <div className={'reasoning live' + (rolling ? ' rolling' : ' carded')}>
-        <div className="reasoning-head static live">
-          {!rolling && <Bulb className="rb-icon" />}
-          {headLine || <span className="rb-label shimmer">{t("Thinking…")}</span>}
-        </div>
-      </div>
-    );
-  }
 
   const carded = live && !rolling;
   const peeking = carded && !open;
@@ -184,6 +184,7 @@ export default function ReasoningBlock({ text, live, durationMs = 0, collapsible
     <div ref={rootRef} className={'reasoning' + (open ? ' open' : '') + (live ? ' live' : '') + (carded ? ' carded' : '') + (rolling ? ' rolling' : '')}>
       <button className={'reasoning-head' + (open ? ' open' : '') + (live ? ' live' : '')}
         onClick={toggle} aria-expanded={open}>
+        {restricted && <HiddenTag />}
         {live && !rolling && <Bulb className="rb-icon" />}
         {headLine || (!(rolling && live) && <span className={'rb-label' + shim}>{label}</span>)}
         <span className={'rb-meta' + (line.cur || !live ? ' on' : '')}>

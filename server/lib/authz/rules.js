@@ -1,5 +1,6 @@
 import { db } from '../../db.js';
 import { can, isOwner, isActive, rankOf, roleOf } from './effective.js';
+import { storedRole } from './viewas.js';
 import { roleExists, rankOfRole, OWNER } from './roles.js';
 
 export function canActOn(actor, target) {
@@ -15,9 +16,9 @@ export function canAssign(actor, target, role) {
 }
 
 export function activeOwnerCount(exceptId = null) {
-  return db.users.all().filter(u => u.id !== exceptId && isOwner(u)).length;
+  return db.users.all().filter(u => u.id !== exceptId && isActive(u) && storedRole(u) === OWNER).length;
 }
 
 export function isLastOwner(user) {
-  return !!user && roleOf(user) === OWNER && isActive(user) && activeOwnerCount(user.id) === 0;
+  return !!user && storedRole(user) === OWNER && isActive(user) && activeOwnerCount(user.id) === 0;
 }

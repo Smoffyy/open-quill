@@ -7,7 +7,7 @@ export const PERMISSIONS = [
   { id: 'chats.delete', tier: MEMBER, category: 'chats' },
   { id: 'chats.export', tier: MEMBER, category: 'chats' },
   { id: 'chats.incognito', tier: MEMBER, category: 'chats' },
-  { id: 'chats.inspect', tier: MEMBER, category: 'chats' },
+  { id: 'chats.inspect', tier: MEMBER, category: 'chats', baseline: false },
   { id: 'chats.advanced', tier: MEMBER, category: 'chats', baseline: false },
   { id: 'chats.share', tier: MEMBER, category: 'chats' },
   { id: 'models.unavailable', tier: MEMBER, category: 'chats', baseline: false },

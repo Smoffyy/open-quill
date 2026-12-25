@@ -343,6 +343,9 @@
 .reasoning-head .rb-icon { width: 17px; height: 17px; opacity: .8; flex-shrink: 0; }
 .reasoning-head .chev { width: 11px; height: 11px; margin-left: -6px; opacity: .6; transition: transform .38s cubic-bezier(.16, 1, .3, 1), opacity .15s ease; }
 .reasoning-head.open .chev { transform: rotate(90deg); }
+.hidden-tag { display: inline-flex; flex-shrink: 0; color: var(--text-faint); }
+.hidden-tag svg, :root:root .tool-line .hidden-tag svg { width: 16px; height: 16px; }
+:is(.tool-line, .tb-head, .tool-artifact, .cx-step-head):has(.hidden-tag) :is(span, code, svg) { color: var(--text-faint); }
 .reasoning-head.static { cursor: default; }
 .reasoning-head.static:hover { color: var(--text-muted); background: none; }
 
@@ -574,6 +577,8 @@
 .chat-error-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .chat-error-title { font-size: 13px; font-weight: 600; color: color-mix(in srgb, #e0563f 78%, var(--text)); }
 .chat-error-text { font-size: 13.5px; line-height: 1.5; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-error-detail { margin-top: 4px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-error-ref { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; user-select: all; }
 .chat-error-actions { flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
 .chat-error-x, .chat-error-copy { flex-shrink: 0; color: var(--text-muted); width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; transition: background var(--fx-t, .12s), color var(--fx-t, .12s); }
 .chat-error-x:hover, .chat-error-copy:hover { background: var(--hover-mid); color: var(--text); }

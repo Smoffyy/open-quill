@@ -3,6 +3,7 @@ import { recordUsage, usageRefusal } from '../lib/members/budget.js';
 import { oneShotFull, stripThink } from '../llm/index.js';
 import { resolveModel } from '../lib/catalog/models.js';
 import { can } from '../lib/authz/effective.js';
+import { toolFailure } from '../lib/core/failures.js';
 import { readImageDataUri, imageKind } from '../lib/files/uploads.js';
 import { activePath } from '../lib/chats/tree.js';
 import { promptVars } from '../lib/context/convo.js';
@@ -83,7 +84,8 @@ export async function runConsult({ model, targets, call, chatId, userId, client 
   const r = await oneShotFull(target, messages, { signal });
   recordUsage(userId, target, r.usage, label);
   const answer = stripThink(target, r.text || '').trim().slice(0, ANSWER_MAX);
-  if (!answer) return { ok: false, model: label, error: r.error ? `${label} could not answer: ${r.error.slice(0, 300)}` : `${label} returned no answer.` };
+  if (!answer && r.error) return { ok: false, model: label, error: toolFailure(new Error(`${label} could not answer: ${r.error.slice(0, 300)}`), user, `${label} could not answer right now.`) };
+  if (!answer) return { ok: false, model: label, error: `${label} returned no answer.` };
   return { ok: true, model: label, answer, images: images.length };
 }
 

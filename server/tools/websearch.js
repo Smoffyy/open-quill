@@ -4,6 +4,7 @@ import net from 'net';
 import { unguardedFetch, webSearchEgressAllowed, isPrivateAddress } from '../lib/net/egress.js';
 import { safeUrl } from '../lib/shared/safeurl.js';
 import { hostAddress } from '../lib/core/localhost.js';
+import { toolFailure } from '../lib/core/failures.js';
 
 export function webSearchConfig() {
   let domains = [];
@@ -98,7 +99,7 @@ async function ingestPage(url, signal) {
   } catch { return { text: '', chars: 0, truncated: false }; }
 }
 
-export async function runWebSearch(call, signal = null) {
+export async function runWebSearch(call, signal = null, user = null) {
   const cfg = webSearchConfig();
   if (!cfg.enabled) return { ok: false, error: 'Web search is disabled.' };
   if (!cfg.url) return { ok: false, error: 'No search engine URL configured.' };
@@ -119,7 +120,8 @@ export async function runWebSearch(call, signal = null) {
     }));
     return { ok: true, query, count: results.length, results };
   } catch (e) {
-    return { ok: false, error: 'Search failed: ' + String(e.message || e).slice(0, 200) };
+    console.warn('[web search]', e);
+    return { ok: false, error: toolFailure(new Error('Search failed: ' + String(e.message || e).slice(0, 200)), user, 'Web search is not available right now.') };
   }
 }
 

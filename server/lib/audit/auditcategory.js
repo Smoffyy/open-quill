@@ -1,4 +1,4 @@
-export const AUDIT_CATEGORIES = ['signin', 'access', 'provisioning', 'administration'];
+export const AUDIT_CATEGORIES = ['signin', 'access', 'provisioning', 'administration', 'system'];
 
 const RULES = [
   ['signin', [
@@ -7,7 +7,8 @@ const RULES = [
     /^user\.(recover|mfa_reset|sessions_revoke)$/
   ]],
   ['provisioning', [/^scim\./, /^user\.(provision|register|delete)$/, /^account\.delete$/, /^auth\.ldap_sync$/]],
-  ['access', [/^share\./, /^group\./, /^role\./, /^review\./, /^user\.(role|approve|decline|commands|disable|enable|budget)$/, /^usage\.claim$/]]
+  ['access', [/^share\./, /^group\./, /^role\./, /^review\./, /^user\.(role|approve|decline|commands|disable|enable|budget)$/, /^usage\.claim$/]],
+  ['system', [/^reply\.failed$/]]
 ];
 
 export function auditCategory(action) {

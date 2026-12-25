@@ -22,10 +22,10 @@ test('the now marker sits where the time is, within the bar', () => {
 });
 
 test('only priced models are held back at an enforced limit', () => {
-  const paid = { priceIn: 0, priceOut: 5 };
+  const paid = { priced: true };
   const over = { enforce: true, state: 'over' };
   assert.equal(blocksModel(over, paid), true);
-  assert.equal(blocksModel(over, { priceIn: null, priceOut: null }), false);
+  assert.equal(blocksModel(over, { priced: false }), false);
   assert.equal(blocksModel(over, { ...paid, kind: 'router' }), false, 'the server decides where a router goes');
   assert.equal(blocksModel({ ...over, enforce: false }, paid), false);
   assert.equal(blocksModel({ ...over, state: 'warn' }, paid), false);

@@ -3,6 +3,7 @@ import { requirePermission } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
 import { logAudit } from '../lib/audit/audit.js';
 import { pendingChanges, publish, discard, restore, releaseList, releaseDetail } from '../lib/releases/releases.js';
+import { changesFor, releaseFor } from '../lib/releases/visibility.js';
 
 const MAX_KEYS = 5000;
 
@@ -32,7 +33,7 @@ function publisher(req, res, next) {
 export default function registerChangeRoutes(app) {
   const panel = [authMiddleware, requirePermission('admin.panel')];
 
-  app.get('/api/admin/changes', ...panel, (req, res) => res.json(pendingChanges()));
+  app.get('/api/admin/changes', ...panel, (req, res) => res.json(changesFor(req.user, pendingChanges())));
 
   app.post('/api/admin/changes/publish', ...panel, publisher, (req, res) => answer(res, () => {
     const b = req.body || {};
@@ -50,11 +51,12 @@ export default function registerChangeRoutes(app) {
   app.get('/api/admin/releases', ...panel, (req, res) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
-    res.json(releaseList(limit, offset));
+    const list = releaseList(limit, offset);
+    res.json({ ...list, releases: list.releases.map(r => releaseFor(req.user, r)) });
   });
 
   app.get('/api/admin/releases/:version', ...panel, (req, res) =>
-    answer(res, () => releaseDetail(versionOf(req.params.version))));
+    answer(res, () => releaseFor(req.user, releaseDetail(versionOf(req.params.version)))));
 
   app.post('/api/admin/releases/:version/restore', ...panel, publisher, (req, res) => answer(res, () => {
     const from = versionOf(req.params.version);

@@ -10,12 +10,14 @@ import { rateLimiter, throttle } from '../lib/net/ratelimit.js';
 const outbound = throttle(rateLimiter({ windowMs: 60000, max: 30 }), 'Too many connector requests. Wait a minute and try again.');
 
 function workspaceView(user) {
+  const setup = (s) => ({ slug: s.slug, transport: s.transport, url: s.transport === 'http' ? s.url : '', command: s.command || '', args: s.args || '', error: s.error || '' });
+  const manages = can(user, 'admin.tools');
   return mcp.list().filter(s => s.enabled && allowedFor(user, s.access_groups, 'admin.tools')).map(s => ({
-    id: s.id, name: s.name, slug: s.slug, transport: s.transport,
-    url: s.transport === 'http' ? s.url : '', command: s.command || '', args: s.args || '',
+    id: s.id, name: s.name,
     tools: mcp.publicTools(s).filter(t => t.mode !== 'off').map(t => ({ name: t.name, description: t.description || '', annotations: t.annotations || {}, mode: t.mode })),
     status: s.status || 'new', enabled: true,
-    scope: 'workspace', editable: false
+    scope: 'workspace', editable: false,
+    ...(manages ? setup(s) : {})
   }));
 }
 

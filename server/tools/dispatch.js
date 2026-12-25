@@ -5,6 +5,7 @@ import * as referenceFiles from '../lib/files/referencefiles.js';
 import * as workspaceSkills from '../lib/skills/workspaceskills.js';
 import * as mcp from '../lib/mcp/index.js';
 import { can } from '../lib/authz/effective.js';
+import { toolFailure } from '../lib/core/failures.js';
 import { commandAccess } from '../lib/authz/commands.js';
 import { runCalculator, formatCalculatorResult } from './calculator.js';
 import { runTodo } from './todo.js';
@@ -23,6 +24,7 @@ const PLAN_MODE_ERROR = 'Plan mode is on, so the workspace is read-only. Finish 
 const NO_COMMANDS_ERROR = 'Commands cannot run for this account on this server. Work with the file tools, and tell the user how to run the code themselves.';
 const STOPPED_ERROR = 'Stopped by the user before this call finished.';
 const REVOKED_ERROR = 'This tool is no longer allowed for this account.';
+const TOOL_FAILED = 'The tool stopped because of a problem on the server.';
 
 export const outcome = (payload, formatted, extra = {}) => ({ payload, formatted, hide: false, images: [], ...extra });
 
@@ -147,7 +149,7 @@ const TOOLS = [
     on: f => f.webSearchOn,
     permission: 'tools.web_search',
     async run(call, ctx) {
-      const r = await websearch.runWebSearch(call, ctx.stopSignal);
+      const r = await websearch.runWebSearch(call, ctx.stopSignal, ctx.owner);
       return outcome(websearch.webSearchResultPayload(call, r), websearch.formatWebSearchResult(call, r));
     }
   },
@@ -252,6 +254,6 @@ export async function runTool(call, turn) {
   } catch (e) {
     if (ctx.stopSignal?.aborted) return failure(call.tool, STOPPED_ERROR);
     console.error('[tool]', call.tool, e);
-    return failure(call.tool, String(e?.message || e).slice(0, ERROR_CHARS));
+    return failure(call.tool, e?.status ? e.message : toolFailure(e, owner, TOOL_FAILED).slice(0, ERROR_CHARS));
   }
 }

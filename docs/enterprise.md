@@ -63,7 +63,7 @@ chat.example.com {
 }
 ```
 
-Caddy sets the forwarding headers and upgrades WebSockets on its own. With either proxy, set `TRUST_PROXY=1` in `.env`. If your proxy rewrites the `Host` header and very old browsers must be supported, list the public origin in `TRUSTED_ORIGINS`.
+Caddy sets the forwarding headers and upgrades WebSockets on its own. With either proxy, set `TRUST_PROXY=1` in `.env`. The app accepts changes and live connections only from its own address, so other apps on the same domain or machine cannot act for someone who is signed in. If your proxy rewrites the `Host` header and does not send `X-Forwarded-Host`, list the public origin in `TRUSTED_ORIGINS`.
 
 ## Configuration reference
 
@@ -73,7 +73,7 @@ Identity and security settings in `.env`, besides those in [Install with Docker]
 | --- | --- |
 | `PUBLIC_URL` | The public `https` address. Locks the public address in the admin panel |
 | `TRUST_PROXY` | How many proxies add to `X-Forwarded-For`: `1` for a single proxy. See [Real visitor addresses](public-hosting.md#real-visitor-addresses) |
-| `TRUSTED_ORIGINS` | Extra origins allowed to make changes, only for a proxy that rewrites `Host` |
+| `TRUSTED_ORIGINS` | Other origins allowed to make changes and connect, for a proxy that rewrites `Host`. Any app on a listed origin can act for whoever is signed in |
 | `DB_ENCRYPTION_KEY` | The database key. A 64-character hex value is a raw key; anything else is a passphrase |
 | `DB_ENCRYPTION_KEY_FILE` | A file that holds the database key, such as a Docker secret |
 | `CODE_COMMANDS` | npm installs only: `off` stops everyone, owners included, from running commands in Code. Do not use `trusted` in a company |
@@ -83,7 +83,7 @@ Settings that live in the admin panel and apply immediately, without a release: 
 
 ## Monitoring and audit
 
-The event log keeps 120 days, sorted into **Sign-in**, **Access**, **Provisioning** and **Administration**. Every entry has a timestamp, the actor (an email, `system`, or `SCIM: <token name>`), the action, the target, the client address and details.
+The event log keeps 120 days, sorted into **Sign-in**, **Access**, **Provisioning**, **System** and **Administration**. Every entry has a timestamp, the actor (an email, `system`, or `SCIM: <token name>`), the action, the target, the client address and details.
 
 **Export JSON Lines** under **Admin Panel → Event log** writes one event per line:
 
@@ -107,6 +107,7 @@ Events worth alerting on:
 | `auth.scim_token_create`, `auth.provider_update`, `auth.ldap_update`, `auth.mfa_policy` | Changes to how people sign in |
 | `scim.user_adopt` | An existing account was handed over to provisioning |
 | `review.view` | An admin opened a member's chat through quality review |
+| `reply.failed` in bursts | A provider is down, rejects its key or is over its limit. The meta holds the reason, the status and the reference the person was shown |
 
 ## Backups
 

@@ -28,6 +28,8 @@ import { broadcastToUser } from './broadcast.js';
 import { ensureChatSidecars } from '../files/uploads.js';
 import { forceAnswer, answerNudge, REASONING_CUT_NOTE, REASONING_SPENT_NOTE } from '../context/forceanswer.js';
 import { listArtifacts } from '../files/artifacts.js';
+import { limitsFor, thinkingView, hidesTool, visibleContent, visibleMarkers, sealReply } from '../chats/replyview.js';
+import { replyFailure } from '../core/failures.js';
 import * as live from './live.js';
 
 const MAX_STEERS = 6;
@@ -118,7 +120,8 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   const history = past(resume ? resume.id : null);
   const chatRow = db.chats.byId(chat.id) || chat;
   if (flags.membankOn) { try { await referenceFiles.ensureIndexedAll(); } catch {} }
-  const hideTools = !!model.hide_tool_calls;
+  const owner = db.users.byId(chat.user_id);
+  const limits = limitsFor(owner, model);
   const space = projectfiles.workspaceFor(chatRow);
   let conversationEnded = false;
   const systemText = () => systemPrompt(chat, model, flags, promptOpts).text;
@@ -133,6 +136,9 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   const logEvent = (event) => activity.push({ at: Date.now(), ...event });
   const assistantId = resume ? resume.id : (ephemeral ? 'inc-' : '') + uid();
   const assistantParent = resume ? (resume.parent_id ?? null) : (chatRow.active_leaf || null);
+  const retried = !ephemeral && db.messages.byId(resume ? resume.id : assistantParent);
+  if (retried?.failure) db.messages.update(retried.id, { failure: null });
+  let failure = null;
   let content = '', reasoning = '', usage = null, lastStepCompletion = 0;
   let checkpointed = false;
   const reasonSegs = [];
@@ -154,7 +160,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       db.messages.insert({
         id: assistantId, chat_id: chat.id, role: 'assistant', model_id: model.id,
         model_name: model.display_name || '', model_icon: model.static_icon || '',
-        parent_id: assistantParent, extended: !!extended,
+        parent_id: assistantParent, extended: !!extended, thinking_view: thinkingView(model),
         reasoning_effort: model.reasoning_effort_level || null,
         kwarg_values: model.kwarg_values || null, created_at: now(), ...row
       });
@@ -217,16 +223,38 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       stitcher = createStitcher(content, resumePlan);
     }
   }
-  send('start', { messageId: assistantId, ...(resume ? { content, reasoning, reasonSegs: reasonSegs.length ? reasonSegs : null } : {}) });
+  const thinkingShown = limits.thinking === 'shown';
+  let shown = visibleContent(content, limits);
+  let started = !!shown || (!limits.tools && limits.thinking !== 'hidden');
+  let toldThinking = null;
+  const showContent = (text) => {
+    const part = started ? text : text.trimStart();
+    if (!part) return;
+    started = true;
+    shown += part;
+    send('content', { text: part });
+  };
+  const showAll = () => {
+    shown = visibleContent(content, limits);
+    send('rewrite', { content: shown });
+  };
+  const showReasoning = (text) => {
+    const seg = reasonSegs.length ? reasonSegs.length - 1 : null;
+    if (thinkingShown) { send('reasoning', { text, seg }); return; }
+    if (limits.thinking === 'hidden' || toldThinking === reasonSegs.length) return;
+    toldThinking = reasonSegs.length;
+    send('reasoning', { text: '', seg });
+  };
+  send('start', { messageId: assistantId, ...(resume ? { content: shown, reasoning: thinkingShown ? reasoning : '', reasonSegs: thinkingShown && reasonSegs.length ? reasonSegs : null } : {}) });
   live.onTurnFlush(chat.id, checkpoint);
 
   const tools = toolsFor(flags);
   const offered = new Set(tools.map(t => t && t.function && t.function.name).filter(Boolean));
-  const hidden = (tool) => hideTools && tool !== 'ask_user';
-  const recordBlock = (call, result) => encodeRecord(hidden(call.tool) ? { call: cleanCall(call), result, hidden: true } : { call: cleanCall(call), result });
+  const concealed = (tool) => limits.tools && hidesTool(model, tool);
+  const recordBlock = (call, result) => encodeRecord(hidesTool(model, call.tool) ? { call: cleanCall(call), result, hidden: true } : { call: cleanCall(call), result });
   const appendContent = (text) => {
     content += text;
-    send('content', { text });
+    showContent(visibleMarkers(text, limits));
   };
   const appendRecord = (call, result) => {
     appendContent(recordBlock(call, result));
@@ -378,12 +406,12 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   };
   const resumeFile = async (filePlanned) => {
     const { path } = filePlanned;
-    const show = !hidden('create_file');
+    const show = !concealed('create_file');
     let { partial, start, end, prefill } = filePlanned;
     const replace = (block) => {
       content = content.slice(0, start) + block + content.slice(end);
       end = start + block.length;
-      send('rewrite', { content });
+      showAll();
     };
     for (let attempt = 0; attempt < 2; attempt++) {
       const step = fileStep(path, partial, filePlanned.head, prefill);
@@ -464,7 +492,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
         const msg = cutOffError(call.tool, cut, stepFinish === 'length');
         stats.failKinds.add(call.tool + ':' + classifyToolError(msg));
         countTool(call.tool, false, msg);
-        if (!hideTools) send('tool_exec', { call: cleanCall(call) });
+        if (!concealed(call.tool)) send('tool_exec', { call: cleanCall(call) });
         appendRecord(call, { ok: false, error: msg });
         answer(call.tool, `${call.tool} → ERROR: ${msg}`, false);
         continue;
@@ -473,7 +501,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
         answer(call.tool, `${call.tool} → ERROR: the conversation has been ended; no further tools may run.`, false);
         continue;
       }
-      if (!hidden(call.tool)) send('tool_exec', { call: cleanCall(call) });
+      if (!concealed(call.tool)) send('tool_exec', { call: cleanCall(call) });
       const out = (await runTool(call, toolCtx)) || unknownTool(call, offered);
       if (out.ended) conversationEnded = true;
       const failed = !out.payload || out.payload.ok === false;
@@ -547,7 +575,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       let toolCalls = [];
       let toolBlocks = null;
       const partials = new Map();
-      const preview = createToolPreview(send, hideTools);
+      const preview = createToolPreview(send, limits.tools);
       let genStart = 0;
       let exactTelemetry = false;
       let lastTelemetryAt = 0;
@@ -581,7 +609,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
         saveSoon();
         if (!firstAt) firstAt = Date.now();
         if (!genStart) { genStart = Date.now(); sendStatus({ phase: 'generating' }, true); }
-        send('content', { text });
+        showContent(text);
       };
       const flushStitch = () => {
         if (!stitcher || !stitcher.touched) return;
@@ -630,7 +658,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
             if (reasonSegs.length) reasonSegs[reasonSegs.length - 1] += e.text;
             else reasoning += e.text;
             saveSoon();
-            send('reasoning', { text: e.text, seg: reasonSegs.length ? reasonSegs.length - 1 : null });
+            showReasoning(e.text);
             return;
           case 'content': {
             const text = stitcher ? stitcher.push(e.text) : e.text;
@@ -676,7 +704,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       } catch (err) {
         stopSilenceWatch();
         flushStitch();
-        if (noResponseMs && !stopRequested()) throw new Error('The model provider accepted the request but sent nothing back for ' + noResponseMs / 60000 + ' minutes, so it was cancelled. Try again, and restart the model server if it keeps happening.', { cause: err });
+        if (noResponseMs && !stopRequested()) throw Object.assign(new Error('The model provider accepted the request but sent nothing back for ' + noResponseMs / 60000 + ' minutes, so it was cancelled. Try again, and restart the model server if it keeps happening.', { cause: err }), { code: 'UNREACHABLE' });
         if (err.name === 'AbortError') {
           const notes = takeSteers();
           if (notes && steerBudget > 0) {
@@ -801,7 +829,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
           const note = '\n\n' + (spendCapped ? REASONING_SPENT_NOTE : REASONING_CUT_NOTE);
           if (reasonSegs.length) reasonSegs[reasonSegs.length - 1] += note;
           else reasoning += note;
-          send('reasoning', { text: note, seg: reasonSegs.length ? reasonSegs.length - 1 : null });
+          showReasoning(note);
           inTurn = [...inTurn, forceAnswer(model, stepReasoning, ctxFull, canPrefill(model))];
           maxSteps++;
           continue;
@@ -838,8 +866,8 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
   } catch (err) {
     if (err.name !== 'AbortError') {
       turnFailed = true;
-      console.error('[turn]', err);
-      send('error', { error: String(err.message || err) });
+      failure = replyFailure(err, owner, { source: 'turn', model, unlisted: !!ephemeral });
+      send('error', failure);
     }
   }
   closeReasoning();
@@ -860,6 +888,7 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
       id: assistantId, chat_id: chat.id, role: 'assistant', content, reasoning, activity,
       reasoning_segs: reasonSegs.length ? reasonSegs : null, reasoning_seg_ms: reasonSegs.length ? segMs : null,
       model_id: model.id, model_name: model.display_name || '', model_icon: model.static_icon || '', parent_id: assistantParent,
+      thinking_view: thinkingView(model),
       usage: resume ? addUsage(resume.usage, usageRec) : usageRec, speed, reasoning_ms: reasonMs || null, extended: !!extended,
       reasoning_effort: model.reasoning_effort_level || null, kwarg_values: model.kwarg_values || null,
       steers: steerNotes.length ? steerNotes.slice(0, MAX_STEERS) : null, truncated: truncated || null, limit_hit: limitHit,
@@ -869,11 +898,13 @@ export async function runCompletion({ chat, model, extended = false, sandboxOn =
     else db.messages.insert(finalRow);
     db.chats.update(chat.id, { active_leaf: assistantId });
   }
+  if (failure && !ephemeral) db.messages.update(hasOutput || usageRec ? assistantId : assistantParent, { failure });
   const done = { messageId: (hasOutput || usageRec) ? assistantId : null, truncated, stopped: wasStopped, limitHit };
   if (ephemeral) {
     const reply = { role: 'assistant', content, reasoning, reasoning_segs: reasonSegs, activity, truncated };
     const counted = counting ? await countExact(model, buildMessages(model, messageHistory([...ephemeral.rows, reply], model), extended, systemText()), tools) : 0;
-    send('done', { ...done, activity, context: { used: counted || lastStepTokens, limit: ctxFull || 0, budget } });
+    const sealed = sealReply(chat.user_id, shown, { content, reasoning, reasoning_segs: reasonSegs, activity });
+    send('done', { ...done, sealed, context: { used: counted || lastStepTokens, limit: ctxFull || 0, budget } });
     return;
   }
   send('done', done);

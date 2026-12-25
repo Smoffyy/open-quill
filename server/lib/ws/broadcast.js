@@ -1,3 +1,6 @@
+import { db } from '../../db.js';
+import { withView } from '../authz/viewas.js';
+
 export const clients = new Map();
 
 export function requestedKwargs(msg) {
@@ -24,9 +27,13 @@ export function broadcastAll(payload) {
   for (const ws of clients.keys()) send(ws, msg);
 }
 
-export function broadcastAdmins(payload) {
-  const msg = JSON.stringify(payload);
-  for (const [ws, st] of clients.entries()) if (st.isAdmin) send(ws, msg);
+export function broadcastAdmins(frameFor) {
+  for (const [ws, st] of clients.entries()) {
+    if (!st.isAdmin) continue;
+    const user = db.users.byId(st.userId);
+    const frame = withView(user, st.session, () => frameFor(user));
+    if (frame) send(ws, JSON.stringify(frame));
+  }
 }
 
 export function killSessionSockets(sessionId) {
@@ -41,7 +48,15 @@ export function killSessionSockets(sessionId) {
 }
 
 export function setSocketRole(userId, isAdmin) {
-  for (const st of clients.values()) if (st.userId === userId) st.isAdmin = !!isAdmin;
+  for (const st of clients.values()) if (st.userId === userId && !st.session?.view_as) st.isAdmin = !!isAdmin;
+}
+
+export function reloadSession(sessionId) {
+  for (const [ws, st] of clients.entries()) {
+    if (st.sessionId !== sessionId) continue;
+    send(ws, JSON.stringify({ type: 'view_changed' }));
+    ws.close();
+  }
 }
 
 export function closeUserSockets(userId) {

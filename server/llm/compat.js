@@ -92,6 +92,10 @@ export function upstreamMessage(status, text) {
   return `Upstream error ${status}: ${lead ? lead + '. ' : ''}${message}`.trim();
 }
 
+export function upstreamError(status, text) {
+  return Object.assign(new Error(upstreamMessage(status, text)), { upstream: status });
+}
+
 export async function postWithRecovery({ url, headers, body, signal, mem, send, fix = null }) {
   let current = applyOpenAiMemo(body, mem);
   for (let tries = 0; ; tries++) {
@@ -99,7 +103,7 @@ export async function postWithRecovery({ url, headers, body, signal, mem, send, 
     if (res.ok && res.body) return res;
     const text = await res.text().catch(() => '');
     const next = tries < RETRIES ? ((fix && fix(res.status, text, current, mem)) || fixOpenAiBody(res.status, text, current, mem)) : null;
-    if (!next) throw new Error(upstreamMessage(res.status, text));
+    if (!next) throw upstreamError(res.status, text);
     current = next;
   }
 }

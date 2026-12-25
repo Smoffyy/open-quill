@@ -5,7 +5,8 @@ import { authMiddleware } from '../auth.js';
 import { requirePermission, requireAnyPermission, DENIED } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
 import { logAudit } from '../lib/audit/audit.js';
-import { appConfig, configChanges } from '../lib/releases/appconfig.js';
+import { appConfig, configChanges, CONFIG_FIELDS } from '../lib/releases/appconfig.js';
+import { appConfigFor } from '../lib/releases/visibility.js';
 import { staged, liveVersion } from '../lib/releases/releases.js';
 import { draftGet, draftSet } from '../lib/releases/draft.js';
 import { egressLog, clearEgressLog } from '../lib/net/egress.js';
@@ -20,22 +21,14 @@ const DOCS = { __proto__: null, credits: 'CREDITS.md', changelog: 'CHANGELOG.md'
 
 const ADMIN_DOCS = new Set(['changelog']);
 
-const FIELD_PERMISSIONS = {
-  __proto__: null,
-  appName: 'admin.interface', disclaimer: 'admin.interface', supportContact: 'admin.interface', greetings: 'admin.interface',
-  quickPrompts: 'admin.interface', modelDocs: 'admin.interface', modelDocsConfig: 'admin.interface', appIcon: 'admin.interface',
-  appFont: 'admin.interface', seasonalEffects: 'admin.interface', seasonalHidden: 'admin.interface', localOnly: 'admin.policy', egressLocalOnly: 'admin.policy', egressAllowWebSearch: 'admin.policy',
-  egressAllowlist: 'admin.policy'
-};
-
 const text = (v, cap) => String(v ?? '').slice(0, cap);
 
 export default function registerMiscRoutes(app) {
-  app.get('/api/app-config', authMiddleware, (req, res) => res.json({ ...appConfig(can(req.user, 'admin.panel')), configVersion: liveVersion() }));
+  app.get('/api/app-config', authMiddleware, (req, res) => res.json({ ...appConfigFor(req.user), configVersion: liveVersion() }));
 
   app.patch('/api/admin/app-config', authMiddleware, requireAnyPermission('admin.interface', 'admin.policy'), (req, res) => {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
-    if (Object.keys(b).some(k => FIELD_PERMISSIONS[k] && !can(req.user, FIELD_PERMISSIONS[k]))) return res.status(403).json({ error: DENIED });
+    if (Object.keys(b).some(k => CONFIG_FIELDS[k] && !can(req.user, CONFIG_FIELDS[k]))) return res.status(403).json({ error: DENIED });
     const keys = [];
     const was = appConfig(true);
     const put = (key, value) => {

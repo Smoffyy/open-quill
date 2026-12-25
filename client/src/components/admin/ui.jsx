@@ -118,6 +118,8 @@ export function IconBtn({ kind, size = 'sm', label, children, ...rest }) {
   return <Btn kind={kind} size={size} icon data-tip={label} aria-label={label} {...rest}>{children}</Btn>;
 }
 
+export const keyMovedHint = () => t('The saved key was entered for another address, so it is not sent to this one. Enter it again to use it here.');
+
 export function SecretInput({ saved, hint, emptyText, label, onSave, onRemove }) {
   const [text, setText] = useState('');
   const commit = () => {

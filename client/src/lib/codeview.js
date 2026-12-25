@@ -39,7 +39,7 @@ export function splitTurn(content) {
     let data = null;
     try { data = JSON.parse(b64decode(m[1])); } catch {}
     if (!data || !data.call || !data.call.tool) continue;
-    const item = { call: { ...data.call, tool: canonTool(data.call.tool) }, result: data.result || null };
+    const item = { call: { ...data.call, tool: canonTool(data.call.tool) }, result: data.result || null, ...(data.hidden ? { hidden: true } : {}) };
     const prev = parts[parts.length - 1];
     if (prev && prev.kind === 'tools') prev.items.push(item);
     else parts.push({ kind: 'tools', items: [item] });

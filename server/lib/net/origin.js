@@ -1,4 +1,3 @@
-import net from 'net';
 
 const TRUSTED_ORIGINS = new Set(
   String(process.env.TRUSTED_ORIGINS || '')
@@ -16,13 +15,6 @@ export function requestHost(req) {
   return (forwarded || String(req?.headers?.host || '')).trim().toLowerCase();
 }
 
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
-  if (h === 'localhost' || h.endsWith('.localhost')) return true;
-  if (net.isIPv6(h)) return h === '::1';
-  if (net.isIPv4(h)) return h.startsWith('127.');
-  return false;
-}
 
 function parseOrigin(value) {
   try {
@@ -34,26 +26,18 @@ function parseOrigin(value) {
 export function sameOrigin(req) {
   const headers = req?.headers || {};
 
-  const site = headers['sec-fetch-site'];
-  if (typeof site === 'string' && site) {
-    return site === 'same-origin' || site === 'same-site' || site === 'none';
-  }
-
   const raw = headers.origin;
-  if (raw === undefined || raw === null || raw === '') return true;
-
   const origin = parseOrigin(raw);
+  if (origin && TRUSTED_ORIGINS.has(origin.origin.toLowerCase())) return true;
+
+  const site = headers['sec-fetch-site'];
+  if (typeof site === 'string' && site) return site === 'same-origin' || site === 'none';
+
+  if (raw === undefined || raw === null || raw === '') return true;
   if (!origin) return false;
 
-  if (TRUSTED_ORIGINS.has(origin.origin.toLowerCase())) return true;
-
   const host = requestHost(req);
-  if (host && origin.host.toLowerCase() === host) return true;
-
-  const local = req?.socket?.localAddress;
-  if (local && isLoopbackHost(local) && isLoopbackHost(origin.hostname)) return true;
-
-  return false;
+  return !!host && origin.host.toLowerCase() === host;
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

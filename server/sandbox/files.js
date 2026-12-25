@@ -10,6 +10,7 @@ import { compileSearchPattern } from './guard.js';
 import { runRegexSearch } from './regexsearch.js';
 import { looksTextual, extractDocument } from '../lib/files/extract.js';
 import { LruMap } from '../lib/core/lru.js';
+import { fileError } from '../lib/core/fileerror.js';
 
 const WALK_MAX = 20000;
 const WALK_MAX_ALL = 200000;
@@ -594,5 +595,5 @@ export function importBuffer(chatId, destRel, buffer, maxBytes = 0) {
     const v = bumpVersion(chatId, destRel);
     if (isText(destRel)) saveSnapshot(chatId, destRel, v, buffer.toString('utf8'));
     return { ok: true, path: destRel };
-  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+  } catch (e) { return { ok: false, error: fileError(e) }; }
 }

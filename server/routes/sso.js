@@ -10,6 +10,7 @@ import { sessionCookie, challengeCookie, flowCookie, FLOW_COOKIE } from '../lib/
 import { syncExternalGroups } from '../lib/authz/groups.js';
 import { broadcastAll } from '../lib/ws/index.js';
 import { throttle, rateLimiter } from '../lib/net/ratelimit.js';
+import { confirmIdentity } from './auth.js';
 
 const enabledById = (id) => enabledProviders().find(p => p.id === id) || null;
 const starts = throttle(rateLimiter({ windowMs: 60000, max: 30 }), 'Too many attempts. Try again in a few minutes.', clientNetwork);
@@ -21,7 +22,12 @@ export default function registerSsoRoutes(app) {
     if (!publicBase()) return res.status(503).json({ error: 'Single sign-on needs the server’s public address. Ask the owner to set it.' });
     const intent = req.body?.intent === 'link' ? 'link' : 'login';
     const session = intent === 'link' ? sessionFromRequest(req) : null;
-    if (intent === 'link' && !session) return res.status(401).json({ error: 'unauthorized' });
+    if (intent === 'link') {
+      if (!session) return res.status(401).json({ error: 'unauthorized' });
+      req.user = session.user;
+      req.session = session.session;
+      if (!(await confirmIdentity(req, res))) return;
+    }
     try {
       const { url, flow } = await startFlow(p, { intent, returnTo: req.body?.returnTo, sessionId: session?.sessionId });
       flowCookie(req, res, flow, FLOW_SECONDS);

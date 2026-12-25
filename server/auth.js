@@ -8,6 +8,7 @@ import { clientIp } from './lib/net/clientip.js';
 import { requestCode } from './lib/members/waiting.js';
 import { permissionsOf, roleOf, gateOf, isActive, isOwner, isManaged, mfaRequired } from './lib/authz/effective.js';
 import { roleName } from './lib/authz/roles.js';
+import { rolesToView, shownRole, storedRole, withView } from './lib/authz/viewas.js';
 import { hasTotp, recoveryLeft } from './lib/identity/mfa.js';
 import { headerIdentity, headerAccount } from './lib/identity/header.js';
 import { sessionCookie } from './lib/identity/cookies.js';
@@ -60,8 +61,15 @@ export function revokeSession(id) { db.sessions.removeById(id); }
 export function pruneSessions() { return db.sessions.prune(now() - sessionTtlMs()); }
 export function revokeOtherSessions(userId, keepId) { db.sessions.removeByIds(db.sessions.byUser(userId).filter(s => s.id !== keepId).map(s => s.id)); }
 
+function viewChoices(u) {
+  const roles = rolesToView(u);
+  const named = (id) => ({ id, name: roleName(id) });
+  return roles.length ? { view: { own: named(storedRole(u)), current: shownRole(u), roles: roles.map(named) } } : {};
+}
+
 export function publicUser(u, session = null) {
   return {
+    ...viewChoices(u),
     id: u.id, email: u.email, displayName: u.display_name || (u.email || '').split('@')[0],
     role: roleOf(u), roleName: roleName(roleOf(u)), owner: isOwner(u), gate: gateOf(u, session), source: u.source || 'local', managed: isManaged(u), hasPassword: !!u.password_hash,
     ...(gateOf(u, session) === 'pending' ? { requestCode: requestCode(u) } : {}),
@@ -130,7 +138,7 @@ export function authAccount(req, res, next) {
   req.user = r.user;
   req.sessionId = r.sessionId;
   req.session = r.session;
-  next();
+  withView(r.user, r.session, next);
 }
 
 export function authMiddleware(req, res, next) {

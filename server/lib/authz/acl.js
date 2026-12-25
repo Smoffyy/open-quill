@@ -168,6 +168,6 @@ export function canReadUpload(user, url) {
   const row = uploadRow(url);
   if (!row) return false;
   if (row.workspace || row.user_id === user.id) return true;
-  const chats = [...sharedWith(user, 'chat').keys()];
+  const chats = [...sharedWith(user, 'chat').keys()].filter(id => db.chats.byId(id)?.user_id === row.user_id);
   return chats.length > 0 && db.messages.mentionedIn(chats, '/uploads/' + row.file);
 }

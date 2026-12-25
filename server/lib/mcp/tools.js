@@ -1,3 +1,5 @@
+import { db } from '../../db.js';
+import { toolFailure } from '../core/failures.js';
 import { RAW_ARGS } from '../../tools/args.js';
 import { byId, getEnabled, toolMode, patchServer, isMember } from './store.js';
 import { rpc, disconnect, failureText, guessUrls, capabilitiesOf, CALL_TIMEOUT } from './transport.js';
@@ -242,6 +244,13 @@ export async function tryTool(id, name, args, userId = null) {
   return callTool(server, tool, given, mcpToolName(server.slug, name), userId);
 }
 
+const UNAVAILABLE = 'This connector is not available right now.';
+
+function failureFor(server, e, userId) {
+  if (e?.rpc || !userId || isMember(server)) return failureText(e).slice(0, 500);
+  return toolFailure(new Error(failureText(e).slice(0, 500)), db.users.byId(userId), UNAVAILABLE);
+}
+
 const timeoutOf = (server) => (Number(server.timeout_s) > 0 ? Number(server.timeout_s) * 1000 : CALL_TIMEOUT);
 
 async function callTool(server, tool, args, label, userId) {
@@ -262,7 +271,7 @@ async function callTool(server, tool, args, label, userId) {
   } catch (e) {
     const error = failureText(e).slice(0, 500);
     if (!e?.rpc && !/timed out/.test(error)) patchServer(server.id, { status: 'error', error: error.slice(0, 400) }, isMember(server) ? userId : null);
-    return { ok: false, tool: call.tool, server: server.name, ms: Date.now() - started, error };
+    return { ok: false, tool: call.tool, server: server.name, ms: Date.now() - started, error: failureFor(server, e, userId) };
   }
 }
 
@@ -276,7 +285,7 @@ async function readResource(server, uri, toolName, userId) {
     const images = imagesOf(contents.map(c => ({ type: 'resource', resource: c })));
     return { ok: true, tool: toolName, server: server.name, content: body || '(empty resource)', ...(images.length ? { images } : {}) };
   } catch (e) {
-    return { ok: false, tool: toolName, server: server.name, error: String(e.message || e).slice(0, 500) };
+    return { ok: false, tool: toolName, server: server.name, error: failureFor(server, e, userId) };
   }
 }
 
@@ -303,7 +312,7 @@ export async function getPrompt(serverId, name, args, userId = null, scope = {})
     }).filter(Boolean);
     return { text: parts.join('\n\n').slice(0, 40000) };
   } catch (e) {
-    return { error: String(e.message || e).slice(0, 400) };
+    return { error: failureFor(server, e, userId) };
   }
 }
 

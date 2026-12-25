@@ -24,6 +24,10 @@ export function plainSnippet(text, cap = 400) {
   return stripPartialMarkers(stripToolSyntax(text)).replace(/\s+/g, ' ').trim().slice(0, cap);
 }
 
+export function stripToolBlocks(text) {
+  return removeToolBlocks(text).replace(TOOL_FENCE_RE, '');
+}
+
 export function stripToolSyntax(text) {
   return stripMarkers(removeToolBlocks(text)).replace(TOOL_FENCE_RE, '');
 }

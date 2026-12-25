@@ -195,4 +195,5 @@ The card shows how many accounts have enrolled. The policy applies to password a
 - The session is an `HttpOnly` cookie with `SameSite=Lax`, marked `Secure` when the request arrives over HTTPS (directly, or with `X-Forwarded-Proto: https` from your proxy).
 - Sessions end after 30 days without use by default. **Admin Panel → Quotas** sets the lifetime (1 to 365 days) and how many devices one person may be signed in on.
 - **Settings → Security** lists every session with its sign-in method, and can end any of them.
+- Setting up two-factor or linking a sign-in method asks for the password, or a two-factor code, when the last sign-in was more than 10 minutes ago.
 - Sensitive actions (changing the password, turning off two-factor, new recovery codes, unlinking a sign-in method, deleting the account) ask again for the password, or for a two-factor code or a sign-in within the last 10 minutes when the account has no password.

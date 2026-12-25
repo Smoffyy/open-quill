@@ -1,7 +1,7 @@
 import { db } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { logAudit } from '../lib/audit/audit.js';
-import { requirePermission } from '../lib/authz/middleware.js';
+import { requirePermission, requireAnyPermission } from '../lib/authz/middleware.js';
 import { createGroup, updateGroup, deleteGroup, setMembers, nestGroup, unnestGroup, reorderGroups, groupView, memberCounts, graph } from '../lib/authz/groups.js';
 import { broadcastAll } from '../lib/ws/index.js';
 
@@ -41,7 +41,7 @@ export default function registerGroupRoutes(app) {
     });
   });
 
-  app.get('/api/admin/groups/:id', ...read, (req, res) => {
+  app.get('/api/admin/groups/:id', authMiddleware, requireAnyPermission('admin.users', 'admin.groups'), (req, res) => {
     const d = detail(req.params.id);
     if (!d) return res.status(404).json({ error: 'not found' });
     res.json({ group: d });

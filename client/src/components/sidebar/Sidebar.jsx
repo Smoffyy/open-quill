@@ -7,7 +7,7 @@ import { ChatMenu, menuAtButton, menuAtPointer } from './ChatMenu.jsx';
 import DocsNav from './DocsNav.jsx';
 import SectionHead from './SectionHead.jsx';
 import FolderSection from './FolderSection.jsx';
-import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Sessions, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, Gauge, ArrowOut, Sparkles, Paper, Ghost, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
+import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Sessions, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, Gauge, ArrowOut, Sparkles, Paper, Ghost, Eye, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
 import { t, tp, fmtNumber } from '../../i18n.jsx';
 import { useThemeText } from '../../lib/theme/store.jsx';
 import ThemeSlot from '../builder/ThemeSlot.jsx';
@@ -20,6 +20,8 @@ import { collectTags, hasTag } from '../../lib/chattags.js';
 import { CHAT_DRAG, chatsByFolder, dragKind } from '../../lib/folders.js';
 import { can } from '../../lib/permissions.js';
 import { roleLabel } from '../ui/roleLabel.jsx';
+import { switchView } from '../../lib/viewas.js';
+import { notify } from '../../lib/notify.js';
 
 const SIDEBAR_CHAT_LIMIT = 40;
 const SIDEBAR_PROJECT_LIMIT = 5;
@@ -74,6 +76,32 @@ function readFolded() {
   try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch { return new Set(); }
 }
 
+function ViewChoices({ view }) {
+  const [busy, setBusy] = useState(false);
+  const current = view.current || view.own.id;
+
+  async function pick(id) {
+    if (id === current) return;
+    setBusy(true);
+    try { await switchView(id === view.own.id ? null : id); }
+    catch (e) {
+      notify(e.message, { kind: 'error' });
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="pm-views" role="group" aria-label={t('View as')}>
+      <div className="pm-head">{t('View as')}</div>
+      {[view.own, ...view.roles].map(r => (
+        <button key={r.id} role="menuitemradio" aria-checked={r.id === current} disabled={busy} onClick={() => pick(r.id)}>
+          <Eye /> {roleLabel(r.id, r.name)}{r.id === current && <Check className="pm-check" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function ProfileMenu({ user, waiting, anchorRef, onSettings, onUsage, onAdmin, onPlayground, onCredits, onChangelog, onLicense, onPrivacy, onLogout, onClose }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
@@ -99,6 +127,7 @@ function ProfileMenu({ user, waiting, anchorRef, onSettings, onUsage, onAdmin, o
       {can(user, 'admin.panel') && <button onClick={onChangelog}><Sparkles /> {t('Changelog')}</button>}
       <button onClick={onLicense}><Paper /> {t('Licensing')}</button>
       <button onClick={onPrivacy}><Ghost /> {t('Privacy & security')}</button>
+      {user.view && <><hr /><ViewChoices view={user.view} /></>}
       <hr />
       <button onClick={onLogout}><Logout /> {t('Log out')}</button>
     </div>, document.body

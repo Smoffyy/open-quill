@@ -7,6 +7,7 @@ import {
 } from './files.js';
 import { bash } from './shell.js';
 import { isProjectKey } from './paths.js';
+import { fileError } from '../lib/core/fileerror.js';
 
 const CONTENT_KEYS = ['content', 'text', 'file_text', 'contents', 'body', 'data', 'code', 'source', 'file_content', 'value'];
 const NOT_CONTENT = new Set([
@@ -138,6 +139,6 @@ export async function execTool(chatId, call, maxBytes = 0, signal = null, access
     if (!p.ok) return { ok: false, error: p.error };
     return await handler(chatId, call, { rel: p.rel, missing: p.missing, maxBytes, signal, ...access });
   } catch (e) {
-    return { ok: false, error: String(e.message || e) };
+    return { ok: false, error: fileError(e) };
   }
 }

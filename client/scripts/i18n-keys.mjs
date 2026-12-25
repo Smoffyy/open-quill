@@ -65,7 +65,7 @@ const SERVER_SOURCES = [
   ...['evals/evals', 'evals/quality', 'evals/regression', 'evals/judge', 'evals/playground', 'evals/playrun',
     'skills/userskills', 'skills/skillfile', 'skills/workspaceskills', 'tasks/tasks', 'projects/projectfiles',
     'releases/releases', 'releases/changes', 'releases/draft', 'appearance/theme', 'members/budget',
-    'catalog/providers', 'catalog/listing', 'core/httperrors'].map(n => `lib/${n}.js`),
+    'catalog/providers', 'catalog/listing', 'core/httperrors', 'core/failures', 'core/fileerror'].map(n => `lib/${n}.js`),
   'lib/authz', 'lib/identity', 'lib/mcp'
 ];
 

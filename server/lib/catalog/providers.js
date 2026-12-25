@@ -1,6 +1,7 @@
 import { getSetting } from '../../db.js';
 import { keyHint } from '../core/secrets.js';
 import { LOCAL_HOST, hostAddress } from '../core/localhost.js';
+import { secretFor, secretMoved } from '../core/secretorigin.js';
 
 export const PROVIDER_TYPES = {
   __proto__: null,
@@ -88,7 +89,7 @@ export const isLocalType = (type) => !!PROVIDER_TYPES[type]?.local;
 
 export function publicProvider(p) {
   const key = String(p?.api_key || '');
-  return { id: p.id, name: p.name, type: p.type, base_url: p.base_url, has_key: !!key, key_hint: keyHint(key) };
+  return { id: p.id, name: p.name, type: p.type, base_url: p.base_url, has_key: !!key, key_hint: keyHint(key), key_moved: secretMoved(key, p.base_url) };
 }
 
 export function getProviders() {
@@ -109,7 +110,7 @@ export function providerSpec(provider) {
   let base = (provider?.base_url || spec.defaultBaseUrl).replace(/\/+$/, '');
   if ((spec.protocol === 'openai' || spec.protocol === 'responses') && !spec.keepPath && !/\/v\d+$/.test(base)) base += '/v1';
   if (spec.protocol === 'anthropic') base = base.replace(/\/v1$/, '');
-  return { spec, base, key: provider?.api_key || '' };
+  return { spec, base, key: secretFor(provider?.api_key, base) };
 }
 
 export function allProvidersLocal() {

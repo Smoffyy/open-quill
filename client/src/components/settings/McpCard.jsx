@@ -1,4 +1,4 @@
-import { Trash, Pencil, Refresh, Terminal, Globe, Info } from '../ui/icons.jsx';
+import { Trash, Pencil, Refresh, Terminal, Globe, Info, Plug } from '../ui/icons.jsx';
 import { Switch } from '../ui/controls.jsx';
 import { t, tp } from '../../i18n.jsx';
 import McpTools from './McpTools.jsx';
@@ -24,7 +24,7 @@ export default function McpCard({ server: sv, busy, readOnly, onRefresh, onToggl
   return (
     <div className={'mcp-card' + (sv.enabled === false ? ' is-off' : '')}>
       <div className="mcp-card-head">
-        <span className="mcp-card-icon" aria-hidden="true">{sv.transport === 'http' ? <Globe style={{ width: 15 }} /> : <Terminal style={{ width: 15 }} />}</span>
+        <span className="mcp-card-icon" aria-hidden="true">{!sv.transport ? <Plug style={{ width: 15 }} /> : sv.transport === 'http' ? <Globe style={{ width: 15 }} /> : <Terminal style={{ width: 15 }} />}</span>
         <div className="mcp-card-id">
           <div className="mcp-card-name">
             {sv.name}
@@ -32,10 +32,12 @@ export default function McpCard({ server: sv, busy, readOnly, onRefresh, onToggl
             {sv.enabled === false && <span className="mcp-status off">{t("Disabled")}</span>}
             {readOnly && <span className="mcp-status off">{t("Workspace")}</span>}
           </div>
-          <div className="mcp-endpoint" data-tip={endpoint}>
-            <span className="mcp-transport">{sv.transport === 'http' ? 'HTTP' : 'stdio'}</span>
-            <code>{endpoint || t("Not configured")}</code>
-          </div>
+          {sv.transport && (
+            <div className="mcp-endpoint" data-tip={endpoint}>
+              <span className="mcp-transport">{sv.transport === 'http' ? 'HTTP' : 'stdio'}</span>
+              <code>{endpoint || t("Not configured")}</code>
+            </div>
+          )}
         </div>
         {!readOnly && (
           <div className="mcp-card-actions">

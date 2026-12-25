@@ -3,7 +3,7 @@ export const ACCOUNT_GATED = 'oq-account-gated';
 
 function noteExpiry(url, status, body) {
   if (url.startsWith('/api/auth/') || typeof window === 'undefined') return;
-  if (status === 401) window.dispatchEvent(new CustomEvent(SESSION_EXPIRED));
+  if (status === 401 && body?.error === 'unauthorized') window.dispatchEvent(new CustomEvent(SESSION_EXPIRED));
   else if (status === 403 && body?.gate) window.dispatchEvent(new CustomEvent(ACCOUNT_GATED));
 }
 

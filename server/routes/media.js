@@ -11,11 +11,15 @@ import { canReadUpload } from '../lib/authz/acl.js';
 import { roleLimit } from '../lib/catalog/models.js';
 import { hostAddress } from '../lib/core/localhost.js';
 import { voiceCalls } from '../lib/members/pace.js';
+import { secretFor } from '../lib/core/secretorigin.js';
+import { seesDetails } from '../lib/core/failures.js';
 
 const upload = multer({ storage: diskStore, defParamCharset: 'utf8', limits: { fileSize: 8 * 1024 * 1024 } });
 const membankUpload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 25 * 1024 * 1024 } });
 const voiceUpload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 25 * 1024 * 1024 } });
 const voiceUrl = (base, p) => hostAddress(base).trim().replace(/\/+$/, '') + p;
+
+const TRANSCRIPTION_FAILED = 'Transcription failed. Try again, or contact your administrator.';
 
 export default function registerMediaRoutes(app) {
   app.post('/api/admin/upload', authMiddleware, requirePermission('admin.panel'), (req, res) => {
@@ -91,9 +95,13 @@ export default function registerMediaRoutes(app) {
       fd.append('file', new Blob([req.file.buffer], { type: req.file.mimetype || 'audio/webm' }), req.file.originalname || 'audio.webm');
       fd.append('model', getSetting('voice_stt_model', 'whisper-1'));
       fd.append('response_format', 'json');
-      const key = getSetting('voice_stt_key', '');
+      const key = secretFor(getSetting('voice_stt_key', ''), base);
       const r = await fetch(voiceUrl(base, '/audio/transcriptions'), { method: 'POST', headers: key ? { Authorization: 'Bearer ' + key } : {}, body: fd });
-      if (!r.ok) { const err = await r.text().catch(() => ''); return res.status(502).json({ error: 'Transcription failed (' + r.status + ').' + (err ? ' ' + err.slice(0, 200) : '') }); }
+      if (!r.ok) {
+        const detail = `Transcription failed (${r.status}). ${(await r.text().catch(() => '')).slice(0, 200)}`.trim();
+        console.error('[voice]', detail);
+        return res.status(502).json({ error: seesDetails(req.user) ? detail : TRANSCRIPTION_FAILED });
+      }
       const d = await r.json().catch(() => ({}));
       res.json({ text: String(d.text || '').trim() });
     } catch { res.status(502).json({ error: 'Could not reach the transcription endpoint.' }); }
@@ -107,7 +115,7 @@ export default function registerMediaRoutes(app) {
     const text = String((req.body || {}).text || '').trim().slice(0, 4000);
     if (!text) return res.status(400).json({ error: 'Nothing to speak.' });
     try {
-      const key = getSetting('voice_tts_key', '');
+      const key = secretFor(getSetting('voice_tts_key', ''), base);
       const speed = Number(getSetting('voice_tts_speed', 1)) || 1;
       const r = await fetch(voiceUrl(base, '/audio/speech'), {
         method: 'POST',

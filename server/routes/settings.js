@@ -10,7 +10,11 @@ import { screenPrompt } from '../lib/prompt/safety.js';
 import { modelCalls } from '../lib/members/pace.js';
 import { draftFeatures, syncAllModels } from '../lib/prompt/systemprompt.js';
 import { SETTING_FIELDS, coerceSetting, adminSettings } from '../lib/releases/settingfields.js';
+import { settingsFor } from '../lib/releases/visibility.js';
 import { staged } from '../lib/releases/releases.js';
+import { bindSecret } from '../lib/core/secretorigin.js';
+
+const KEYED_ADDRESSES = [['voice_stt_key', 'voice_stt_url'], ['voice_tts_key', 'voice_tts_url']];
 
 export default function registerSettingsRoutes(app) {
   app.post('/api/safety-check', authMiddleware, requirePermission('chats.create'), modelCalls, async (req, res) => {
@@ -18,7 +22,7 @@ export default function registerSettingsRoutes(app) {
     res.json(verdict.allowed ? { allowed: true } : verdict);
   });
 
-  app.get('/api/admin/settings', authMiddleware, requirePermission('admin.panel'), (req, res) => res.json(adminSettings()));
+  app.get('/api/admin/settings', authMiddleware, requirePermission('admin.panel'), (req, res) => res.json(settingsFor(req.user)));
 
   app.patch('/api/admin/settings', authMiddleware, requireAnyPermission('admin.providers', 'admin.tools', 'admin.policy'), (req, res) => {
     const b = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -27,6 +31,7 @@ export default function registerSettingsRoutes(app) {
     const keys = [];
     const before = draftFeatures();
     const was = adminSettings();
+
     for (const field of Object.keys(b)) {
       const spec = SETTING_FIELDS[field];
       if (!spec) continue;
@@ -36,6 +41,7 @@ export default function registerSettingsRoutes(app) {
       applied.push(field);
       keys.push('setting:' + spec.key);
     }
+    for (const [key, url] of KEYED_ADDRESSES) if (Object.keys(b).some(f => SETTING_FIELDS[f]?.key === key)) bindSecret(draftGet(key, ''), draftGet(url, ''));
     if (!applied.length) return res.json({ ok: true });
     const after = draftFeatures();
     const synced = Object.keys(after).some(k => after[k] !== before[k]) ? syncAllModels(before, after) : [];
@@ -71,6 +77,7 @@ export default function registerSettingsRoutes(app) {
     const b = req.body || {};
     const type = isProviderType(b.type) ? b.type : 'lmstudio';
     const prov = { id: uid(), name: String(b.name || PROVIDER_TYPES[type].label).trim().slice(0, 120), type, base_url: String(b.base_url || '').trim().slice(0, 500) || PROVIDER_TYPES[type].defaultBaseUrl, api_key: String(b.api_key || '').slice(0, 500) };
+    bindSecret(prov.api_key, prov.base_url);
     setSetting('providers', [...getProviders(), prov]);
     logAudit(req, 'provider.create', { type: 'provider', id: prov.id, meta: { name: prov.name, type: prov.type } });
     staged(req, 'providers');
@@ -82,18 +89,22 @@ export default function registerSettingsRoutes(app) {
     const i = list.findIndex(p => p.id === req.params.id);
     if (i === -1) return res.status(404).json({ error: 'not found' });
     const p = { ...list[i] };
+
     if ('name' in b) p.name = String(b.name || '').trim().slice(0, 120) || p.name;
     const was = p.type;
     if ('type' in b && isProviderType(b.type)) p.type = b.type;
     if (!isProviderType(p.type)) p.type = 'lmstudio';
     if (p.type !== was && !('base_url' in b) && (!p.base_url || p.base_url === PROVIDER_TYPES[was]?.defaultBaseUrl)) p.base_url = PROVIDER_TYPES[p.type].defaultBaseUrl;
     if ('base_url' in b) p.base_url = String(b.base_url || '').trim().slice(0, 500) || PROVIDER_TYPES[p.type].defaultBaseUrl;
-    if ('api_key' in b) p.api_key = String(b.api_key || '').slice(0, 500);
+    if ('api_key' in b) {
+      p.api_key = String(b.api_key || '').slice(0, 500);
+      bindSecret(p.api_key, p.base_url);
+    }
     list[i] = p;
     setSetting('providers', list);
     logAudit(req, 'provider.update', { type: 'provider', id: p.id, meta: { name: p.name } });
     staged(req, 'providers');
-    res.json({ ok: true });
+    res.json({ ok: true, provider: publicProvider(p) });
   });
   app.delete('/api/admin/providers/:id', authMiddleware, requirePermission('admin.providers'), (req, res) => {
     const list = getProviders();

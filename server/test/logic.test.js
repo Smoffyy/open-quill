@@ -73,7 +73,7 @@ const asReq = (headers = {}, method = 'POST', localAddress = '10.0.0.5') =>
 test('origin: Sec-Fetch-Site is believed over anything Host says', () => {
   const proxied = { host: 'localhost:3001', origin: 'http://localhost:5173' };
   assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'same-origin' })), true);
-  assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'same-site' })), true);
+  assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'same-site' })), false, 'a sibling subdomain or another local port is not this app');
   assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'none' })), true, 'typed URL or bookmark');
   assert.equal(sameOrigin(asReq({ ...proxied, 'sec-fetch-site': 'cross-site' })), false);
   assert.equal(sameOrigin(asReq({ host: 'quill.local', origin: 'http://quill.local', 'sec-fetch-site': 'cross-site' })), false);
@@ -98,13 +98,12 @@ test('origin: a missing Origin is allowed but a null one is not', () => {
   assert.equal(sameOrigin(asReq({ origin: 'http://quill.local' })), false, 'no Host to compare against');
 });
 
-test('origin: loopback to loopback survives a dev proxy without Sec-Fetch-Site', () => {
-  const devProxied = { host: 'localhost:3001', origin: 'http://localhost:5173' };
-  assert.equal(sameOrigin(asReq(devProxied, 'POST', '127.0.0.1')), true);
-  assert.equal(sameOrigin(asReq({ ...devProxied, origin: 'http://127.0.0.1:5173' }, 'POST', '::1')), true);
-  assert.equal(sameOrigin(asReq({ ...devProxied, origin: 'http://evil.example' }, 'POST', '127.0.0.1')), false);
-  assert.equal(sameOrigin(asReq(devProxied, 'POST', '10.0.0.5')), false);
-  assert.equal(sameOrigin(asReq({ ...devProxied, origin: 'http://localhost.evil.example' }, 'POST', '127.0.0.1')), false);
+test('origin: the dev proxy keeps the Host, and another local app is a stranger', () => {
+  const page = 'http://localhost:5173';
+  assert.equal(sameOrigin(asReq({ host: 'localhost:5173', origin: page }, 'POST', '127.0.0.1')), true, 'Vite passes the Host of the page on');
+  assert.equal(sameOrigin(asReq({ host: 'localhost:3001', origin: 'http://localhost:8000' }, 'POST', '127.0.0.1')), false, 'another port on this machine');
+  assert.equal(sameOrigin(asReq({ host: 'localhost:3001', origin: page }, 'POST', '::1')), false);
+  assert.equal(sameOrigin(asReq({ host: 'localhost:3001', origin: 'http://localhost.evil.example' }, 'POST', '127.0.0.1')), false);
 });
 
 test('origin: the guard lets safe methods through and refuses forged writes', () => {

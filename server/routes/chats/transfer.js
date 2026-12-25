@@ -9,6 +9,7 @@ import { readableText } from '../../lib/context/history.js';
 import { pipeChatPdf } from '../../lib/files/chatpdf.js';
 import { memoriesOf, sanitizeMemories, legacyMemories, newMemoryId, MEMORY_MAX_ITEMS } from '../../lib/members/memory.js';
 import { cleanStyles, prefsFit } from '../../lib/members/profile.js';
+import { visibleReply } from '../../lib/chats/replyview.js';
 import { zipParts } from '../../sandbox/zip.js';
 
 const IMPORT_MAX_BYTES = 32 * 1024 * 1024;
@@ -90,7 +91,7 @@ export default function registerTransferRoutes(app) {
     const fmt = (req.query.format || 'md').toLowerCase();
     const safeName = (c.title || 'chat').replace(/[^a-z0-9-_ ]/gi, '').trim().slice(0, 60) || 'chat';
     if (fmt === 'json') {
-      const out = { title: c.title, exportedAt: new Date().toISOString(), summary: c.summary || '', messages: path.map(m => ({ role: m.role, content: m.content, reasoning: m.reasoning || '', model_id: m.model_id, attachments: (m.attachments || []).map(a => ({ name: a.name, type: a.type })), created_at: m.created_at })) };
+      const out = { title: c.title, exportedAt: new Date().toISOString(), summary: c.summary || '', messages: path.map(m => ({ role: m.role, content: visibleReply(req.user, m).content, reasoning: visibleReply(req.user, m).reasoning, model_id: m.model_id, attachments: (m.attachments || []).map(a => ({ name: a.name, type: a.type })), created_at: m.created_at })) };
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Content-Disposition', `attachment; filename="${safeName}.json"`);
       return res.send(JSON.stringify(out, null, 2));

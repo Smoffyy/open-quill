@@ -1,5 +1,6 @@
 import { uid } from '../../db.js';
 import { broadcastAdmins } from '../ws/broadcast.js';
+import { can } from '../authz/effective.js';
 
 const PROGRESS_MS = 400;
 const KEEP_FINISHED = 20;
@@ -16,7 +17,8 @@ function announce(job, force = false) {
   const at = Date.now();
   if (!force && at - job.sentAt < PROGRESS_MS) return;
   job.sentAt = at;
-  broadcastAdmins({ type: 'eval_job', job: view(job) });
+  const frame = { type: 'eval_job', job: view(job) };
+  broadcastAdmins(user => (can(user, 'admin.quality') ? frame : null));
 }
 
 function trim() {

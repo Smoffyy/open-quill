@@ -1,5 +1,5 @@
 import { useAdmin } from '../store.jsx';
-import { Card, Rows, Row, ToggleRow, Fields, Field, Input, Seg, Note, SecretInput } from '../ui.jsx';
+import { Card, Rows, Row, ToggleRow, Fields, Field, Input, Seg, Note, SecretInput, keyMovedHint } from '../ui.jsx';
 import { t } from '../../../i18n.jsx';
 
 function Endpoint({ settings, set, prefix, path, urlPlaceholder, modelPlaceholder }) {
@@ -13,6 +13,7 @@ function Endpoint({ settings, set, prefix, path, urlPlaceholder, modelPlaceholde
         <SecretInput saved={!!settings[prefix + 'KeySaved']} hint={settings[prefix + 'KeyHint'] || ''} label={t('API key')} emptyText={t('none')}
           onSave={(v) => { set(prefix + 'Key', v); set(prefix + 'KeySaved', true); set(prefix + 'KeyHint', v.length >= 12 ? '\u2026' + v.slice(-4) : ''); }}
           onRemove={() => { set(prefix + 'Key', null); set(prefix + 'KeySaved', false); set(prefix + 'KeyHint', ''); }} />
+        {settings[prefix + 'KeyMoved'] && <Note>{keyMovedHint()}</Note>}
       </Field>
       <Field label={t('Model')}>
         <Input mono value={settings[prefix + 'Model'] || ''} placeholder={modelPlaceholder}

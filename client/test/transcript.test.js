@@ -17,6 +17,7 @@ import { isExternalUrl } from '../src/lib/links.js';
 import { baseName, extOf, fmtSize, escHtml, diffLines, stableLineDiff, collapseRuns as collapseDiffRuns, splitHighlightedLines, markLine, buildTree as buildFileTree, findMatches, countFiles, allDirPaths, ancestorDirs } from '../src/lib/artifacts.js';
 import { fenceOpen } from '../src/lib/mermaid.js';
 import { withoutScripts, writingVisual, hasScripts, usesChart, looksVisual, visualLabel, fade, visualTheme, firstFamily } from '../src/lib/visual.js';
+import { unsavedError, withoutFailure } from '../src/lib/chaterrors.js';
 
 const oqr = (rec) => '[[OQR:' + Buffer.from(JSON.stringify(rec), 'utf8').toString('base64') + ']]';
 const toolRun = (call, result) => oqr({ call, result });
@@ -400,7 +401,7 @@ test('the plan is the latest visible, successful todo list in the thread', () =>
   assert.deepEqual(plan.items.map(i => i.content), ['One', 'Two']);
   assert.equal(plan.done, 1);
   assert.equal(plan.total, 2);
-  assert.equal(agentPanelState([asst(todo([step('x')], { hidden: true }))]).plan, null);
+  assert.equal(agentPanelState([asst(todo([step('x')], { hidden: true }))]).plan.total, 1, 'only someone allowed to see a hidden plan ever receives it');
   assert.equal(agentPanelState([asst(oqr({ call: { tool: 'todo' }, result: { ok: false, error: 'bad' } }))]).plan, null);
 });
 
@@ -670,4 +671,16 @@ test('firstFamily picks the font family to embed', () => {
   assert.equal(firstFamily("'Open Sans', system-ui, sans-serif"), 'Open Sans');
   assert.equal(firstFamily('"Literata Variable", serif'), 'Literata Variable');
   assert.equal(firstFamily(''), '');
+});
+
+test('an error saved with its message is shown there and not a second time at the end', () => {
+  const failure = { message: 'No.', reference: 'ABCD-2345', detail: '' };
+  const messages = [{ id: 'u1', role: 'user', failure }, { id: 'u2', role: 'user' }];
+  assert.equal(unsavedError({ message: 'No.', reference: 'ABCD-2345' }, messages), null);
+  assert.equal(unsavedError({ message: 'No.', reference: 'WXYZ-6789' }, messages).reference, 'WXYZ-6789', 'a newer error is still shown');
+  assert.equal(unsavedError({ message: 'Too fast.' }, messages).message, 'Too fast.', 'so is one that was never saved');
+  assert.equal(unsavedError(undefined, messages), null);
+  const cleared = withoutFailure(messages, 'u1');
+  assert.equal(cleared[0].failure, null);
+  assert.equal(cleared[1], messages[1]);
 });

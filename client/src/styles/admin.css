@@ -69,7 +69,7 @@
 .cp {
   position: relative;
   width: min(1520px, 97vw);
-  height: min(960px, calc(100vh - 40px));
+  height: min(960px, calc(100vh - 40px - var(--view-space, 0px)));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;

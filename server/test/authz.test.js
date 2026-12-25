@@ -751,6 +751,7 @@ test('every audit action falls into exactly one category', () => {
     signin: ['auth.login', 'auth.login_fail', 'auth.logout', 'auth.mfa_fail', 'auth.sso_refused', 'auth.ldap_refused', 'auth.header_refused', 'account.password_change', 'account.2fa_enable', 'account.identity_unlink', 'account.sessions_revoke', 'user.mfa_reset', 'user.recover'],
     access: ['share.grant', 'share.revoke', 'group.members', 'group.nest', 'role.update', 'user.role', 'user.approve', 'user.decline', 'user.commands', 'user.disable', 'review.view'],
     provisioning: ['scim.user_create', 'scim.group_update', 'user.provision', 'user.register', 'user.delete', 'account.delete', 'auth.ldap_sync'],
+    system: ['reply.failed'],
     administration: ['config.publish', 'model.update', 'auth.provider_create', 'auth.ldap_update', 'auth.scim_token_create', 'auth.mfa_policy', 'audit.export', 'mcp.policy', 'something.new', '', null]
   };
   for (const [category, actions] of Object.entries(cases)) {
@@ -759,4 +760,22 @@ test('every audit action falls into exactly one category', () => {
   }
   assert.equal(auditCategory('auth.login_failed_extra'), 'administration', 'names match whole, not by prefix');
   assert.deepEqual(['usage.claim', 'usage.reset', 'usage.gift'].map(auditCategory), ['access', 'administration', 'administration']);
+});
+
+test('adding a sign-in factor asks who it is, unless the sign-in is fresh', async () => {
+  const { confirmIdentity } = await import('../routes/auth.js');
+  const { hash } = await import('../auth.js');
+  const user = person('user', { password_hash: await hash('right-password') });
+  const ask = async (who, age, body = {}) => {
+    let answer = null;
+    const res = { status(code) { answer = { code }; return this; }, json(sent) { Object.assign(answer, sent); } };
+    const ok = await confirmIdentity({ user: who, session: { auth_at: Date.now() - age }, body, headers: {} }, res);
+    return ok || answer;
+  };
+  const old = 60 * 60 * 1000;
+  assert.equal(await ask(user, 1000), true, 'just signed in');
+  assert.deepEqual(await ask(user, old), { code: 401, error: 'Confirm that it is you to continue.', confirm: 'password' });
+  assert.equal((await ask(user, old, { password: 'wrong' })).error, 'Password is incorrect.');
+  assert.equal(await ask(user, old, { password: 'right-password' }), true);
+  assert.match((await ask(person('user'), old)).error, /Sign in again/, 'an account without any proof signs in again');
 });

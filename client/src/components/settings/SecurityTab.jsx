@@ -4,6 +4,7 @@ import { t, tp, fmtDateTime, fmtRelative } from '../../i18n.jsx';
 import { Skel, SkelRows } from '../ui/Skeleton.jsx';
 import { browserName, systemName } from '../../lib/useragent.js';
 import TotpEnroll, { RecoveryCodes } from './TotpEnroll.jsx';
+import ConfirmIdentity from './ConfirmIdentity.jsx';
 
 const MIN_PASSWORD = 8;
 
@@ -166,6 +167,7 @@ function SignInMethods({ user }) {
   const [data, setData] = useState(null);
   const [proof, setProof] = useState('');
   const [err, setErr] = useState('');
+  const [linking, setLinking] = useState(null);
   const load = useCallback(() => {
     api.get('/api/me/identities').then(setData).catch(() => setData(null));
   }, []);
@@ -175,13 +177,14 @@ function SignInMethods({ user }) {
   const needs = data.hasPassword ? 'password' : user.twoFactor ? 'code' : '';
   const removable = data.hasPassword || data.identities.length > 1;
 
-  async function link(p) {
+  async function link(p, answer = {}) {
     setErr('');
     try {
-      const { url } = await api.post(`/api/auth/sso/${p.id}/start`, { intent: 'link', returnTo: window.location.pathname + '#settings/security' });
+      const { url } = await api.post(`/api/auth/sso/${p.id}/start`, { intent: 'link', returnTo: window.location.pathname + '#settings/security', ...answer });
       window.location.href = url;
     } catch (e) {
-      setErr(e?.message || t('Could not start linking.'));
+      if (e.body?.confirm) setLinking({ provider: p, kind: e.body.confirm });
+      else setErr(e?.message || t('Could not start linking.'));
     }
   }
 
@@ -215,7 +218,8 @@ function SignInMethods({ user }) {
           autoComplete={needs === 'password' ? 'current-password' : 'one-time-code'} inputMode={needs === 'code' ? 'numeric' : undefined}
           placeholder={needs === 'password' ? t('Password') : t('Two-factor code')} aria-label={needs === 'password' ? t('Password to remove a sign-in method') : t('Two-factor code to remove a sign-in method')} />
       )}
-      {data.linkable.length > 0 && (
+      {linking && <ConfirmIdentity kind={linking.kind} onConfirm={(answer) => link(linking.provider, answer)} onCancel={() => { setLinking(null); setErr(''); }} />}
+      {data.linkable.length > 0 && !linking && (
         <div className="edit-actions">
           {data.linkable.map(p => <button key={p.id} className="btn" onClick={() => link(p)}>{t('Link {name}', { name: p.label })}</button>)}
         </div>

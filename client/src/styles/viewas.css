@@ -1,0 +1,22 @@
+:root[data-viewing] { --view-top: 28px; --view-edge: 3px; --view-space: 31px; }
+:root[data-viewing] body { box-sizing: border-box; padding: var(--view-top) var(--view-edge) var(--view-edge); }
+:root[data-viewing] :is(.overlay, .bc-overlay, .cp-scrim, .sg-scrim, .lightbox, .artifacts.full, .drop-overlay) { inset: var(--view-top) var(--view-edge) var(--view-edge); }
+:root[data-viewing] .artifacts.full { width: auto; }
+:root[data-viewing] .app-incognito::after { inset: var(--view-top) var(--view-edge) var(--view-edge); }
+:root[data-viewing] .rail-open { top: calc(8px + var(--view-top)); }
+
+.view-frame { position: fixed; inset: 0; z-index: 1200; border: solid var(--view-frame, #3a6fd8); border-width: var(--view-top) var(--view-edge) var(--view-edge); pointer-events: none; }
+.view-tab { position: absolute; top: calc(-1 * var(--view-top)); left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: var(--view-top); padding: 0 12px; color: #ffffff; font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; white-space: nowrap; pointer-events: auto; }
+.view-tab svg { width: 14px; height: 14px; flex-shrink: 0; }
+.view-tab span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.view-tab button { flex-shrink: 0; height: 20px; padding: 0 10px; border-radius: 7px; background: rgba(255, 255, 255, .2); color: inherit; font-size: 12px; font-weight: 600; }
+.view-tab button:hover { background: rgba(255, 255, 255, .32); }
+
+@media (max-width: 768px) {
+  :root[data-viewing] .app { inset: var(--view-top) var(--view-edge) var(--view-edge); height: auto; }
+  :root[data-viewing] :is(.sidebar, .artifacts, .chatctl-panel, .cx-panel-slot) { top: var(--view-top); bottom: var(--view-edge); height: auto; }
+}
+
+.pm-views { max-height: 220px; overflow: hidden auto; }
+.pm-head { padding: 6px 10px 4px; font-size: 12px; color: var(--text-faint); }
+.pm-views .pm-check { margin-left: auto; }

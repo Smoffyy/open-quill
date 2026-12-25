@@ -1,7 +1,9 @@
 import { uid, getSetting } from '../../db.js';
 import { resolveModel } from '../catalog/models.js';
 import { applyKwargs } from '../catalog/kwargs.js';
-import { isRouter, resolveRouted } from '../catalog/router.js';
+import { isRouter, resolveRouted, routeFor } from '../catalog/router.js';
+import { openReply } from '../chats/replyview.js';
+import { replyFailure } from '../core/failures.js';
 import { can } from '../authz/effective.js';
 import { usageRefusal } from '../members/budget.js';
 import { messageRefusal } from '../members/pace.js';
@@ -19,8 +21,7 @@ export const INCOGNITO = 'incognito';
 const MAX_TURNS = 200;
 const MAX_CONTENT = 1_000_000;
 const MAX_ATTACHMENTS = 20;
-const MAX_ACTIVITY = 200;
-const MAX_DATE = 8.64e15;
+
 const RESUME_ID = /^inc-[\w-]{1,64}$/;
 
 export function incognitoState() {
@@ -42,21 +43,17 @@ function attachmentsOf(list, userId) {
   return out;
 }
 
-function activityOf(list) {
-  return (Array.isArray(list) ? list : [])
-    .filter(e => e && Math.abs(e.at) < MAX_DATE && (e.kind !== 'steer' || Array.isArray(e.notes)))
-    .slice(-MAX_ACTIVITY);
-}
-
 function rowOf(m, userId) {
+  const shown = textOf(m.content);
+  const reply = m.role === 'assistant' ? openReply(m.sealed, userId, shown) : null;
   return {
     role: m.role,
-    content: textOf(m.content),
+    content: reply ? reply.content : shown,
     truncated: m.truncated === true,
     attachments: attachmentsOf(m.attachments, userId),
-    activity: activityOf(m.activity),
-    reasoning: textOf(m.reasoning),
-    reasoning_segs: Array.isArray(m.reasoning_segs) ? m.reasoning_segs.map(textOf) : null
+    activity: reply?.activity || [],
+    reasoning: reply?.reasoning || '',
+    reasoning_segs: reply?.reasoning_segs || null
   };
 }
 
@@ -77,7 +74,7 @@ export async function runIncognito({ msg, user, state, send, client }) {
   const chat = state.incognito;
   const reply = (frame) => send({ ...frame, chatId: INCOGNITO });
   const fail = (error) => {
-    reply({ type: 'error', error });
+    reply({ type: 'error', ...(typeof error === 'string' ? { error } : error) });
     reply({ type: 'done' });
   };
   try {
@@ -100,7 +97,7 @@ export async function runIncognito({ msg, user, state, send, client }) {
       const found = resolveRouted(picked, [{ role: 'user', content: last.content }], last.attachments, (id) => resolveModel(id, user));
       if (!found.model) return fail(found.routed?.error || 'This router could not pick a model.');
       base = found.model;
-      routed = found.routed;
+      routed = routeFor(user, found.routed);
     }
     const advanced = can(user, 'chats.advanced');
     const model = applyKwargs(base, requestedKwargs(msg), advanced);
@@ -132,7 +129,6 @@ export async function runIncognito({ msg, user, state, send, client }) {
       live.endTurn(chat.id);
     }
   } catch (err) {
-    console.error('[ws incognito]', err.message);
-    fail(String(err.message || err));
+    fail(replyFailure(err, user, { source: 'ws incognito', unlisted: true }));
   }
 }

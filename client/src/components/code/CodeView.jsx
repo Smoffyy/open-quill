@@ -169,7 +169,7 @@ function PlanPrompt({ onBuild, onKeep }) {
 
 export default function CodeView({
   userName, modelIcon, chatIcon, chat, chatId, booting, loading, messages, live, liveCalls, phase, status, statusDelay, streaming,
-  files, liveFile, pendingFiles, fileFocus, onFilesChanged, projects, project, onOpenProject, composer, scroll, error, onDismissError,
+  files, liveFile, pendingFiles, fileFocus, onFilesChanged, projects, project, onOpenProject, composer, scroll, error, onDismissError, onDismissFailure,
   onRename, onToggleStar, onDelete, onRetry, onContinue, onUndo, onOpenFile, panelOpen, onTogglePanel, onOpenMenu, onBuildPlan
 }) {
   const [wide, setWide] = useState(false);
@@ -239,8 +239,8 @@ export default function CodeView({
             {fresh && <CodeHero icon={modelIcon} userName={userName} />}
             {loading && messages.length === 0 && <ThreadSkeleton />}
             <CodeTranscript messages={messages} live={live} liveCalls={liveCalls} phase={phase} status={status} statusDelay={statusDelay} modelIcon={chatIcon} chatId={chatId} files={files} verbose={details} liveFile={liveFile}
-              onOpenFile={onOpenFile} onRetry={onRetry} onContinue={onContinue} onUndo={onUndo} />
-            {error && <ChatError message={error} onDismiss={onDismissError} />}
+              onOpenFile={onOpenFile} onRetry={onRetry} onContinue={onContinue} onUndo={onUndo} onDismissFailure={onDismissFailure} />
+            {error && <ChatError {...error} onDismiss={onDismissError} />}
             <div className="thread-pad" />
           </div>
         </div>

@@ -4,7 +4,7 @@ import { db, now } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import * as sandbox from '../sandbox.js';
-import { workspaceFor } from '../lib/projects/projectfiles.js';
+
 import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText, freePath } from '../lib/files/workspacefiles.js';
 import { workspaceOfProject } from '../lib/projects/projectfiles.js';
 import { listArtifacts } from '../lib/files/artifacts.js';
@@ -15,7 +15,7 @@ import { access } from '../lib/authz/acl.js';
 import { commandAccess } from '../lib/authz/commands.js';
 import { isOwner } from '../lib/authz/effective.js';
 
-const wsOf = (c) => workspaceFor(c);
+const wsOf = (c) => sandbox.wsKey(c);
 const artOf = (c) => sandbox.artifactKey(c.id);
 const fileUpload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 100 * 1024 * 1024 } });
 const BUSY = 'Wait for the reply to finish before changing files.';
@@ -32,8 +32,14 @@ function viewChat(req, res) {
   return r.resource;
 }
 
-function openWorkspace(req, res) {
+function ownSession(req, res) {
   const c = ownChat(req, res); if (!c) return null;
+  if (c.mode !== 'code') { res.status(404).json({ error: 'not found' }); return null; }
+  return c;
+}
+
+function openWorkspace(req, res) {
+  const c = ownSession(req, res); if (!c) return null;
   if (sandbox.isBusy(sandbox.wsKey(c))) { res.status(409).json({ error: 'A command is still running in this session. Wait for it to finish.' }); return null; }
   return c;
 }
@@ -154,7 +160,6 @@ export default function registerArtifactRoutes(app) {
 
   app.post('/api/chats/:id/files/save', authMiddleware, requirePermission('code.use'), (req, res) => {
     const c = openWorkspace(req, res); if (!c) return;
-    if (c.mode !== 'code') return res.status(404).json({ error: 'not found' });
     saveToProject(req, res, c, wsOf(c));
   });
 
@@ -166,12 +171,12 @@ export default function registerArtifactRoutes(app) {
   });
 
   app.get('/api/chats/:id/files', authMiddleware, (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = ownSession(req, res); if (!c) return;
     res.json({ files: sandbox.list(wsOf(c)) });
   });
 
   app.post('/api/chats/:id/files', authMiddleware, requirePermission('code.use', 'uploads.create'), fileUpload.single('file'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = ownSession(req, res); if (!c) return;
     if (activeTurn(c.id)) return res.status(409).json({ error: BUSY });
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
     const ws = wsOf(c);
@@ -184,7 +189,7 @@ export default function registerArtifactRoutes(app) {
   });
 
   app.post('/api/chats/:id/files/new', authMiddleware, requirePermission('code.use'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = ownSession(req, res); if (!c) return;
     if (activeTurn(c.id)) return res.status(409).json({ error: BUSY });
     const ws = wsOf(c);
     const r = createEmpty(ws, req.body?.path);
@@ -192,7 +197,7 @@ export default function registerArtifactRoutes(app) {
   });
 
   app.post('/api/chats/:id/files/rename', authMiddleware, requirePermission('code.use'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = ownSession(req, res); if (!c) return;
     if (activeTurn(c.id)) return res.status(409).json({ error: BUSY });
     const ws = wsOf(c);
     const r = renameTo(ws, String(req.body?.path || ''), req.body?.to);
@@ -200,7 +205,7 @@ export default function registerArtifactRoutes(app) {
   });
 
   app.delete('/api/chats/:id/files', authMiddleware, requirePermission('code.use'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = ownSession(req, res); if (!c) return;
     if (activeTurn(c.id)) return res.status(409).json({ error: BUSY });
     const ws = wsOf(c);
     const rel = String(req.query.path || '');
@@ -220,21 +225,20 @@ export default function registerArtifactRoutes(app) {
   });
 
   app.put('/api/chats/:id/file', authMiddleware, requirePermission('code.use'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = ownSession(req, res); if (!c) return;
     if (activeTurn(c.id)) return res.status(409).json({ error: 'Wait for the reply to finish before editing files.' });
     const r = saveText(wsOf(c), String(req.body?.path || ''), req.body?.text, req.body?.v, sandboxCap(req.user));
     res.status(r.status).json(r.body);
   });
 
   app.post('/api/chats/:id/restore', authMiddleware, requirePermission('code.use'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
+    const c = ownSession(req, res); if (!c) return;
     const r = restoreVersion(wsOf(c), String(req.body?.path || ''), parseInt(req.body?.v));
     res.status(r.status).json(r.body);
   });
 
   app.post('/api/chats/:id/messages/:mid/undo-files', authMiddleware, requirePermission('code.use'), (req, res) => {
-    const c = ownChat(req, res); if (!c) return;
-    if (c.mode !== 'code') return res.status(404).json({ error: 'not found' });
+    const c = ownSession(req, res); if (!c) return;
     if (activeTurn(c.id)) return res.status(409).json({ error: BUSY });
     const last = activePath(c.id).at(-1);
     if (!last || last.id !== req.params.mid || last.role !== 'assistant') return res.status(409).json({ error: 'Only the changes of the latest reply can be undone.' });

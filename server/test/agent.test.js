@@ -590,9 +590,11 @@ test('a tool call never throws: revoked, failing, stopped and disabled calls all
   assert.equal(revoked.payload.ok, false);
   assert.match(revoked.payload.error, /no longer allowed/);
 
-  const broken = await runTool({ tool: 'ask_user', question: 'Pick one', options: ['a', 'b'] }, turn(member, { askUserOn: true }, { ask: () => { throw new Error('the socket went away'); } }));
+  const breaks = (user) => runTool({ tool: 'ask_user', question: 'Pick one', options: ['a', 'b'] }, turn(user, { askUserOn: true }, { ask: () => { throw new Error('the socket went away'); } }));
+  const broken = await breaks(member);
   assert.equal(broken.payload.ok, false);
-  assert.equal(broken.payload.error, 'the socket went away');
+  assert.equal(broken.payload.error, 'The tool stopped because of a problem on the server.');
+  assert.equal((await breaks(person('admin'))).payload.error, 'the socket went away', 'an admin sees what went wrong');
 
   const stop = new AbortController();
   stop.abort();

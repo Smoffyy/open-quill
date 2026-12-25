@@ -5,7 +5,7 @@ import { makeToolResolver } from '../tools/aliases.js';
 import { normalizeMessages, requestKwargs } from './wire.js';
 import { stripNestedKwargs, replayFieldOf } from '../lib/catalog/kwargs.js';
 import { streamAnthropic } from './anthropic.js';
-import { memoFor, postWithRecovery, upstreamMessage } from './compat.js';
+import { memoFor, postWithRecovery, upstreamError } from './compat.js';
 import { queueKey, inLine } from './slots.js';
 import { buildResponsesBody, fixResponsesBody, responsesHandler } from './responses.js';
 
@@ -36,7 +36,7 @@ function mergeDetails(into, list) {
 const detailText = (list) => list.map(d => (d.type === 'reasoning.text' ? d.text : d.type === 'reasoning.summary' ? d.summary : '') || '').join('');
 
 async function assertOk(res) {
-  if (!res.ok || !res.body) { const t = await res.text().catch(() => ''); throw new Error(upstreamMessage(res.status, t)); }
+  if (!res.ok || !res.body) throw upstreamError(res.status, await res.text().catch(() => ''));
 }
 
 async function providerFetch(url, init) {
@@ -45,7 +45,7 @@ async function providerFetch(url, init) {
     if (e?.name === 'AbortError' || e?.code === 'EGRESS_BLOCKED') throw e;
     let where = url;
     try { where = new URL(url).origin; } catch {}
-    throw new Error(`Could not reach the model provider at ${where} (${e?.cause?.code || e?.message || e}).`, { cause: e });
+    throw Object.assign(new Error(`Could not reach the model provider at ${where} (${e?.cause?.code || e?.message || e}).`, { cause: e }), { code: 'UNREACHABLE' });
   }
 }
 

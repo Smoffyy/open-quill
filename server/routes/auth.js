@@ -1,9 +1,9 @@
 import { db, uid, now, getSetting, setSetting } from '../db.js';
 import { hash, check, sign, publicUser, authMiddleware, authAccount, sessionFromRequest, createSession, revokeSession, revokeOtherSessions, sessionMaxAgeSeconds, sessionTtlDays } from '../auth.js';
-import { requirePermission } from '../lib/authz/middleware.js';
+import { requirePermission, DENIED } from '../lib/authz/middleware.js';
 import { can, isActive, isManaged, roleOf } from '../lib/authz/effective.js';
 import { isLastOwner } from '../lib/authz/rules.js';
-import { PENDING, USER, OWNER } from '../lib/authz/roles.js';
+import { PENDING, USER, OWNER, roleName } from '../lib/authz/roles.js';
 import { signupPolicy, domainAllowed, setupTokenMatches, signupAllowedFrom } from '../lib/identity/signup.js';
 import { oneShot, stripThink } from '../llm/index.js';
 import { randomSecret } from '../lib/identity/totp.js';
@@ -19,7 +19,8 @@ import { purgeUserChats, purgeUser } from '../lib/chats/purge.js';
 import { resolveModelOrDefault } from '../lib/catalog/models.js';
 import { presetId } from '../lib/shared/presets.js';
 import { memoriesOf, changeMemory, setMemories } from '../lib/members/memory.js';
-import { killSessionSockets, closeUserSockets } from '../lib/ws/index.js';
+import { killSessionSockets, closeUserSockets, reloadSession } from '../lib/ws/index.js';
+import { rolesToView, shownRole } from '../lib/authz/viewas.js';
 import { cleanStyles, prefsFit } from '../lib/members/profile.js';
 import { sessionCookie, challengeCookie as challengeLine, MFA_COOKIE } from '../lib/identity/cookies.js';
 import { enabledProviders, publicBase, providers } from '../lib/identity/providers.js';
@@ -74,6 +75,16 @@ async function reauth(req, res, password, wrong = 'Password is incorrect.') {
   noteLoginFail(key);
   res.status(401).json({ error: wrong });
   return false;
+}
+
+export async function confirmIdentity(req, res) {
+  if (now() - (req.session?.auth_at || 0) < REAUTH_WINDOW_MS) return true;
+  const proof = req.user.password_hash ? 'password' : hasTotp(req.user.id) ? 'code' : '';
+  if (proof && !req.body?.[proof]) {
+    res.status(401).json({ error: 'Confirm that it is you to continue.', confirm: proof });
+    return false;
+  }
+  return reauth(req, res, req.body?.password);
 }
 
 let decoyHash = null;
@@ -216,6 +227,16 @@ export default function registerAuthRoutes(app) {
   });
 
   app.get('/api/me', authAccount, (req, res) => res.json({ user: publicUser(req.user, req.session) }));
+
+  app.put('/api/me/view', authMiddleware, (req, res) => {
+    const role = req.body?.role ?? null;
+    if (role !== null && !rolesToView(req.user).includes(role)) return res.status(403).json({ error: DENIED });
+    const left = shownRole(req.user);
+    db.sessions.update(req.sessionId, { view_as: role });
+    if (role || left) logAudit(req, role ? 'role.view' : 'role.view_end', { type: 'role', id: role || left, meta: { role: roleName(role || left) } });
+    res.json({ ok: true });
+    reloadSession(req.sessionId);
+  });
 
   app.get('/api/me/identities', authAccount, (req, res) => {
     const known = new Map(providers().map(p => [p.id, p]));
@@ -387,6 +408,7 @@ export default function registerAuthRoutes(app) {
 
   app.post('/api/me/2fa/setup', authAccount, async (req, res) => {
     if (hasTotp(req.user.id)) return res.status(400).json({ error: 'Two-factor is already enabled.' });
+    if (!(await confirmIdentity(req, res))) return;
     res.json(await startEnrollment(req.user));
   });
   app.post('/api/me/2fa/enable', authAccount, (req, res) => {
@@ -425,6 +447,7 @@ export default function registerAuthRoutes(app) {
 
   app.delete('/api/me', authAccount, async (req, res) => {
     const u = req.user;
+    if (shownRole(u)) return res.status(409).json({ error: 'Go back to your own view first.' });
     if (roleOf(u) !== PENDING && !can(u, 'account.delete')) return res.status(403).json({ error: 'Your organization does not allow deleting your own account.' });
     if (isManaged(u)) return res.status(403).json({ error: 'Your organization manages this account, so it can’t be deleted here.' });
     if (isLastOwner(u)) return res.status(403).json({ error: 'Make someone else an owner before deleting this account.' });

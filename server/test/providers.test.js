@@ -14,6 +14,7 @@ const DB_DIR = path.join(SERVER_ROOT, 'data', 'databases', 'oqprovtest');
 process.env.OPEN_QUILL_DB = 'oqprovtest';
 fs.rmSync(DB_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 const { setSetting, closeDb } = await import('../db.js');
+const { bindSecret } = await import('../lib/core/secretorigin.js');
 const { PROVIDER_TYPES } = await import('../lib/catalog/providers.js');
 const { streamCompletion, oneShotFull, generateTitle, listAnthropicModels, anthropicModelInfo } = await import('../llm/index.js');
 const { toAnthropic, buildParams, legacyThinking, toolUseId } = await import('../llm/anthropic.js');
@@ -49,6 +50,7 @@ async function responses(opts) {
 
 function useProvider(type, base_url, api_key) {
   resetMemo();
+  bindSecret(api_key, base_url);
   setSetting('providers', [{ id: 'p-' + type, name: type, type, base_url, api_key }]);
   return 'p-' + type;
 }

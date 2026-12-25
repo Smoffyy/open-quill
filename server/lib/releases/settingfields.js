@@ -2,6 +2,7 @@ import { draftGet } from './draft.js';
 import { DEFAULT_SAFETY_PROMPT } from '../prompt/safety.js';
 import { autoTitleDefault } from '../prompt/autotitle.js';
 import { keyHint } from '../core/secrets.js';
+import { secretMoved } from '../core/secretorigin.js';
 import { LOCAL_HOST, hostAddress } from '../core/localhost.js';
 import { DEFAULT_PER_MINUTE } from '../members/pace.js';
 import { DEFAULT_WINDOW_HOURS } from '../members/budget.js';
@@ -16,6 +17,7 @@ const domainList = (v) => JSON.stringify([...new Set(
 const PROVIDERS = 'admin.providers';
 const TOOLS = 'admin.tools';
 const POLICY = 'admin.policy';
+const INTERFACE = 'admin.interface';
 
 export const SETTING_FIELDS = {
   __proto__: null,
@@ -74,11 +76,18 @@ export const SETTING_FIELDS = {
   autoTitleModelId: { key: 'auto_title_model_id', text: 64, trim: true, perm: POLICY }
 };
 
-export const CONFIG_KEYS = [
-  'app_name', 'disclaimer', 'support_contact', 'greetings', 'quick_prompts', 'seasonal_effects', 'seasonal_hidden', 'local_only',
-  'egress_local_only', 'egress_allow_websearch', 'egress_allowlist', 'model_docs_enabled', 'model_docs_config',
-  'app_icon', 'app_font', 'ui_preset'
-];
+const CONFIG_PERMISSIONS = {
+  app_name: INTERFACE, disclaimer: INTERFACE, support_contact: INTERFACE, greetings: INTERFACE, quick_prompts: INTERFACE,
+  seasonal_effects: INTERFACE, seasonal_hidden: INTERFACE, model_docs_enabled: INTERFACE, model_docs_config: INTERFACE,
+  app_icon: INTERFACE, app_font: INTERFACE, ui_preset: INTERFACE,
+  local_only: POLICY, egress_local_only: POLICY, egress_allow_websearch: POLICY, egress_allowlist: POLICY
+};
+
+export const CONFIG_KEYS = Object.keys(CONFIG_PERMISSIONS);
+
+const KEY_PERMISSIONS = new Map([...Object.entries(CONFIG_PERMISSIONS), ...Object.values(SETTING_FIELDS).map(s => [s.key, s.perm])]);
+
+export const permissionForSetting = (key) => KEY_PERMISSIONS.get(key) || null;
 
 export const STAGED_KEYS = [...new Set([...Object.values(SETTING_FIELDS).map(s => s.key), ...CONFIG_KEYS])];
 
@@ -113,6 +122,14 @@ export function maskSecrets(values) {
 }
 
 export function adminSettings() {
+  return {
+    ...storedSettings(),
+    voiceSttKeyMoved: secretMoved(draftGet('voice_stt_key', ''), draftGet('voice_stt_url', '')),
+    voiceTtsKeyMoved: secretMoved(draftGet('voice_tts_key', ''), draftGet('voice_tts_url', ''))
+  };
+}
+
+function storedSettings() {
   return maskSecrets({
     localHost: LOCAL_HOST,
     apiBaseUrl: hostAddress(draftGet('api_base_url')), apiKey: draftGet('api_key'),

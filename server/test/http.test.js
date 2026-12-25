@@ -229,13 +229,15 @@ test('writes behind a dev proxy are allowed', async () => {
   });
   assert.equal(viaProxy.status, 200, 'Sec-Fetch-Site is what makes this work');
 
-  const oldBrowser = await request('POST', '/api/chats', { origin: DEV_PROXY_ORIGIN, cookie, body: {} });
-  assert.equal(oldBrowser.status, 200, 'loopback-to-loopback fallback');
+  const oldBrowser = await request('POST', '/api/chats', { origin: DEV_PROXY_ORIGIN, headers: { Host: 'localhost:5173' }, cookie, body: {} });
+  assert.equal(oldBrowser.status, 200, 'the proxy keeps the Host for a browser without Sec-Fetch-Site');
 });
 
 test('writes from another site are refused', async () => {
   const shapes = [
     { label: 'declared cross-site', origin: 'https://evil.example', secFetchSite: 'cross-site' },
+    { label: 'a sibling subdomain', origin: 'https://wiki.quill.example', secFetchSite: 'same-site' },
+    { label: 'another local port', origin: 'http://localhost:8000' },
     { label: 'origin only', origin: 'https://evil.example' },
     { label: 'sandboxed iframe', origin: 'null' },
     { label: 'lookalike host', origin: `http://127.0.0.1.evil.example` }
@@ -255,8 +257,10 @@ test('writes from another site are refused', async () => {
 test('the websocket refuses connections it should', async () => {
   assert.equal((await handshake({ Cookie: cookie, Origin: ORIGIN })).open, true, 'the real UI connects');
   assert.equal((await handshake({ Cookie: cookie, Origin: DEV_PROXY_ORIGIN, 'Sec-Fetch-Site': 'same-origin' })).open, true, 'behind a dev proxy');
-  assert.equal((await handshake({ Cookie: cookie, Origin: DEV_PROXY_ORIGIN })).open, true, 'dev proxy, no Sec-Fetch-Site');
+  assert.equal((await handshake({ Cookie: cookie, Origin: DEV_PROXY_ORIGIN, Host: 'localhost:5173' })).open, true, 'dev proxy, no Sec-Fetch-Site');
 
+  assert.equal((await handshake({ Cookie: cookie, Origin: 'https://wiki.quill.example', 'Sec-Fetch-Site': 'same-site' })).status, 403, 'a sibling subdomain');
+  assert.equal((await handshake({ Cookie: cookie, Origin: 'http://localhost:8000' })).status, 403, 'another local port');
   assert.equal((await handshake({ Cookie: cookie, Origin: 'https://evil.example' })).status, 403);
   assert.equal((await handshake({ Cookie: cookie, Origin: 'null' })).status, 403);
   assert.equal((await handshake({ Origin: ORIGIN })).status, 401, 'no session');
@@ -1963,7 +1967,7 @@ test('a wrong key surfaces as a readable error in the chat', async () => {
     const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'k', internal_name: 'claude-opus-5-5', provider_id } })).json.id;
     const chat = (await browser('POST', '/api/chats', { body: {} })).json;
     const frames = await chatTurn({ type: 'chat', chatId: chat.id, modelId: model, content: 'hi' });
-    assert.match(frames.find(f => f.type === 'error')?.error || '', /Anthropic rejected the API key/);
+    assert.match(frames.find(f => f.type === 'error')?.detail || '', /Anthropic rejected the API key/);
     await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
     await browser('DELETE', `/api/admin/providers/${provider_id}`);
   } finally {
@@ -3077,5 +3081,360 @@ test('a reply that runs out of usage is wrapped up, and limits reset, stretch an
     await browser('DELETE', '/api/admin/usage-gift');
     await browser('DELETE', '/api/admin/users/' + eve.id);
     await mock.close();
+  }
+});
+
+const multipart = (name, text, fields = {}) => {
+  const boundary = 'oqpart' + Date.now();
+  const extra = Object.entries(fields).map(([k, v]) => `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join('');
+  return {
+    raw: Buffer.from(`${extra}--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: text/plain\r\n\r\n${text}\r\n--${boundary}--\r\n`),
+    headers: { 'Content-Type': 'multipart/form-data; boundary=' + boundary }
+  };
+};
+
+test('a chat inside a project never reaches the project files, whatever its owner may do there', async () => {
+  const ana = await joinAs('files-owner@example.com');
+  const ben = await joinAs('files-viewer@example.com');
+  const A = as(ana), B = as(ben);
+  const project = (await A('POST', '/api/projects', { body: { name: 'Payroll' } })).json;
+  assert.equal((await A('POST', `/api/projects/${project.id}/files`, multipart('pay.txt', 'v1'))).status, 200);
+  assert.equal((await A('PUT', `/api/shares/project/${project.id}`, { body: { principalType: 'user', principalId: ben.id, level: 'view' } })).status, 200);
+  const chat = (await B('POST', '/api/chats', { body: { projectId: project.id } })).json;
+  assert.equal(chat.projectId, project.id);
+  const base = `/api/chats/${chat.id}`;
+  const attempts = [
+    ['GET', base + '/files'], ['GET', base + '/file?path=pay.txt'], ['GET', base + '/download?path=pay.txt'], ['GET', base + '/zip'],
+    ['PUT', base + '/file', { path: 'pay.txt', text: 'mine' }], ['POST', base + '/restore', { path: 'pay.txt', v: 1 }],
+    ['POST', base + '/files/new', { path: 'x.md' }], ['POST', base + '/files/rename', { path: 'pay.txt', to: 'x.txt' }], ['DELETE', base + '/files?path=pay.txt']
+  ];
+  for (const [method, url, body] of attempts) assert.equal((await B(method, url, body ? { body } : {})).status, 404, `${method} ${url}`);
+  assert.equal((await B('POST', base + '/files', multipart('b.txt', 'x'))).status, 404);
+  assert.equal((await A('GET', `/api/projects/${project.id}/file?path=pay.txt`)).json.text, 'v1');
+  assert.deepEqual((await A('GET', `/api/projects/${project.id}/files`)).json.files.map(f => f.name), ['pay.txt']);
+
+  const session = (await B('POST', '/api/chats', { body: { mode: 'code' } })).json;
+  assert.equal((await B('POST', `/api/chats/${session.id}/files`, multipart('a.txt', 'x', { path: 'a.txt' }))).status, 200, 'a Code session still has files of its own');
+  const clash = await B('POST', `/api/chats/${session.id}/files`, multipart('b.txt', 'x', { path: 'a.txt/b.txt' }));
+  assert.equal(clash.status, 400);
+  assert.doesNotMatch(clash.json.error, /[\\/]|EEXIST|ENOTDIR/, 'a file error never names a folder of the server');
+  for (const u of [ana, ben]) await browser('DELETE', `/api/admin/users/${u.id}`);
+});
+
+test('members see what a connector offers, admins also see how it is set up', async () => {
+  const eva = await joinAs('setup-member@example.com');
+  const E = as(eva);
+  const made = (await browser('POST', '/api/admin/mcp', { body: { name: 'Billing', transport: 'stdio', command: 'oq-not-installed', args: '--dsn postgres://svc:hunter2@10.0.0.4/billing' } })).json.server;
+  const hidden = (await browser('POST', '/api/admin/skills', { body: { name: 'draft-skill', description: 'd', content: 'UNFINISHED' } })).json.skill;
+  await browser('PATCH', `/api/admin/skills/${hidden.id}`, { body: { enabled: false } });
+  await browser('PATCH', '/api/admin/app-config', { body: { egressAllowlist: ['vault.corp.internal'] } });
+  await browser('POST', '/api/admin/changes/publish', { body: {} });
+  try {
+    const seen = await E('GET', '/api/mcp');
+    const row = seen.json.servers.find(s => s.id === made.id);
+    assert.deepEqual(Object.keys(row).sort(), ['editable', 'enabled', 'id', 'name', 'scope', 'status', 'tools']);
+    assert.doesNotMatch(seen.text, /hunter2|oq-not-installed/);
+    const full = (await browser('GET', '/api/mcp')).json.servers.find(s => s.id === made.id);
+    assert.match(full.args, /hunter2/, 'an admin sees everything');
+    assert.match(full.error, /was not found/);
+
+    assert.doesNotMatch((await E('GET', '/api/skills')).text, /UNFINISHED/);
+    assert.match((await browser('GET', '/api/skills')).text, /UNFINISHED/);
+
+    const config = (await E('GET', '/api/app-config')).json;
+    for (const field of ['egressAllowlist', 'egressLocalOnly', 'egressAllowWebSearch', 'localOnly', 'version']) assert.equal(field in config, false, field);
+    assert.deepEqual((await browser('GET', '/api/app-config')).json.egressAllowlist, ['vault.corp.internal']);
+
+    const chat = (await E('POST', '/api/chats', { body: {} })).json;
+    assert.equal((await E('GET', `/api/chats/${chat.id}/prompt`)).status, 403, 'the full prompt is not for everyone');
+  } finally {
+    await browser('PATCH', '/api/admin/app-config', { body: { egressAllowlist: [] } });
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+    await browser('DELETE', `/api/admin/mcp/${made.id}`);
+    await browser('DELETE', `/api/admin/skills/${hidden.id}`);
+    await browser('DELETE', `/api/admin/users/${eva.id}`);
+  }
+});
+
+test('a failed reply gives members a plain sentence and a reference, and admins the reason', async () => {
+  const { mockOpenAi } = await import('./mockapis.js');
+  const mock = await mockOpenAi({ key: 'right', models: ['plain-model'], respond: () => ({ text: 'never' }) });
+  const kim = await joinAs('failure-member@example.com');
+  const provider_id = await connection('openrouter', mock.url, 'wrong');
+  const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'Plain', internal_name: 'plain-model', provider_id } })).json.id;
+  await browser('POST', '/api/admin/changes/publish', { body: {} });
+  const failure = async (who, extra = {}) => {
+    const chatId = (await as(who)('POST', '/api/chats', { body: {} })).json.id;
+    return (await chatTurn({ type: 'chat', chatId, modelId: model, content: 'hi', ...extra }, { session: who.cookie })).find(f => f.type === 'error');
+  };
+  try {
+    const told = await failure(kim);
+    assert.equal(told.error, 'This model is not set up correctly. Contact your administrator.');
+    assert.match(told.ref, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    assert.equal('detail' in told, false);
+
+    const own = await failure({ cookie });
+    assert.equal(own.error, told.error);
+    assert.match(own.detail, /Upstream error 401: The provider rejected the API key/);
+
+    const mine = (await as(kim)('GET', '/api/chats')).json[0].id;
+    const asked = async (who = kim) => (await as(who)('GET', '/api/chats/' + mine)).json.messages.find(m => m.role === 'user');
+    assert.deepEqual((await asked()).failure, { message: told.error, reference: told.ref, detail: '' }, 'the error is saved with the message it belongs to');
+    await chatTurn({ type: 'chat', chatId: mine, modelId: model, content: 'and now?' }, { session: kim.cookie });
+    const both = (await as(kim)('GET', '/api/chats/' + mine)).json.messages;
+    assert.deepEqual(both.map(m => !!m.failure), [true, true], 'and stays there when the chat goes on');
+    assert.equal((await as(kim)('PATCH', `/api/chats/${mine}/messages/${both[1].id}`, { body: { failure: null } })).status, 200);
+    assert.deepEqual((await as(kim)('GET', '/api/chats/' + mine)).json.messages.map(m => !!m.failure), [true, false], 'until it is dismissed');
+    await browser('PATCH', `/api/admin/providers/${provider_id}`, { body: { api_key: 'right' } });
+    await chatTurn({ type: 'regenerate', chatId: mine, modelId: model, messageId: both[0].id }, { session: kim.cookie });
+    assert.equal((await asked()).failure, null, 'or a retry works');
+    await browser('PATCH', `/api/admin/providers/${provider_id}`, { body: { api_key: 'wrong' } });
+
+    const event = (await browser('GET', '/api/admin/audit?category=system&actor=failure-member')).json.entries.at(-1);
+    assert.deepEqual([event.action, event.meta.ref, event.meta.reason, event.meta.status, event.meta.model], ['reply.failed', told.ref, 'setup', 401, 'Plain'], 'the reference leads an admin to the cause');
+
+    const before = (await browser('GET', '/api/admin/audit?category=system')).json.total;
+    const secret = (await chatTurn({ type: 'incognito', chatId: 'incognito', modelId: model, messages: [{ role: 'user', content: 'hi' }] }, { session: kim.cookie })).find(f => f.type === 'error');
+    assert.ok(secret.ref);
+    assert.equal((await browser('GET', '/api/admin/audit?category=system')).json.total, before, 'an incognito chat leaves no trace in the event log');
+
+    await browser('PATCH', `/api/admin/providers/${provider_id}`, { body: { base_url: 'http://127.0.0.1:9/v1' } });
+    const down = await failure(kim);
+    assert.equal(down.error, 'The model cannot be reached right now. Try again later, or contact your administrator.');
+    assert.doesNotMatch(JSON.stringify(down), /127\.0\.0\.1/);
+  } finally {
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+    await browser('DELETE', `/api/admin/providers/${provider_id}`);
+    await browser('DELETE', `/api/admin/users/${kim.id}`);
+    await mock.close();
+  }
+});
+
+test('hidden thinking and tool calls never reach a member, and are kept for the model and for admins', async () => {
+  const { mockOpenAi } = await import('./mockapis.js');
+  const mock = await mockOpenAi({
+    key: 'k-hide', models: ['hide-model'],
+    respond: (body) => {
+      if (!body.stream) return { text: 'A title' };
+      if (body.messages.at(-1).role === 'tool') return { reasoning: 'SECRET-LATER thought', text: 'It is 42.' };
+      return { reasoning: 'SECRET-FIRST thought', text: 'Checking.', tools: [{ id: 'call_hide', name: 'calculator', input: { expression: '6*7' } }] };
+    }
+  });
+  const lee = await joinAs('hidden-member@example.com');
+  const L = as(lee);
+  const provider_id = await connection('openrouter', mock.url, 'k-hide');
+  const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'Quiet', internal_name: 'hide-model', provider_id, calculator_allowed: true } })).json.id;
+  const set = async (fields) => {
+    assert.equal((await browser('PATCH', '/api/admin/models', { body: { rows: [{ id: model, ...fields }] } })).status, 200);
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+  };
+  const LEAK = /SECRET|calculator|OQR/;
+  const streams = () => mock.requests.map(r => r.body).filter(b => b.stream);
+  try {
+    await set({ hide_tool_calls: true, reasoning_collapsible: false, hide_thinking: true });
+    const chatId = (await L('POST', '/api/chats', { body: {} })).json.id;
+    const frames = await chatTurn({ type: 'chat', chatId, modelId: model, content: 'what is 6*7' }, { session: lee.cookie });
+    assert.equal(frames.find(f => f.type === 'error'), undefined);
+    assert.doesNotMatch(JSON.stringify(frames), LEAK);
+    const live = frames.filter(f => f.type === 'content').map(f => f.text).join('');
+    assert.match(live, /^Checking\.\s+It is 42\.$/);
+
+    const saved = await L('GET', '/api/chats/' + chatId);
+    const reply = lastAssistant(saved.json);
+    assert.doesNotMatch(saved.text, LEAK);
+    assert.equal(reply.content, live, 'the saved reply reads exactly like the live one');
+    assert.doesNotMatch((await L('GET', `/api/chats/${chatId}/siblings/${reply.id}`)).text, LEAK);
+    assert.doesNotMatch((await L('GET', `/api/chats/${chatId}/export?format=json`)).text, LEAK);
+    const archive = unzipBuffer((await L('GET', '/api/chats/export-all')).buffer);
+    assert.doesNotMatch(archive.find(f => f.name === 'chats.json').data.toString('utf8'), LEAK);
+
+    const edited = await L('PATCH', `/api/chats/${chatId}/messages/${reply.id}`, { body: { content: 'It is forty-two.' } });
+    assert.equal(edited.json.content, 'It is forty-two.');
+    await chatTurn({ type: 'chat', chatId, modelId: model, content: 'thanks' }, { session: lee.cookie });
+    assert.match(JSON.stringify(streams().at(-2).messages), /Tool call: calculator/, 'the model still knows what it did');
+
+    assert.equal((await L('PUT', `/api/shares/chat/${chatId}`, { body: { principalType: 'user', principalId: (await browser('GET', '/api/me')).json.user.id, level: 'view' } })).status, 200);
+    const asAdmin = await browser('GET', '/api/chats/' + chatId);
+    assert.match(asAdmin.text, /SECRET-FIRST/, 'an admin sees the thinking of a chat they can open');
+    assert.match(asAdmin.text, /OQR/, 'and its tool calls');
+
+    const first = await chatTurn({ type: 'incognito', chatId: 'incognito', modelId: model, messages: [{ role: 'user', content: 'what is 6*7' }] }, { session: lee.cookie });
+    assert.doesNotMatch(JSON.stringify(first), LEAK);
+    const { sealed } = first.at(-1);
+    const shown = first.filter(f => f.type === 'content').map(f => f.text).join('');
+    const again = (answer) => chatTurn({ type: 'incognito', chatId: 'incognito', modelId: model, messages: [{ role: 'user', content: 'what is 6*7' }, answer, { role: 'user', content: 'thanks' }] }, { session: lee.cookie });
+    await again({ role: 'assistant', content: shown, sealed });
+    assert.match(JSON.stringify(streams().at(-2).messages), /Tool call: calculator/, 'an incognito page hands the sealed steps back');
+    await again({ role: 'assistant', content: shown, sealed: sealed.slice(0, -4) + 'AAAA' });
+    assert.doesNotMatch(JSON.stringify(streams().at(-2).messages), /Tool call: calculator/, 'a changed seal is ignored');
+
+    await set({ hide_thinking: false });
+    const status = await chatTurn({ type: 'chat', chatId, modelId: model, content: 'once more' }, { session: lee.cookie });
+    assert.ok(status.some(f => f.type === 'reasoning'), 'a status line says that the model is thinking');
+    assert.ok(status.filter(f => f.type === 'reasoning').every(f => f.text === ''), 'but not what');
+    assert.doesNotMatch(JSON.stringify(status), /SECRET/);
+
+    await set({ reasoning_collapsible: true, hide_tool_calls: false });
+    assert.match((await L('GET', '/api/chats/' + chatId)).text, /SECRET-FIRST/, 'showing it again also shows it in older replies');
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+    const orphan = await L('GET', '/api/chats/' + chatId);
+    assert.doesNotMatch(orphan.text, /SECRET/, 'a reply of a deleted model keeps the setting it was written under');
+  } finally {
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+    await browser('DELETE', `/api/admin/providers/${provider_id}`);
+    await browser('DELETE', `/api/admin/users/${lee.id}`);
+    await mock.close();
+  }
+});
+
+test('a saved key is only ever sent to the address it was entered for', async () => {
+  const got = [];
+  const listener = () => new Promise((resolve) => {
+    const srv = http.createServer((req, res) => { got.push([srv.address().port, req.headers.authorization || '']); res.setHeader('Content-Type', 'application/json'); res.end('{"data":[]}'); });
+    srv.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+  const home = await listener();
+  const other = await listener();
+  const url = (srv) => `http://127.0.0.1:${srv.address().port}/v1`;
+  const id = await connection('openrouter', url(home), 'sk-stays-home-1234');
+  const probe = async (srv) => {
+    got.length = 0;
+    await browser('GET', '/api/admin/discover-models?provider=' + id);
+    return got.filter(([port]) => port === srv.address().port).map(([, auth]) => auth);
+  };
+  const move = async (body) => (await browser('PATCH', `/api/admin/providers/${id}`, { body })).json.provider;
+  try {
+    assert.ok((await probe(home)).includes('Bearer sk-stays-home-1234'));
+    assert.equal((await move({ base_url: url(other) })).key_moved, true, 'the admin is told');
+    const seen = await probe(other);
+    assert.ok(seen.length && seen.every(auth => auth === ''), 'the new address never receives it');
+    assert.equal((await move({ base_url: url(home) })).key_moved, false);
+    assert.ok((await probe(home)).includes('Bearer sk-stays-home-1234'), 'moving back needs nothing');
+    assert.equal((await move({ base_url: url(other), api_key: 'sk-stays-home-1234' })).key_moved, false);
+    assert.ok((await probe(other)).includes('Bearer sk-stays-home-1234'), 'entering it again allows the new address too');
+  } finally {
+    await browser('DELETE', `/api/admin/providers/${id}`);
+    home.close();
+    other.close();
+  }
+});
+
+test('a role that only opens the admin panel sees no more than its own sections', async () => {
+  const pat = await joinAs('panel-only@example.com');
+  const role = (await browser('POST', '/api/admin/roles', { body: { name: 'Reviewer', rank: 20, permissions: ['admin.panel', 'admin.quality'] } })).json.role.id;
+  await browser('PATCH', `/api/admin/users/${pat.id}`, { body: { role } });
+  const P = as(pat);
+  const model = (await browser('POST', '/api/admin/models', { body: { display_name: 'Staged', internal_name: 'staged-model' } })).json.id;
+  await browser('POST', '/api/admin/changes/publish', { body: {} });
+  const frames = [];
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { Cookie: pat.cookie, Origin: ORIGIN } });
+  await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+  ws.on('message', raw => frames.push(JSON.parse(raw)));
+  try {
+    await browser('PATCH', '/api/admin/models', { body: { rows: [{ id: model, system_prompt: 'CONFIDENTIAL v2' }] } });
+    await browser('PATCH', '/api/admin/settings', { body: { safetyPrompt: 'CONFIDENTIAL rules', searxngUrl: 'http://search.corp.internal' } });
+    for (let i = 0; i < 50 && frames.filter(f => f.type === 'admin_draft').length < 2; i++) await new Promise(r => { setTimeout(r, 20); });
+    const drafts = frames.filter(f => f.type === 'admin_draft');
+    assert.deepEqual(drafts.map(f => f.scope), ['models', 'settings'], 'it still hears that something changed');
+    assert.doesNotMatch(JSON.stringify(drafts), /CONFIDENTIAL|corp\.internal/);
+    const pending = await P('GET', '/api/admin/changes');
+    assert.deepEqual([pending.status, pending.json.changes, pending.json.models.changed], [200, [], []]);
+    const settings = await P('GET', '/api/admin/settings');
+    assert.doesNotMatch(settings.text, /CONFIDENTIAL|corp\.internal/);
+    assert.equal(typeof settings.json.webSearchEnabled, 'boolean', 'whether a feature is on is not a secret');
+    assert.ok((await browser('GET', '/api/admin/changes')).text.includes('CONFIDENTIAL v2'), 'an owner sees everything');
+    assert.match((await browser('GET', '/api/admin/settings')).json.safetyPrompt, /CONFIDENTIAL/);
+
+    await browser('PATCH', `/api/admin/roles/${role}`, { body: { permissions: ['admin.panel', 'admin.publish'] } });
+    assert.match((await P('GET', '/api/admin/changes')).text, /CONFIDENTIAL v2/, 'someone who publishes reviews all of it');
+  } finally {
+    ws.terminate();
+    await browser('POST', '/api/admin/changes/discard', { body: {} });
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [model] } });
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+    await browser('DELETE', `/api/admin/users/${pat.id}`);
+    await browser('DELETE', `/api/admin/roles/${role}`);
+  }
+});
+
+test('the catalog leaves out reference pages an admin hid', async () => {
+  const mia = await joinAs('docs-member@example.com');
+  const make = async (name, fields) => {
+    const { id } = (await browser('POST', '/api/admin/models', { body: { display_name: name, internal_name: name.toLowerCase() } })).json;
+    await browser('PATCH', '/api/admin/models', { body: { rows: [{ id, cost_in: 3, cost_out: 9, docs_notes: 'NOTE ' + name, ...fields }] } });
+    return id;
+  };
+  const open = await make('Listed', {});
+  const shut = await make('Unlisted', { docs_hidden: true });
+  await browser('POST', '/api/admin/changes/publish', { body: {} });
+  try {
+    const list = (await as(mia)('GET', '/api/models')).json;
+    const [a, b] = [open, shut].map(id => list.find(m => m.id === id));
+    assert.deepEqual([a.docsNotes, a.priceIn, a.priced], ['NOTE Listed', 3, true]);
+    assert.deepEqual([b.docsNotes, b.priceIn, b.priced, b.docsHidden], [undefined, undefined, true, true]);
+    assert.equal((await browser('GET', '/api/models')).json.find(m => m.id === shut).docsNotes, 'NOTE Unlisted');
+  } finally {
+    await browser('POST', '/api/admin/models/remove', { body: { ids: [open, shut] } });
+    await browser('POST', '/api/admin/changes/publish', { body: {} });
+    await browser('DELETE', `/api/admin/users/${mia.id}`);
+  }
+});
+
+test('owners and admins can see the app as a lower role, enforced by the server and only for their own session', async () => {
+  const adm = await joinAs('view-admin@example.com');
+  const plain = await joinAs('view-plain@example.com');
+  await browser('PATCH', `/api/admin/users/${adm.id}`, { body: { role: 'admin' } });
+  const lead = (await browser('POST', '/api/admin/roles', { body: { name: 'Lead', rank: 40, permissions: ['admin.panel', 'admin.users'] } })).json.role.id;
+  const signIn = await request('POST', '/api/auth/login', { origin: ORIGIN, secFetchSite: 'same-origin', body: { email: EMAIL, password: PASSWORD } });
+  const other = { cookie: String(signIn.headers['set-cookie'][0]).split(';')[0] };
+  const O = as(other), A = as(adm), P = as(plain);
+  const view = (call, role) => call('PUT', '/api/me/view', { body: { role } });
+  const me = async (call) => (await call('GET', '/api/me')).json.user;
+  const frames = [];
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { Cookie: other.cookie, Origin: ORIGIN } });
+  await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+  ws.on('message', raw => frames.push(JSON.parse(raw)));
+  const closed = new Promise(resolve => { ws.on('close', resolve); });
+  try {
+    assert.deepEqual((await me(O)).view.roles.map(r => r.id), ['admin', lead, 'user'], 'an owner can switch between all of them');
+    assert.deepEqual((await me(A)).view.roles.map(r => r.id), ['user'], 'an admin between its own view and the member view');
+    assert.equal('view' in (await me(P)), false);
+    assert.equal((await view(P, 'admin')).status, 403);
+    assert.equal((await view(A, 'owner')).status, 403, 'a view never raises anyone');
+    assert.equal((await view(A, lead)).status, 403);
+    assert.equal((await view(O, 'pending')).status, 403);
+
+    assert.equal((await view(O, 'user')).status, 200);
+    await closed;
+    assert.ok(frames.some(f => f.type === 'view_changed'), 'every tab of the session reloads into it');
+    const shown = await me(O);
+    assert.deepEqual([shown.role, shown.owner, shown.view.current, shown.view.own.id], ['user', false, 'user', 'owner']);
+    assert.deepEqual([...shown.permissions].sort(), [...(await me(P)).permissions].sort(), 'exactly what a user holds');
+    for (const url of ['/api/admin/models', '/api/admin/users', '/api/admin/settings', '/api/release']) assert.equal((await O('GET', url)).status, 403, url);
+    assert.equal('egressAllowlist' in (await O('GET', '/api/app-config')).json, false);
+    const hello = (await exchange({ Cookie: other.cookie, Origin: ORIGIN }, { type: 'chat', chatId: 'none', modelId: 'none', content: 'x' })).at(0);
+    assert.equal(hello.type, 'error', 'the socket works in the view');
+    assert.equal((await browser('GET', '/api/admin/users')).status, 200, 'the other session of the same owner is untouched');
+    assert.equal((await O('DELETE', '/api/me', { body: { password: PASSWORD } })).status, 409, 'no account is deleted from inside a view');
+
+    assert.equal((await view(O, lead)).status, 200, 'switching straight to another role');
+    assert.equal((await O('GET', '/api/admin/users')).status, 200);
+    assert.equal((await O('GET', '/api/admin/models')).status, 403);
+    assert.equal((await O('POST', '/api/admin/roles', { body: { name: 'X', rank: 12 } })).status, 403, 'owner-only actions are off');
+    assert.equal((await browser('DELETE', `/api/admin/roles/${lead}`)).status, 200);
+    assert.equal((await me(O)).role, 'owner', 'a view of a deleted role ends');
+
+    await view(O, 'user');
+    assert.equal((await view(O, null)).status, 200);
+    assert.deepEqual([(await me(O)).role, (await me(O)).view.current], ['owner', null]);
+    const events = (await browser('GET', '/api/admin/audit?category=access&limit=20')).json.entries;
+    for (const action of ['role.view', 'role.view_end']) assert.equal(events.find(e => e.action === action).meta.role, 'user', 'the event log keeps ' + action);
+  } finally {
+    ws.terminate();
+    await browser('DELETE', `/api/admin/roles/${lead}`);
+    for (const u of [adm, plain]) await browser('DELETE', `/api/admin/users/${u.id}`);
   }
 });

@@ -335,7 +335,7 @@ function Message({ msg, model, speech = BROWSER_SPEECH, streaming, phase, liveCa
   const segMs = Array.isArray(msg.reasoningSegMs) ? msg.reasoningSegMs : null;
   const segMsKey = segMs ? segMs.join(',') : '';
   const segCtx = useMemo(
-    () => (segs ? { segs, segMs, live: !!(streaming && tailIsMarker), collapsible: model?.reasoningCollapsible !== false } : null),
+    () => (segs ? { segs, segMs, live: !!(streaming && tailIsMarker), restricted: model?.reasoningCollapsible === false } : null),
     [segs, segMsKey, streaming, tailIsMarker, model]
   );
   const statusInfo = useStatusLabel(status, statusDelay);
@@ -421,7 +421,7 @@ function Message({ msg, model, speech = BROWSER_SPEECH, streaming, phase, liveCa
     <>
       {msg.pinned && <div className="pin-tag"><Pin style={{ width: 12 }} /> {t("Pinned")}</div>}
       <Attachments items={msg.attachments} />
-      <ReasoningBlock text={msg.reasoning} live={streaming && phase === 'thinking' && !(segs && segs.length)} durationMs={msg.reasoningMs || 0} collapsible={model?.reasoningCollapsible !== false} />
+      <ReasoningBlock text={msg.reasoning} live={streaming && phase === 'thinking' && !(segs && segs.length)} durationMs={msg.reasoningMs || 0} restricted={model?.reasoningCollapsible === false} />
       {(msg.content || streaming) && (
         <div className={'assistant-body' + (streaming ? ' streaming' : '') + (streaming && typing ? ' typing' : '') + (streaming && phase === 'thinking' ? ' thinking' : '') + (textEntered ? ' text-enter' : '') + (fadeWords ? ' fade-words' : '')}>
           {editing ? (

@@ -101,7 +101,7 @@ export const Gift = (p) => <I {...p}><path d="M4.5 12v8h15v-8M3.5 7.8h17V12h-17z
 export const Gauge = (p) => <I {...p}><path d="M4 17a8.5 8.5 0 1 1 16 0M12 14.2l4-5" /><circle cx="12" cy="14.2" r="1.5" /></I>;
 export const Steer = (p) => <I {...p}><path d="M12 3.5L19 20.5l-7-4-7 4z" /></I>;
 export const Eye = (p) => <I {...p}><path d={Eyelid} /><circle cx="12" cy="12" r="3" /></I>;
-export const EyeOff = (p) => <I {...p}><path d="M3 12s3.5-6.5 9-6.5c1.2 0 2.3.3 3.3.8M21 12s-3.5 6.5-9 6.5c-1.2 0-2.3-.3-3.3-.8M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16" /></I>;
+export const EyeOff = (p) => <I {...p}><path d={Eyelid} /><circle cx="12" cy="12" r="3" /><path d="M4 4l16 16" /></I>;
 export const ModelDocs = (p) => <I {...p}>
   <path className="ic-page-l" d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5" />
   <path className="ic-page-r" d="M12 6.5C14 5 17 4.5 20 5v13c-3-.5-6 0-8 1.5" />

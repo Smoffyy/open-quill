@@ -1,21 +1,38 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { api } from '../../lib/api.js';
 import { t } from '../../i18n.jsx';
 import { Skel, SkelLines } from '../ui/Skeleton.jsx';
+import ConfirmIdentity from './ConfirmIdentity.jsx';
 
 export default function TotpEnroll({ onEnabled, onCancel }) {
   const [setup, setSetup] = useState(null);
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [needs, setNeeds] = useState('');
+  const alive = useRef(true);
+
+  const start = useCallback(async (proof) => {
+    setBusy(true);
+    setErr('');
+    try {
+      const d = await api.post('/api/me/2fa/setup', proof);
+      if (!alive.current) return;
+      setSetup(d);
+      setNeeds('');
+    } catch (e) {
+      if (!alive.current) return;
+      if (e.body?.confirm) setNeeds(e.body.confirm);
+      else setErr(e?.message || t('Could not start setup.'));
+    }
+    setBusy(false);
+  }, []);
 
   useEffect(() => {
-    let alive = true;
-    api.post('/api/me/2fa/setup', {})
-      .then(d => { if (alive) setSetup(d); })
-      .catch(e => { if (alive) setErr(e?.message || t('Could not start setup.')); });
-    return () => { alive = false; };
-  }, []);
+    alive.current = true;
+    start({});
+    return () => { alive.current = false; };
+  }, [start]);
 
   async function confirm(e) {
     e.preventDefault();
@@ -29,6 +46,8 @@ export default function TotpEnroll({ onEnabled, onCancel }) {
       setBusy(false);
     }
   }
+
+  if (needs) return <ConfirmIdentity kind={needs} busy={busy} error={err} onConfirm={start} onCancel={onCancel} />;
 
   return (
     <form className="totp-enroll" onSubmit={confirm} noValidate>

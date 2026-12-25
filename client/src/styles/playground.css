@@ -1,7 +1,7 @@
 .cp.pg {
   width: min(1680px, 98vw);
-  height: calc(100vh - 24px);
-  height: calc(100dvh - 24px);
+  height: calc(100vh - 24px - var(--view-space, 0px));
+  height: calc(100dvh - 24px - var(--view-space, 0px));
 }
 .cp-scrim:has(> .cp.pg) { padding: 12px; }
 
@@ -366,7 +366,7 @@ button.pg-role:hover:not(:disabled) { color: var(--cp-ink); background: var(--ho
 
 @media (max-width: 768px) {
   .cp-scrim:has(> .cp.pg) { padding: 0; }
-  .cp.pg { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; border: 0; }
+  .cp.pg { width: 100%; height: calc(100vh - var(--view-space, 0px)); height: calc(100dvh - var(--view-space, 0px)); border-radius: 0; border: 0; }
   .pg .cp-top { padding-left: var(--cp-3); gap: var(--cp-2); }
   .pg .cp-mark > b, .pg .cp-top .cp-who { display: none; }
   .pg-subject { max-width: 46vw; }

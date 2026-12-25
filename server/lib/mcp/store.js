@@ -1,5 +1,6 @@
 import { db, getSetting, setSetting, uid } from '../../db.js';
 import { lineNames } from '../core/secrets.js';
+import { bindSecret, secretFor, secretMoved } from '../core/secretorigin.js';
 import { hostAddress } from '../core/localhost.js';
 import { memberRequest, memberPolicy } from './net.js';
 import { broadcastAdmins, broadcastToUser } from '../ws/broadcast.js';
@@ -98,6 +99,7 @@ export function create(b, userId = null) {
   if (userId && list(userId).length >= USER_SERVER_LIMIT) return { error: 'You have reached the connector limit.' };
   const v = validate(b, undefined, userId);
   if (v.error) return v;
+  if (!userId) bindSecret(v.headers.trim(), v.url);
   const server = { id: uid(), ...v, tools: [], status: 'new', error: '', created_at: Date.now() };
   save([...list(userId), server], userId);
   return { server };
@@ -106,7 +108,11 @@ export function create(b, userId = null) {
 export function publicServer(s) {
   if (!s) return s;
   const { headers, env, ...rest } = s;
-  return { ...rest, tools: publicTools(s), headers: '', env: '', headerNames: lineNames(headers, ':'), envNames: lineNames(env, '=') };
+  return { ...rest, tools: publicTools(s), headers: '', env: '', headerNames: lineNames(headers, ':'), envNames: lineNames(env, '='), headersMoved: secretMoved(headers.trim(), s.url) };
+}
+
+export function headersOf(server) {
+  return isMember(server) ? server.headers : secretFor(String(server.headers || '').trim(), server.url);
 }
 
 export function publicTools(s) {
@@ -123,7 +129,7 @@ export function patchServer(id, patch, userId = null) {
 function announce(server, userId) {
   const frame = { type: 'mcp_status', id: server.id, status: server.status || 'new', error: server.error || '', toolCount: (server.tools || []).length };
   if (userId) broadcastToUser(userId, frame);
-  else broadcastAdmins(frame);
+  else broadcastAdmins(user => (can(user, 'admin.tools') ? frame : null));
 }
 
 export function update(id, b, userId = null) {
@@ -132,6 +138,7 @@ export function update(id, b, userId = null) {
   const given = Object.fromEntries(Object.entries(b || {}).filter(([k, v]) => v !== undefined && !((k === 'headers' || k === 'env') && typeof v !== 'string')));
   const v = validate({ ...cur, ...given }, id, userId);
   if (v.error) return v;
+  if (!userId && 'headers' in given) bindSecret(v.headers.trim(), v.url);
   const moved = ['transport', 'command', 'args', 'env', 'url', 'headers'].some(k => (cur[k] || '') !== (v[k] || ''));
   const server = { ...cur, ...v, ...(moved ? { http_mode: '', status: 'new', error: '' } : {}) };
   save(list(userId).map(s => s.id === id ? server : s), userId);

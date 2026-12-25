@@ -127,7 +127,7 @@ function ReasonSeg({ index }) {
   const text = segs && segs[index];
   if (text == null) return null;
   const live = !!(ctx.live && index === segs.length - 1);
-  return <ReasoningBlock text={text} live={live} durationMs={(ctx.segMs && ctx.segMs[index]) || 0} collapsible={ctx.collapsible !== false} />;
+  return <ReasoningBlock text={text} live={live} durationMs={(ctx.segMs && ctx.segMs[index]) || 0} restricted={ctx.restricted} />;
 }
 
 function CodeFence({ lang, code, at }) {
@@ -158,7 +158,7 @@ const mdComponents = {
     if (lang === 'reasonseg') return <ReasonSeg index={Number(raw.trim())} />;
     if (lang === 'toolcall') {
       const data = (() => { try { return JSON.parse(b64decode(raw)); } catch { return null; } })();
-      if (data && data.call) return <ToolCard call={data.call} result={data.result} />;
+      if (data && data.call) return <ToolCard call={data.call} result={data.result} hidden={data.hidden} />;
       return null;
     }
     return <CodeFence lang={m ? m[1] : ''} code={raw} at={node?.position} />;

@@ -9,7 +9,7 @@ let status = null;
 let timer = null;
 const subs = new Set();
 
-export const isPriced = (model) => !!model && model.kind !== 'router' && (Number(model.priceIn) > 0 || Number(model.priceOut) > 0);
+export const isPriced = (model) => !!model && model.kind !== 'router' && !!model.priced;
 export const limitReached = (s) => !!s && s.enforce && s.state === 'over';
 export const blocksModel = (s, model) => limitReached(s) && isPriced(model);
 export const limitsOf = (s) => (s ? [s.window, s.month].filter(Boolean) : []);

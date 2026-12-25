@@ -4,6 +4,8 @@ import ReasoningBlock from '../chat/ReasoningBlock.jsx';
 import Weave, { ModelMark } from '../ui/Weave.jsx';
 import { useStatusLabel } from '../../lib/status.js';
 import LimitNote from '../usage/LimitNote.jsx';
+import HiddenTag from '../ui/HiddenTag.jsx';
+import ChatError from '../chat/ChatError.jsx';
 import { Chevron, Copy, Check, Retry, FileText, CodeTag } from '../ui/icons.jsx';
 import { copyText } from '../../lib/clipboard.js';
 import { highlight } from '../../lib/hljs.js';
@@ -205,6 +207,7 @@ function Step({ item, chatId, verbose, liveFile, onOpenFile }) {
         aria-expanded={body ? open : undefined}
         onClick={body ? toggle : undefined}
         onKeyDown={body ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } : undefined}>
+        {item.hidden && <HiddenTag />}
         <StepTitle call={call} done={done} onOpenFile={onOpenFile} />
         {failed && <span className="cx-fail">{t('Failed')}</span>}
         {counts}
@@ -321,11 +324,11 @@ const AssistantTurn = React.memo(function AssistantTurn({ msg, streaming, liveCa
   const acting = streaming && tail?.kind === 'tools' && tail.items.some(it => !it.result);
   const segs = Array.isArray(msg.reasoningSegs) ? msg.reasoningSegs : null;
   const tailIsMarker = !!segs && /\[\[OQT:\d+\]\]\s*$/.test(msg.content || '');
-  const segCtx = useMemo(() => (segs ? { segs, segMs: msg.reasoningSegMs || null, live: !!(streaming && tailIsMarker), collapsible: true } : null),
+  const segCtx = useMemo(() => (segs ? { segs, segMs: msg.reasoningSegMs || null, live: !!(streaming && tailIsMarker) } : null),
     [segs, msg.reasoningSegMs, streaming, tailIsMarker]);
   return (
     <div className={'cx-turn' + (streaming ? ' live' : '')} data-mid={msg.id} role="article" aria-label={t('Assistant message')}>
-      {msg.reasoning && <ReasoningBlock text={msg.reasoning} live={streaming && phase === 'thinking' && !(segs && segs.length)}  durationMs={msg.reasoningMs || 0} collapsible />}
+      {msg.reasoning && <ReasoningBlock text={msg.reasoning} live={streaming && phase === 'thinking' && !(segs && segs.length)} durationMs={msg.reasoningMs || 0} />}
       <ReasonSegs.Provider value={segCtx}>
         {parts.map((p, i) => (p.kind === 'text'
           ? <div className="cx-prose" key={'t' + i}><Markdown streaming={streaming && i === parts.length - 1}>{p.text}</Markdown></div>
@@ -365,17 +368,23 @@ function UserTurn({ msg }) {
   );
 }
 
-export default function CodeTranscript({ messages, live, liveCalls, phase, status, statusDelay, modelIcon, chatId, files, verbose = true, liveFile = null, onOpenFile, onRetry, onContinue, onUndo }) {
+export default function CodeTranscript({ messages, live, liveCalls, phase, status, statusDelay, modelIcon, chatId, files, verbose = true, liveFile = null, onOpenFile, onRetry, onContinue, onUndo, onDismissFailure }) {
   const pathKey = (files || []).map(f => f.path).join('\n');
   const refs = useMemo(() => ({ match: fileRefMatcher(pathKey ? pathKey.split('\n') : []), open: onOpenFile }), [pathKey, onOpenFile]);
   const list = live ? [...messages.filter(m => m.id !== live.id), live] : messages;
   const last = list[list.length - 1];
-  const turns = list.map(m => (m.role === 'user'
-    ? <UserTurn key={m._k || m.id} msg={m} />
-    : <AssistantTurn key={m._k || m.id} msg={m} streaming={!!m._streaming} liveCalls={m._streaming ? liveCalls : null}
+  const turnOf = (m) => (m.role === 'user'
+    ? <UserTurn msg={m} />
+    : <AssistantTurn msg={m} streaming={!!m._streaming} liveCalls={m._streaming ? liveCalls : null}
         phase={m._streaming ? phase : 'static'} status={m._streaming ? status : null} statusDelay={statusDelay} modelIcon={modelIcon}
         chatId={chatId} verbose={verbose} liveFile={m._streaming ? liveFile : null} onOpenFile={onOpenFile} onRetry={m._streaming ? null : onRetry}
         onContinue={!live && m === last && m.truncated ? onContinue : null}
-        onUndo={!live && m === last ? onUndo : null} />));
+        onUndo={!live && m === last ? onUndo : null} />);
+  const turns = list.map(m => (
+    <React.Fragment key={m._k || m.id}>
+      {turnOf(m)}
+      {m.failure && <ChatError {...m.failure} onDismiss={() => onDismissFailure(m.id)} />}
+    </React.Fragment>
+  ));
   return <FileRefs.Provider value={refs}>{turns}</FileRefs.Provider>;
 }

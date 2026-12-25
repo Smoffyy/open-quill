@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { isBlockedError } from './net.js';
-import { via, isMember, patchServer } from './store.js';
+import { via, isMember, patchServer, headersOf } from './store.js';
 
 const PROTOCOL_VERSION = '2025-06-18';
 export const CALL_TIMEOUT = 30000;
@@ -282,7 +282,7 @@ function httpHeaders(server, session) {
   const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' };
   if (session?.protocolVersion) headers['MCP-Protocol-Version'] = session.protocolVersion;
   if (session?.sessionId) headers['Mcp-Session-Id'] = session.sessionId;
-  return { ...headers, ...parseHeaders(server.headers) };
+  return { ...headers, ...parseHeaders(headersOf(server)) };
 }
 
 function plainBody(text) {
@@ -358,7 +358,7 @@ async function sseOpen(server, userId) {
   const timer = setTimeout(() => ctl.abort(), INIT_TIMEOUT);
   let res;
   try {
-    res = await fetch(server.url, { ...via(server), headers: { Accept: 'text/event-stream', ...parseHeaders(server.headers) }, signal: ctl.signal });
+    res = await fetch(server.url, { ...via(server), headers: { Accept: 'text/event-stream', ...parseHeaders(headersOf(server)) }, signal: ctl.signal });
   } catch (e) {
     clearTimeout(timer);
     throw e?.name === 'AbortError' ? new Error('MCP server did not open an event stream in time.') : e;
@@ -391,7 +391,7 @@ async function sseOpen(server, userId) {
           let msg;
           try { msg = JSON.parse(e.data); } catch { continue; }
           if (msg.method && msg.id != null) {
-            answerServer(msg, (reply) => { fetch(client.endpoint, { ...via(server), method: 'POST', headers: { 'Content-Type': 'application/json', ...parseHeaders(server.headers) }, body: JSON.stringify(reply) }).catch(() => {}); });
+            answerServer(msg, (reply) => { fetch(client.endpoint, { ...via(server), method: 'POST', headers: { 'Content-Type': 'application/json', ...parseHeaders(headersOf(server)) }, body: JSON.stringify(reply) }).catch(() => {}); });
           } else if (msg.method === 'notifications/tools/list_changed') scheduleRefresh(server.id, userId);
           else if (msg.id != null && client.pending.has(msg.id)) {
             const p = client.pending.get(msg.id);
@@ -424,7 +424,7 @@ function sseRequest(server, client, method, params, timeoutMs) {
     const timer = setTimeout(() => { client.pending.delete(id); reject(new Error(`MCP request timed out after ${Math.round(timeoutMs / 1000)}s.`)); }, timeoutMs);
     client.pending.set(id, { resolve, reject, timer });
     fetch(client.endpoint, { ...via(server),
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...parseHeaders(server.headers) },
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...parseHeaders(headersOf(server)) },
       body: JSON.stringify({ jsonrpc: '2.0', id, method, params: params || {} })
     }).then(async (res) => {
       if (!res.ok) {
@@ -447,7 +447,7 @@ async function sseEnsureReady(server, userId) {
     entry.client = client;
     const result = await sseRequest(server, client, 'initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: CLIENT_INFO }, INIT_TIMEOUT);
     serverCaps.set(server.id, result?.capabilities || {});
-    fetch(client.endpoint, { ...via(server), method: 'POST', headers: { 'Content-Type': 'application/json', ...parseHeaders(server.headers) }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) }).catch(() => {});
+    fetch(client.endpoint, { ...via(server), method: 'POST', headers: { 'Content-Type': 'application/json', ...parseHeaders(headersOf(server)) }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) }).catch(() => {});
     return client;
   })();
   sseClients.set(server.id, entry);

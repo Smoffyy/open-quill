@@ -15,7 +15,7 @@ export function planRecords(messages, dismissed = null) {
     for (const rec of oqrRecords(m.content)) {
       if (!isPlanRecord(rec)) continue;
       n++;
-      if (!rec.hidden) out.push(rec.result.items);
+      out.push(rec.result.items);
       if (dismissed && dismissed.msg === m.id && dismissed.n === n) out.push([]);
     }
   }

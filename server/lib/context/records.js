@@ -3,6 +3,7 @@ const THINK_OPEN = '[[OQT:';
 const RECORD_RE = /\[\[OQR:([A-Za-z0-9+/=]+)\]\]/g;
 const THINK_RE = /\[\[OQT:\d+\]\]/g;
 const PADDED_THINK_RE = /\n*\[\[OQT:\d+\]\]\n*/g;
+const MARKER_RE = /\[\[OQ(?:R:[A-Za-z0-9+/=]+|T:\d+)\]\]/g;
 const PARTIAL_RE = /\[\[OQ[RT]:[^\]]*(?:\]\]|$)/g;
 
 export function encodeRecord(record) {
@@ -27,6 +28,14 @@ export function readRecords(text) {
 
 export function replaceRecords(text, fn) {
   return String(text || '').replace(RECORD_RE, (_, b64) => fn(decodeRecord(b64)));
+}
+
+export function filterRecords(text, keep) {
+  return String(text || '').replace(RECORD_RE, (mark, b64) => (keep(decodeRecord(b64)) ? mark : ''));
+}
+
+export function markersIn(text) {
+  return String(text || '').match(MARKER_RE) || [];
 }
 
 export function recordIndexFrom(text, from) {

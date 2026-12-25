@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAdmin } from '../store.jsx';
-import { Card, Fields, Field, Input, Select, Btn, IconBtn, Acts, Badge, KV, Empty, Dialog, Table, Logo, SecretInput, fmtInt } from '../ui.jsx';
+import { Card, Fields, Field, Input, Select, Btn, IconBtn, Acts, Badge, KV, Empty, Dialog, Table, Logo, SecretInput, Note, keyMovedHint, fmtInt } from '../ui.jsx';
 import { Cube, Plus, Trash, Sliders } from '../../ui/icons.jsx';
 import { api } from '../../../lib/api.js';
 import { t } from '../../../i18n.jsx';
@@ -15,8 +15,9 @@ function KeyField({ p, optional, onSave }) {
       hint={p.has_key ? t('Held server-side and never sent to the browser. A new key is saved when you leave the field.') : t('Held server-side and never sent to the browser.')}>
       <SecretInput saved={p.has_key} hint={p.key_hint} label={t('API key')}
         emptyText={optional ? t('not needed locally') : t('required')}
-        onSave={(v) => onSave({ api_key: v, has_key: true, key_hint: hint(v) })}
-        onRemove={() => onSave({ api_key: '', has_key: false, key_hint: '' })} />
+        onSave={(v) => onSave({ api_key: v, has_key: true, key_hint: hint(v), key_moved: false })}
+        onRemove={() => onSave({ api_key: '', has_key: false, key_hint: '', key_moved: false })} />
+      {p.key_moved && <Note>{keyMovedHint()}</Note>}
     </Field>
   );
 }

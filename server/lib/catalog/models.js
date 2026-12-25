@@ -45,7 +45,6 @@ export function shapePublic(m, ctx = badgeContext()) {
   return {
     id: m.id, displayName: m.display_name, description: m.description,
     kind: m.kind === 'router' ? 'router' : 'model',
-    routerTargets: m.kind === 'router' ? [...new Set([...(Array.isArray(m.router_rules) ? m.router_rules : []).map(r => r.modelId), m.router_default].filter(Boolean))] : [],
     hasReasoning: !!m.has_reasoning, inMoreModels: !!m.in_more_models, moreModelsLabel: m.more_models_label,
     effortEnabled: !!m.effort_enabled, effortLevels: (Array.isArray(m.effort_levels) && m.effort_levels.length) ? m.effort_levels : ['low', 'medium', 'high'], effortDefault: m.effort_default || '', effortAdminOnly: !!m.effort_admin_only,
     kwargs: publicKwargDefs(m),
@@ -59,7 +58,7 @@ export function shapePublic(m, ctx = badgeContext()) {
     sunsetAt: m.sunset_at || '',
     bgEnabled: !!m.bg_enabled, bgImage: m.bg_image || '',
     badges: badgesOf({ ...m, num_ctx: knownCtx(m) }, ctx),
-    priceIn: m.cost_in ?? null, priceOut: m.cost_out ?? null,
+    priced: Number(m.cost_in) > 0 || Number(m.cost_out) > 0, priceIn: m.cost_in ?? null, priceOut: m.cost_out ?? null,
     docsFeatured: !!m.docs_featured, docsIntelligence: m.docs_intelligence || 0, docsSpeed: m.docs_speed || 0,
     docsMaxOutput: m.docs_max_output || 0, docsCutoff: m.docs_cutoff || '', docsBody: m.docs_body || '', docsImage: m.docs_image || '', docsIcon: m.docs_icon || '',
     docsIn: { text: m.docs_in_text !== 0, image: !!m.docs_in_image || !!m.has_vision, audio: !!m.docs_in_audio, video: !!m.docs_in_video },
@@ -164,10 +163,14 @@ function publishedById(snap, modelId) {
 
 const draftView = (viewer) => (typeof viewer === 'boolean' ? viewer : can(viewer, 'admin.panel'));
 
+export function modelRow(modelId, viewer) {
+  const snap = getSetting('published_models', null);
+  return draftView(viewer) || !Array.isArray(snap) ? db.models.byId(modelId) : publishedById(snap, modelId);
+}
+
 export function resolveModel(modelId, viewer) {
   applySunsets();
-  const snap = getSetting('published_models', null);
-  const m = draftView(viewer) || !Array.isArray(snap) ? db.models.byId(modelId) : publishedById(snap, modelId);
+  const m = modelRow(modelId, viewer);
   if (!m || !m.enabled) return null;
   return typeof viewer === 'object' && viewer && !modelAllowed(viewer, m) ? null : m;
 }
@@ -182,6 +185,12 @@ export function resolveModelOrDefault(modelId, viewer) {
   return live.find(x => x.is_default) || live[0] || null;
 }
 
+const DOCS_FIELD = /^(docs[A-Z]|priceIn$|priceOut$)/;
+
+function withoutDocs(m) {
+  return { ...Object.fromEntries(Object.entries(m).filter(([name]) => !DOCS_FIELD.test(name))), docsHidden: true };
+}
+
 export function modelsFor(user) {
   const draft = can(user, 'admin.panel');
   const snap = getSetting('published_models', null);
@@ -189,7 +198,12 @@ export function modelsFor(user) {
   const byId = new Map(rows.map(m => [m.id, m]));
   const list = (draft ? draftModels() : publicModels()).filter(m => modelAllowed(user, byId.get(m.id)));
   const pick = defaultModelFor(user, list.map(m => byId.get(m.id)));
-  return list.map(m => (m.isDefault === (m.id === pick?.id) ? m : { ...m, isDefault: m.id === pick?.id }));
+  const everything = can(user, 'admin.models') || can(user, 'admin.interface');
+  const docsOn = getSetting('model_docs_enabled', '1') === '1';
+  return list.map(m => {
+    const shown = everything || (docsOn && !m.docsHidden) ? m : withoutDocs(m);
+    return shown.isDefault === (m.id === pick?.id) ? shown : { ...shown, isDefault: m.id === pick?.id };
+  });
 }
 
 export function roleLimit(key, isAdmin, fallback) {

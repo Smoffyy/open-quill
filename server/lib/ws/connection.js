@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import { db, uid, now, getSetting } from '../../db.js';
 import { sessionFromRequest } from '../../auth.js';
 import { can, isActive, gateOf } from '../authz/effective.js';
+import { withView } from '../authz/viewas.js';
 import * as websearch from '../../tools/websearch.js';
 import * as sandbox from '../../sandbox.js';
 import { UPLOADS } from '../files/uploads.js';
@@ -21,7 +22,8 @@ import { clients, requestedKwargs } from './broadcast.js';
 import { runCompletion } from './turn.js';
 import { runIncognito, incognitoState, stopIncognito, INCOGNITO } from './incognito.js';
 import * as live from './live.js';
-import { isRouter, resolveRouted } from '../catalog/router.js';
+import { isRouter, resolveRouted, routeFor } from '../catalog/router.js';
+import { replyFailure } from '../core/failures.js';
 import { sameOrigin } from '../net/origin.js';
 import { sandboxCap } from '../files/workspacefiles.js';
 import { liveVersion } from '../releases/releases.js';
@@ -100,11 +102,15 @@ export function initWs(server) {
 
   wss.on('connection', (ws, req) => {
     const r = sessionFromRequest(req);
-    let u = r?.user;
+    const u = r?.user;
     if (!u || gateOf(u, r.session)) { ws.close(); return; }
+    withView(u, r.session, () => serve(ws, r, u));
+  });
+
+  function serve(ws, r, u) {
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
-    clients.set(ws, { userId: u.id, sessionId: r.sessionId || null, isAdmin: can(u, 'admin.panel'), incognito: incognitoState() });
+    clients.set(ws, { userId: u.id, sessionId: r.sessionId || null, session: r.session, isAdmin: can(u, 'admin.panel'), incognito: incognitoState() });
     const userId = u.id;
     const sendFrame = (frame) => {
       if (ws.readyState !== 1) return;
@@ -116,7 +122,9 @@ export function initWs(server) {
     const pending = live.snapshotsFor(u.id);
     if (pending.length) sendFrame({ type: 'resume', turns: pending });
 
-    ws.on('message', async (raw) => {
+    ws.on('message', (raw) => withView(u, r.session, () => receive(raw)));
+
+    async function receive(raw) {
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
       if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
@@ -128,7 +136,7 @@ export function initWs(server) {
       state.isAdmin = can(u, 'admin.panel');
       const allowed = (...perms) => perms.every(p => can(u, p));
       const fail = (chatId, error, send = sendFrame) => {
-        send({ type: 'error', chatId, error });
+        send({ type: 'error', chatId, ...(typeof error === 'string' ? { error } : error) });
         send({ type: 'done', chatId });
       };
       const ownsChat = (chatId) => {
@@ -201,7 +209,7 @@ export function initWs(server) {
           const routed = resolveRouted(hubModel, probe, attachments, (id) => resolveModel(id, u));
           if (!routed.model) return fail(msg.chatId, routed.routed?.error || 'This router could not pick a model.');
           baseModel = routed.model;
-          routedInfo = routed.routed;
+          routedInfo = routeFor(u, routed.routed);
         }
         const model = applyKwargs(baseModel, requestedKwargs(msg), can(u, 'chats.advanced'));
         if (!model) return fail(msg.chatId, 'Invalid chat or model.');
@@ -239,10 +247,11 @@ export function initWs(server) {
             }));
         } finally { live.endTurn(chat.id); }
       } catch (err) {
-        console.error('[ws chat]', err);
-        fail(msg.chatId, String(err.message || err), ownsTurn ? liveSend : sendFrame);
+        const failure = replyFailure(err, u, { source: 'ws chat', model: resolveModel(msg.modelId, u) });
+        if (ownsTurn) db.messages.update(db.chats.byId(msg.chatId)?.active_leaf, { failure });
+        fail(msg.chatId, failure, ownsTurn ? liveSend : sendFrame);
       }
-    });
+    }
 
     ws.on('error', () => {});
     ws.on('close', () => {
@@ -251,7 +260,7 @@ export function initWs(server) {
       clients.delete(ws);
       if (st?.presence) broadcastPresence();
     });
-  });
+  }
 
   const heartbeat = setInterval(() => {
     for (const ws of clients.keys()) {

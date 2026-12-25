@@ -58,11 +58,35 @@ Rules that always hold:
 
 ### The User baseline
 
-**Admin Panel → Roles → User** sets what every User can do. Anyone with the **Groups** admin permission can change it, and it applies immediately to every User and every custom role. Two permissions are off by default: **Advanced chat controls** and **Use unavailable models**.
+**Admin Panel → Roles → User** sets what every User can do. Anyone with the **Groups** admin permission can change it, and it applies immediately to every User and every custom role. Three permissions are off by default: **See what gets sent**, which shows the whole system prompt, **Advanced chat controls** and **Use unavailable models**. A server that already saved its own baseline keeps it as it is.
 
 ### Custom roles
 
 A custom role sits between User and Admin. Use it for team leads who should approve accounts but not change models, or for a help desk that can reset two-factor but not read the event log. Its rank decides who it can manage.
+
+A custom role sees only its own parts of the admin panel. Staged changes, releases and settings outside its permissions are left out, except for someone with **Publish**, who reviews everything.
+
+### See the app as another role
+
+**View as** in the profile menu shows the whole app as another role sees it. An admin can switch to the User view. An owner can switch to User, any custom role and Admin. A blue frame around the interface names the role until you press **Exit**.
+
+- The server applies the role, so what you see is exactly what that role gets, without your own groups. A view can only lower what you can do.
+- It is your own account and your own chats. It affects only the browser you switched in, and your account cannot be deleted from inside a view.
+- Starting and leaving a view is recorded in the event log as `role.view` and `role.view_end`.
+
+## What members never see
+
+| Detail | Members get | Admins get |
+| --- | --- | --- |
+| A reply that failed | A plain sentence and a reference such as `K7QM-4XPD` | Also the provider's own error. The reference is in the event log under **System**, with the reason, and the full error is in the server log |
+| Workspace connectors | Name, status and tools | Also the command, arguments, address and error, with the **Tools** permission |
+| Thinking or tool calls a model hides | Nothing: they are not sent to the browser, saved copies and exports included | Everything, in grey with a crossed-out eye beside it, with the **Models** permission |
+| The full system prompt | Only with **See what gets sent** | Everything |
+| Network rules and disabled skills | Nothing | Everything, with the **Policy** or **Tools** permission |
+
+An error stays under the message it belongs to, also after a reload, until it is dismissed or a retry works.
+
+A hidden setting follows the model as it is now, so it also covers older replies. A reply whose model was deleted keeps the setting it was written under, and one from before version 29 stays hidden.
 
 ## Permissions reference
 
@@ -158,17 +182,19 @@ People can share their own projects, chats and skills from the **Share** button.
 - Code sessions cannot be shared. A shared chat opens read-only with **Make a copy**.
 - Each item can be shared with at most 200 people and groups.
 - Anything you cannot reach answers "not found", never "forbidden", so its existence is not revealed. Files attached in a chat are readable only by the people who can read that chat.
+- A chat in a shared project reads the project's knowledge through the assistant. Files are changed only on the project page, by people with **Edit**, and losing access takes effect on the next request.
 - Admins cannot read a member's chats. The only exception is the review flow under **Quality**, which shows a chat only when it failed a quality check, was rated, or was turned into a test case, and records every view in the event log.
 
 ## The event log
 
-**Admin Panel → Event log** keeps 120 days of security events, sorted into four categories:
+**Admin Panel → Event log** keeps 120 days of security events, sorted into five categories:
 
 | Category | Examples |
 | --- | --- |
 | **Sign-in** | Sign-ins, failed sign-ins, sign-outs, refused single sign-on, LDAP or proxy attempts, two-factor changes, password changes, revoked sessions, account recovery |
 | **Access** | Sharing, group membership and nesting, roles, approvals, disabling and enabling accounts, review views |
 | **Provisioning** | Every SCIM change, accounts created at first sign-in, directory syncs, sign-ups and deletions |
+| **System** | Replies that failed, with the reference the person was shown. Incognito chats are left out |
 | **Administration** | Everything else: publishing, models, providers, sign-in settings, tokens, policy |
 
 Each entry records who acted, from which address, what changed and when. Provisioning entries name the token that made the change, for example `SCIM: Okta`. **Export CSV** and **Export JSON Lines** download the whole log; JSON Lines is one event per line, ready for Splunk, Elastic, Microsoft Sentinel or any other SIEM. See [Enterprise deployment](enterprise.md#monitoring-and-audit).

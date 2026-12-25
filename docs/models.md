@@ -23,7 +23,7 @@ A **router** does not run a model itself. Each message is checked against rules 
 
 ## Extended thinking
 
-Models that can reason show an **Extended** switch at the bottom of the picker. When one replies, its thinking streams into a collapsible section above the answer. The admin decides whether you see the full thinking or only a status line.
+Models that can reason show an **Extended** switch at the bottom of the picker. When one replies, its thinking streams into a collapsible section above the answer. The admin decides whether you see the full thinking, only a status line or nothing.
 
 Some models offer more than on or off, such as a reasoning effort level. These appear in the same place.
 

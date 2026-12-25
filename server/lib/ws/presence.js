@@ -20,7 +20,8 @@ export function presenceList() {
 }
 
 export function broadcastPresence() {
-  broadcastAdmins({ type: 'presence', admins: presenceList() });
+  const frame = { type: 'presence', admins: presenceList() };
+  broadcastAdmins(() => frame);
 }
 
 export function setPresence(state, raw) {

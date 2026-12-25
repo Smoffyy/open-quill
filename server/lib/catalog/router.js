@@ -1,5 +1,6 @@
 import { db } from '../../db.js';
 import { compileSearchPattern } from '../../sandbox/guard.js';
+import { can } from '../authz/effective.js';
 
 export const ROUTE_MATCHERS = ['keyword', 'regex', 'shorterThan', 'longerThan', 'hasImage', 'hasFile', 'hasCode', 'always'];
 
@@ -81,6 +82,12 @@ export function chooseRoute(router, messages, attachments) {
     if (ruleMatches(rules[i], sig)) return { rule: rules[i], index: i };
   }
   return { rule: null, index: -1 };
+}
+
+export function routeFor(user, routed) {
+  if (can(user, 'admin.models')) return routed;
+  const { hubId, hubName, modelId, modelName } = routed;
+  return { hubId, hubName, modelId, modelName };
 }
 
 export function resolveRouted(model, messages, attachments, lookup) {
