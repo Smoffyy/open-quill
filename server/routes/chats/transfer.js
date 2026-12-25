@@ -1,93 +1,86 @@
-import { db, uid, now, tx } from '../../db.js';
+import { pipeline, Readable } from 'stream';
+import multer from 'multer';
+import { db } from '../../db.js';
 import { authMiddleware } from '../../auth.js';
 import { requirePermission } from '../../lib/authz/middleware.js';
 import { activePath } from '../../lib/chats/tree.js';
+import { archiveEntries, exportBundle, importBundle } from '../../lib/chats/transfer.js';
+import { readableText } from '../../lib/context/history.js';
 import { pipeChatPdf } from '../../lib/files/chatpdf.js';
 import { memoriesOf, sanitizeMemories, legacyMemories, newMemoryId, MEMORY_MAX_ITEMS } from '../../lib/members/memory.js';
 import { cleanStyles, prefsFit } from '../../lib/members/profile.js';
+import { zipParts } from '../../sandbox/zip.js';
+
+const IMPORT_MAX_BYTES = 32 * 1024 * 1024;
+const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMPORT_MAX_BYTES, files: 1 } }).single('file');
+
+function readImport(req, res, next) {
+  importUpload(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'The request is too large.' });
+    if (err) return res.status(400).json({ error: 'Upload failed.' });
+    if (!req.file) return next();
+    try { req.body = JSON.parse(req.file.buffer.toString('utf8')); }
+    catch { return res.status(400).json({ error: 'The request body is not valid JSON.' }); }
+    next();
+  });
+}
+
+function mergeById(mine, theirs, clean) {
+  const out = Array.isArray(mine) ? [...mine] : [];
+  const seen = new Set(out.map(x => x && x.id));
+  for (const x of clean((Array.isArray(theirs) ? theirs : []).filter(t => t && t.id))) if (!seen.has(x.id)) { out.push(x); seen.add(x.id); }
+  return clean(out);
+}
+
+function mergeProfile(userId, pf) {
+  const u = db.users.byId(userId) || {};
+  const patch = { styles: mergeById(u.styles, pf.styles, cleanStyles) };
+  if (typeof pf.instructions === 'string' && pf.instructions.trim() && !(u.instructions || '').trim()) patch.instructions = pf.instructions.slice(0, 8000);
+  const incoming = Array.isArray(pf.memories) ? sanitizeMemories(pf.memories)
+    : (typeof pf.memory === 'string' ? legacyMemories(pf.memory, Date.now()) : []);
+  if (incoming.length) {
+    const mem = memoriesOf(userId);
+    const texts = new Set(mem.map(m => m.text.toLowerCase()));
+    const ids = new Set(mem.map(m => m.id));
+    for (const m of incoming) {
+      if (mem.length >= MEMORY_MAX_ITEMS) break;
+      if (texts.has(m.text.toLowerCase())) continue;
+      const id = ids.has(m.id) ? newMemoryId(ids) : m.id;
+      mem.push({ ...m, id });
+      ids.add(id); texts.add(m.text.toLowerCase());
+    }
+    patch.memories = mem;
+  }
+  if (pf.prefs && typeof pf.prefs === 'object' && !Array.isArray(pf.prefs)) {
+    const prefs = { ...pf.prefs, ...(u.prefs || {}) };
+    if (prefsFit(prefs)) patch.prefs = prefs;
+  }
+  db.users.update(userId, patch);
+}
 
 export default function registerTransferRoutes(app) {
   app.get('/api/chats/export-all', authMiddleware, requirePermission('chats.export'), (req, res) => {
-    const myChats = db.chats.oldestByUser(req.user.id);
-    const out = {
-      type: 'open-quill-chats-export', version: 2, exportedAt: new Date().toISOString(),
-      chats: myChats.map(c => ({
-        title: c.title, starred: !!c.starred, archived: !!c.archived,
-        summary: c.summary || '',
-        messages: activePath(c.id).map(m => ({ role: m.role, content: m.content || '', reasoning: m.reasoning || '', created_at: m.created_at }))
-      })),
-      profile: (() => {
-        const u = db.users.byId(req.user.id) || {};
-        return {
-          instructions: u.instructions || '', memories: memoriesOf(req.user.id),
-          styles: Array.isArray(u.styles) ? u.styles : [],
-          prefs: u.prefs && typeof u.prefs === 'object' ? u.prefs : {}
-        };
-      })()
-    };
-    const safeName = 'open-quill-chats-' + new Date().toISOString().slice(0, 10);
-    res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeName}.json"`);
-    res.send(JSON.stringify(out, null, 2));
+    const archive = exportBundle(req.user);
+    const name = 'open-quill-chats-' + new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
+    pipeline(Readable.from(zipParts(archiveEntries(archive))), res, (err) => {
+      if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('[export] could not finish the archive', err);
+    });
   });
 
-  app.post('/api/chats/import', authMiddleware, requirePermission('chats.create'), (req, res) => {
-    const body = req.body || {};
-    const bundle = Array.isArray(body.chats) ? body.chats
-      : (Array.isArray(body.messages) ? [{ title: body.title, starred: false, summary: body.summary || '', messages: body.messages }] : null);
-    if ((!bundle || !bundle.length) && !body.profile) return res.status(400).json({ error: 'Nothing to import, pick a valid open-quill export file.' });
-    if (body.profile && typeof body.profile === 'object') {
-      const u = db.users.byId(req.user.id) || {};
-      const pf = body.profile;
-      const patch = {};
-      if (typeof pf.instructions === 'string' && pf.instructions.trim() && !(u.instructions || '').trim()) patch.instructions = pf.instructions.slice(0, 8000);
-      const incoming = Array.isArray(pf.memories) ? sanitizeMemories(pf.memories)
-        : (typeof pf.memory === 'string' ? legacyMemories(pf.memory, Date.now()) : []);
-      const mergeById = (mine, theirs, clean) => {
-        const out = Array.isArray(mine) ? [...mine] : [];
-        const seen = new Set(out.map(x => x && x.id));
-        for (const x of clean((Array.isArray(theirs) ? theirs : []).filter(t => t && t.id))) if (!seen.has(x.id)) { out.push(x); seen.add(x.id); }
-        return clean(out);
-      };
-      patch.styles = mergeById(u.styles, pf.styles, cleanStyles);
-      if (incoming.length) {
-        const mem = memoriesOf(req.user.id);
-        const texts = new Set(mem.map(m => m.text.toLowerCase()));
-        const ids = new Set(mem.map(m => m.id));
-        for (const m of incoming) {
-          if (mem.length >= MEMORY_MAX_ITEMS) break;
-          if (texts.has(m.text.toLowerCase())) continue;
-          const id = ids.has(m.id) ? newMemoryId(ids) : m.id;
-          mem.push({ ...m, id });
-          ids.add(id); texts.add(m.text.toLowerCase());
-        }
-        patch.memories = mem;
-      }
-      if (pf.prefs && typeof pf.prefs === 'object' && !Array.isArray(pf.prefs)) {
-        const prefs = { ...pf.prefs, ...(u.prefs || {}) };
-        if (prefsFit(prefs)) patch.prefs = prefs;
-      }
-      db.users.update(req.user.id, patch);
-    }
-    if (!bundle || !bundle.length) return res.json({ imported: 0, profile: true });
-    let imported = 0;
-    for (const c of bundle.slice(0, 500)) {
-      if (!c || !Array.isArray(c.messages) || !c.messages.length) continue;
-      const t = now();
-      const chat = db.chats.insert({ id: uid(), user_id: req.user.id, title: String(c.title || 'Imported chat').slice(0, 120) || 'Imported chat', starred: c.starred ? 1 : 0, archived: c.archived ? 1 : 0, sandbox: 0, summary: typeof c.summary === 'string' ? c.summary : '', created_at: t, updated_at: t });
-      let parent = null;
-      tx(() => {
-        for (const m of c.messages.slice(0, 2000)) {
-          if (!m || (m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string') continue;
-          const mid = uid();
-          db.messages.insert({ id: mid, chat_id: chat.id, role: m.role, content: m.content, reasoning: typeof m.reasoning === 'string' ? m.reasoning : '', model_id: null, attachments: [], parent_id: parent, created_at: now() });
-          parent = mid;
-        }
-      });
-      if (parent) { db.chats.update(chat.id, { active_leaf: parent, updated_at: now() }); imported++; }
-      else db.chats.removeById(chat.id);
-    }
-    res.json({ ok: true, imported });
+  app.get('/api/chats/import', authMiddleware, (req, res) => {
+    res.json({ keys: [...db.chats.importKeys(req.user.id)] });
+  });
+
+  app.post('/api/chats/import', authMiddleware, requirePermission('chats.create'), readImport, (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const single = Array.isArray(body.messages) ? [{ title: body.title, summary: body.summary, messages: body.messages }] : [];
+    const chats = Array.isArray(body.chats) ? body.chats : single;
+    const profile = body.profile && typeof body.profile === 'object' ? body.profile : null;
+    if (!chats.length && !profile) return res.status(400).json({ error: 'Nothing to import, pick a valid open-quill export file.' });
+    if (profile) mergeProfile(req.user.id, profile);
+    res.json({ ok: true, ...importBundle(req.user, { ...body, chats }), profile: !!profile });
   });
 
   app.get('/api/chats/:id/export', authMiddleware, requirePermission('chats.export'), (req, res) => {
@@ -113,7 +106,7 @@ export default function registerTransferRoutes(app) {
       const who = m.role === 'user' ? '🧑 User' : '🤖 Assistant';
       lines.push(`## ${who}`, '');
       if ((m.attachments || []).length) lines.push(...m.attachments.map(a => `*(attachment: ${a.name})*`), '');
-      lines.push(m.content || '', '');
+      lines.push(readableText(m.content), '');
     }
     res.setHeader('Content-Type', 'text/markdown');
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}.md"`);

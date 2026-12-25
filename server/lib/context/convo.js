@@ -80,7 +80,8 @@ function historyMessage(m, model, replay) {
     const notes = [];
     for (const a of atts) {
       const kind = imageKind(a);
-      if (kind === 'vision' && model.has_vision) { const uri = readImageDataUri(a); if (uri) images.push(uri); }
+      if (kind && m.role === 'assistant') notes.push(`[Image shown in this reply: ${a.name}]`);
+      else if (kind === 'vision' && model.has_vision) { const uri = readImageDataUri(a); if (uri) images.push(uri); }
       else if (kind === 'other' && model.has_vision) notes.push(`[Attached image: ${a.name} - its format (${imageMime(a)}) cannot be passed to the model, so you cannot view it. Ask the user for a PNG, JPEG, GIF or WebP copy.]`);
       else if (kind) notes.push(`[Attached image: ${a.name} — this model cannot see images, so tell the user you cannot view it.]`);
       else if (isTextLike(a)) {

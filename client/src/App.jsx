@@ -95,6 +95,7 @@ import { readUnread, writeUnread, addUnread, removeUnread, shouldNotify, notifyP
 import { askConfirm } from './lib/confirm.js';
 import { blocksModel, isPriced, limitReached, loadUsage, setUsage, useUsage } from './lib/usage.js';
 import { copyText } from './lib/clipboard.js';
+import { plainContent } from './lib/oqr.js';
 import { Down, Compact, Ghost, Search, Menu, Sliders, Fork, Panel, Copy, TextIcon, Expand, Artifact } from './components/ui/icons.jsx';
 import { setCustomFavicon } from './lib/favicon.js';
 import BrandMark from './components/ui/BrandMark.jsx';
@@ -107,6 +108,11 @@ const AdminPanel = lazy(() => import('./components/admin/AdminApp.jsx'));
 const Playground = lazy(() => import('./components/pages/Playground.jsx'));
 const SeasonScene = lazy(() => import('./components/chat/SeasonScene.jsx'));
 
+const IMPORT_ERRORS = {
+  __proto__: null,
+  format: tk('That file is not a chat export from Open Quill, ChatGPT or Claude.'),
+  zip: tk('That ZIP could not be read. Unpack it and pick conversations.json instead.')
+};
 const THREAD_SWAP_DELAY = 90;
 const THREAD_SWAP_MAX = 600;
 const HEAVY_THREAD_CHARS = 40000;
@@ -159,11 +165,11 @@ export default function App() {
   const resolveMsgModel = useCallback((msg, fallback) => {
     const live = modelById.get(msg.model_id);
     if (live) return live;
-    if (msg.role === 'assistant' && msg.model_id && (msg.model_name || msg.model_icon)) {
-      const key = msg.model_id + '|' + (msg.model_name || '') + '|' + (msg.model_icon || '');
+    if (msg.role === 'assistant' && (msg.model_name || msg.model_icon)) {
+      const key = (msg.model_id || '') + '|' + (msg.model_name || '') + '|' + (msg.model_icon || '');
       let g = ghostModels.current.get(key);
       if (!g) {
-        g = { id: msg.model_id, displayName: msg.model_name || t('Removed model'), staticIcon: msg.model_icon || '', removed: true };
+        g = { id: msg.model_id || 'imported', displayName: msg.model_name || t('Removed model'), staticIcon: msg.model_icon || '', showName: !msg.model_id, removed: true };
         ghostModels.current.set(key, g);
       }
       return g;
@@ -331,6 +337,9 @@ export default function App() {
   const [focusTick, setFocusTick] = useState(0);
   const [cfg, setCfg] = useState(DEFAULT_CFG);
   const layout = layoutOf(cfg.uiPreset);
+  const speech = useMemo(() => ({
+    server: !!cfg.voiceCall && cfg.voiceTts === 'server' && can(user, 'voice.call'), ttsVoice: cfg.voiceTtsVoice || '', ttsSpeed: cfg.voiceTtsSpeed || 1
+  }), [cfg.voiceCall, cfg.voiceTts, cfg.voiceTtsVoice, cfg.voiceTtsSpeed, user]);
   const docsCfg = useMemo(() => docsConfig(cfg.modelDocsConfig), [cfg.modelDocsConfig]);
   const docsEdit = useDocsEdit(models, docsCfg, { onSaved: async () => { await loadModels(); await loadAppConfig(); } });
   const docsNavTree = useMemo(() => docsTree(docsEdit.liveModels, docsEdit.liveCfg, { includeEmpty: docsEdit.editing }),
@@ -860,14 +869,23 @@ export default function App() {
     document.title = titleWithUnread(codeMode ? `${head} - ${appName} ${t('Code')}` : `${head} - ${appName}`, unreadChats.length);
   }, [activeId, chats, cfg.appName, incognito, notFound, settings, docModal, showAdmin, showPlayground, docsTarget, showProjects, projectOpenId, projects, libPage, codeMode, unreadChats.length, chatShared]);
   function exportAllChats() { window.open('/api/chats/export-all', '_blank'); }
-  async function importChatsFile(file) {
+  async function importChats(files) {
     const job = notify(t('Importing chats'), { icon: 'upload', progress: true });
     try {
-      const json = JSON.parse(await file.text());
-      const r = await api.post('/api/chats/import', json);
-      await loadChats();
-      job.done(t('Imported {n} chat(s)', { n: r.imported }));
-    } catch (e) { job.fail(e.message || t('Could not import that file.')); }
+      const { importFiles } = await import('./lib/transfer/importer.js');
+      const r = await importFiles(files, { api, onProgress: (progress) => job.update({ progress }) });
+      job.done([
+        t('Imported {n} chat(s)', { n: r.imported }),
+        r.skipped > 0 && t('{n} already here', { n: r.skipped }),
+        r.failed > 0 && t('{n} too large to import', { n: r.failed })
+      ].filter(Boolean).join(' · '), { duration: 6000 });
+    } catch (e) {
+      const known = IMPORT_ERRORS[e.reason];
+      job.fail(known ? t(known) : e.message || t('Could not import that file.'));
+    }
+    loadChats();
+    loadFolders();
+    loadProjects();
   }
   function applyCfg(c) {
     setCfg(c);
@@ -1145,7 +1163,7 @@ export default function App() {
   }, [stick]);
   async function copyConversation() {
     const text = messages.filter(m => m.role === 'user' || m.role === 'assistant')
-      .map(m => (m.role === 'user' ? t('You') : t('Assistant')) + ':\n' + (typeof m.content === 'string' ? m.content : '')).join('\n\n');
+      .map(m => (m.role === 'user' ? t('You') : t('Assistant')) + ':\n' + plainContent(m.content)).join('\n\n');
     if (await copyText(text)) notify(t('Conversation copied'), { icon: 'copy' });
   }
   function renameChat(title) {
@@ -1820,8 +1838,7 @@ export default function App() {
     msgCopy: () => {
       const m = focusedMsg();
       if (!m) return false;
-      const clean = (m.content || '').replace(/\[\[OQ(?:R:[A-Za-z0-9+/=]+|T:\d+)\]\]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-      copyText(clean).then(ok => ok && notify(t('Message copied')));
+      copyText(plainContent(m.content)).then(ok => ok && notify(t('Message copied')));
     },
     msgEdit: () => {
       const m = focusedMsg();
@@ -2096,7 +2113,7 @@ export default function App() {
                   let lastA = null;
                   for (let i = renderList.length - 1; i >= 0; i--) if (renderList[i].role === 'assistant') { lastA = renderList[i]; break; }
                   return renderList.map(msg => (
-                    <Message key={msg._k || msg.id} msg={msg} latest={msg === lastA} model={resolveMsgModel(msg, model)} chatId={chatShared ? null : askKey} pins={chatPins} chatEnded={chatEnded}
+                    <Message key={msg._k || msg.id} msg={msg} speech={speech} latest={msg === lastA} model={resolveMsgModel(msg, model)} chatId={chatShared ? null : askKey} pins={chatPins} chatEnded={chatEnded}
                       canContinue={(canContinue || !!msg.truncated) && !streaming && !chatEnded && msg === lastA && !msg._streaming && !blocksModel(usage, model)}
                       onContinue={continueReply}
                       steers={msg._streaming ? liveSteers : (msg.steers || null)}
@@ -2149,7 +2166,7 @@ export default function App() {
       )}
 
 
-      {settings && <SettingsModal user={user} cfg={cfg} tab={settings.tab} onTab={(tab) => setSettings(s => ({ ...s, tab }))} browseSkills={!!settings.browse} onClose={onSettingsClosed} onUpdated={setUser} onDeleted={() => { clearPrivateStorage(); location.href = '/'; }} onExportChats={exportAllChats} onImportChats={importChatsFile}
+      {settings && <SettingsModal user={user} cfg={cfg} tab={settings.tab} onTab={(tab) => setSettings(s => ({ ...s, tab }))} browseSkills={!!settings.browse} onClose={onSettingsClosed} onUpdated={setUser} onDeleted={() => { clearPrivateStorage(); location.href = '/'; }} onExportChats={exportAllChats} onImportChats={importChats}
         onChangelog={() => { setSettings(null); setDocModal('changelog'); }}
         onTrySkill={(sk) => { newChat(); setInput('/' + sk.name + ' '); setFocusTick(n => n + 1); }} />}
       {can(user, 'admin.panel') && cfg.setupComplete === false && !setupDone && (

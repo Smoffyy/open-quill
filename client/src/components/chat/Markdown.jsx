@@ -15,6 +15,8 @@ import { transformTools } from '../../lib/toolfences.js';
 import { repairTables } from '../../lib/tablefix.js';
 import { foldInlineHtml, htmlBlockText } from '../../lib/rawhtml.js';
 import ReasoningBlock from './ReasoningBlock.jsx';
+import { ImageIcon } from '../ui/icons.jsx';
+import { isExternalUrl } from '../../lib/links.js';
 
 export const ReasonSegs = React.createContext(null);
 export const FileRefs = React.createContext(null);
@@ -163,10 +165,12 @@ const mdComponents = {
   },
   code: InlineCode,
   a({ node, title, ...props }) {
-    return <a {...props} data-tip={title || undefined} />;
+    const external = isExternalUrl(props.href);
+    return <a {...props} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined} data-tip={title || undefined} />;
   },
   img({ node, title, ...props }) {
-    return <img {...props} data-tip={title || undefined} />;
+    if (!isExternalUrl(props.src)) return <img {...props} data-tip={title || undefined} />;
+    return <a className="md-image-link" href={props.src} target="_blank" rel="noopener noreferrer" data-tip={props.src}><ImageIcon aria-hidden="true" />{props.alt || title || props.src}</a>;
   }
 };
 

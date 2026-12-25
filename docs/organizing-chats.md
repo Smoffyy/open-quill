@@ -2,9 +2,9 @@
 
 ## The sidebar list
 
-Chats appear under **Recents**, newest first. Star a chat from its menu to move it into **Starred** at the top. **Group by** on Recents groups the list by date, by project, or not at all.
+Chats appear under **Recents**, newest first. Star a chat from its menu to move it into **Starred** at the top. **Group by** on Recents groups the list by project, by tag, or not at all.
 
-Each chat's menu (the **⋯** on hover, or the title in the top bar) has **Star**, **Add to project** or **Remove from project**, **Export as**, **Rename** and **Delete chat**. A chat that is still writing can be stopped from the same menu.
+Each chat's menu (the **⋮** on hover, or the arrow beside the title in the top bar) has **Star chat**, **Share**, **Add to project**, **Add to folder**, **Tags**, **Export as**, **Archive chat** and **Delete chat**. A chat that is still writing can be stopped from the same menu. To rename the open chat, click its title in the top bar.
 
 ## All chats
 
@@ -60,6 +60,21 @@ A task runs on the server, so it only fires while the server is running, at the 
 
 ## Export and import
 
-- **Settings → General → Your data → Export** downloads one JSON file with your chats, styles and memory.
-- **Import** reads that file back. Its chats are added, your profile is merged, and nothing you already have is overwritten.
-- **Export as** in a chat's menu saves a single chat as Markdown, JSON or PDF. The PDF has the title and export date, a summary if the chat has one, and each message labelled by who wrote it.
+These are under **Settings → General → Your data**, except for exporting a single chat.
+
+- **Export** downloads one ZIP file with your chats, every branch, their attachments, tags, folders and projects, plus your styles and memory. Artifacts, project files and the files of Code sessions are not part of it: download those from the chat, the project or the session.
+- **Import** reads that file back, and also the JSON files of older versions. Chats keep their dates, a chat that is already here is skipped, and nothing you have is overwritten.
+- **Export as** in a chat's menu saves a single chat as Markdown, JSON or PDF. Markdown and PDF hold the text of the conversation without the assistant's tool steps. The PDF has the title and export date, a summary if the chat has one, and each message labelled by who wrote it.
+
+### From ChatGPT or Claude
+
+1. Ask for your data. In ChatGPT: **Settings → Data controls → Export data**. In Claude: **Settings → Privacy → Export data**. Both send you a link by email.
+2. In Open Quill, choose **Import from ChatGPT or Claude** and pick the ZIP as you received it. If you got several, pick them all at once.
+
+The file is read in your browser and goes only to your own server. What comes over:
+
+- Every chat with its title, dates and branches, tagged **ChatGPT** or **Claude**. Starred and archived chats stay that way when the export says so.
+- The assistant's thinking, the code it ran, and Claude artifacts and ChatGPT canvas documents, as code blocks in the reply.
+- Pictures and files that are in the ZIP. The server's upload limit applies. Claude's export has the text of documents but no pictures. A file that is missing or refused is named in the message instead.
+
+Projects, custom GPTs, memory and web search results are not imported. You can import a newer export later: chats that are already here are skipped, even if they went on in the meantime.

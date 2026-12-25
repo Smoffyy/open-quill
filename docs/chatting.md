@@ -4,7 +4,7 @@
 
 Type in the composer and press **Enter** to send. **Shift+Enter** starts a new line. The reply streams in as it is written. While it streams, you can:
 
-- **Stop** it with the stop button or `Ctrl+.`. If it is in the middle of a tool step, it finishes that step first.
+- **Stop** it with the stop button or `Ctrl+.`. A tool that is running is stopped too.
 - **Queue** a follow-up by typing and sending while the reply runs. The message waits above the composer and sends when the reply finishes. You can remove it before it sends.
 - **Steer** the reply, if **Mid-stream steering** is on under **Settings → Interface → Streaming text**. A short correction such as "shorter" is applied to the reply in progress. It costs an extra request.
 
@@ -14,18 +14,19 @@ If a reply stops early, for example at the length limit, press **Continue** to p
 
 ## Message actions
 
-Hover a message to see its actions. With **Message shortcuts** on, `J` and `K` move between messages, and the keys below act on the focused one.
+Hover a message to see its actions. Right-click a message, or long-press it on a touch screen, for a menu with more. With **Message shortcuts** on, `J` and `K` move between messages, and the keys below act on the focused one.
 
-**Your messages:** copy, edit, and from **⋯**, branch, pin or delete. Editing resends from that point as a new version.
+**Your messages:** retry, edit and copy, and from the menu, branch, pin or delete. Editing resends from that point as a new version.
 
 **Assistant replies:**
 
 - **Copy**, including the text so far while it is still streaming
-- **Read aloud**, using the speech settings your admin chose
+- **Read aloud**, without code and tables, in the voice your admin set up for calls or else your browser's
 - **Good response** or **Bad response**. Admins see these under **Admin Panel → Ratings**
 - **Retry** to write the reply again. To use another model, pick it in the picker first
-- **Compare versions**, once a reply has more than one version
-- From **⋯**: **Edit** the text, **Branch** into a new chat, **Pin** or **Delete**
+- From the menu: **Edit** the text, **Compare versions** once a reply has more than one, **Branch** into a new chat, **Pin** or **Delete**
+
+Links in a reply open in a new tab. A picture from the web is shown as a link, because the app never loads anything from another site by itself.
 
 A pinned message is never folded into the summary, so the model always sees it. You can pin an attachment the same way.
 
@@ -36,7 +37,7 @@ Editing a message or retrying a reply never overwrites anything. It creates a ne
 - **Version arrows** (`‹ 2/3 ›`) switch between versions in place.
 - **Compare versions** shows the versions side by side. **Use this version** picks one.
 - The **branch map** (`B`, or **⋯ → Branch map**) draws every version as a tree. Click a message to jump to it, switch to its branch, or copy it into the current branch.
-- **Branch** in a message's **⋯** menu copies the conversation up to that point into a new chat.
+- **Branch** in a message's menu copies the conversation up to that point into a new chat.
 
 ## Finding your way around a long chat
 

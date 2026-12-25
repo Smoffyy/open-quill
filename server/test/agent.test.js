@@ -7,8 +7,14 @@ import { buildTools, livePreview, SANDBOX_READONLY } from '../tools/index.js';
 import { artifactName } from '../lib/files/artifactname.js';
 import { resumeParts, resumeTurn, stitch, createStitcher, isPrefillRefusal, RESUME_INSTRUCTION, RESUME_TOOLS_INSTRUCTION, stoppedCall, fenceFor, fileStep, fileRest, joinFile, STOPPED_FILE } from '../lib/context/resume.js';
 import { slideWithCounter } from '../lib/context/ctxwindow.js';
+import { messageHistory } from '../lib/context/convo.js';
 import { BLOCKS, blockId, blockText, eligibleBlocks, syncPrompt, syncModelPrompt, addBlocks, setBlockBody, missingBlocks, parsePrompt, renderPrompt, touchesBlocks } from '../lib/shared/promptblocks.js';
 import { codeToolState, codePrompt } from '../lib/prompt/codeprompt.js';
+
+test('a picture on an imported reply reaches the model as a note, never as an image it sent', () => {
+  const [reply] = messageHistory([{ role: 'assistant', content: 'Here you go.', attachments: [{ name: 'cat.png', type: 'image/png', url: '/uploads/cat.png' }] }], { has_vision: 1 });
+  assert.equal(reply.content, 'Here you go.\n\n[Image shown in this reply: cat.png]');
+});
 
 test('calculator follows operator precedence and associativity', () => {
   assert.equal(evaluate('2 + 3 * 4'), 14);

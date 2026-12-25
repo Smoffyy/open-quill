@@ -116,6 +116,11 @@ function uploadPath(url) {
   return p.startsWith(UPLOADS_PREFIX) ? p : null;
 }
 
+export function readUpload(url) {
+  const p = uploadPath(url);
+  try { return p ? fs.readFileSync(p) : null; } catch { return null; }
+}
+
 export function sidecarPath(url) {
   const p = uploadPath(url);
   return p ? p + '.txt' : null;

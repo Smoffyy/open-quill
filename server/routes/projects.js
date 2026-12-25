@@ -1,6 +1,6 @@
 import path from 'path';
 import multer from 'multer';
-import { db, uid, now } from '../db.js';
+import { db, now } from '../db.js';
 import { authMiddleware } from '../auth.js';
 import { requirePermission } from '../lib/authz/middleware.js';
 import { can } from '../lib/authz/effective.js';
@@ -8,7 +8,7 @@ import { access, atLeast, sharedWith, forgetResource } from '../lib/authz/acl.js
 import * as sandbox from '../sandbox.js';
 import * as projectfiles from '../lib/projects/projectfiles.js';
 import { sandboxCap, attachName, cleanPath, createEmpty, renameTo, fileInfo, sendDownload, restoreVersion, saveText } from '../lib/files/workspacefiles.js';
-import { NOTES_MAX } from '../lib/projects/projecttools.js';
+import { createProject, projectText } from '../lib/projects/projectrows.js';
 
 function projectAt(req, res, needed = 'view') {
   const r = access(req.user, 'project', req.params.id, needed);
@@ -31,7 +31,6 @@ function projectView(p, counts, level = 'owner') {
   return view;
 }
 
-const PROJECT_LIMIT = 500;
 const projectUpload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 100 * 1024 * 1024 } });
 
 export default function registerProjectRoutes(app) {
@@ -47,11 +46,8 @@ export default function registerProjectRoutes(app) {
   });
 
   app.post('/api/projects', authMiddleware, requirePermission('projects.create'), (req, res) => {
-    if (db.projects.countWhere('user_id', req.user.id) >= PROJECT_LIMIT) return res.status(400).json({ error: 'You have reached the project limit.' });
-    const t = now();
-    const name = String(req.body?.name || 'New project').slice(0, 120).trim() || 'New project';
-    const description = String(req.body?.description || '').slice(0, 2000);
-    const p = db.projects.insert({ id: uid(), user_id: req.user.id, name, description, instructions: '', starred: 0, created_at: t, updated_at: t });
+    const p = createProject(req.user.id, { name: req.body?.name, description: req.body?.description });
+    if (!p) return res.status(400).json({ error: 'You have reached the project limit.' });
     res.json(projectView(p, new Map()));
   });
 
@@ -70,10 +66,10 @@ export default function registerProjectRoutes(app) {
     const editing = ['name', 'description', 'instructions', 'notes'].some(k => k in req.body);
     if (editing && !atLeast(r.level, 'edit')) return res.status(403).json({ error: 'You can open this but not change it.' });
     const patch = editing ? { updated_at: now() } : {};
-    if ('name' in req.body) patch.name = String(req.body.name || '').slice(0, 120).trim() || 'New project';
-    if ('description' in req.body) patch.description = String(req.body.description || '').slice(0, 2000);
-    if ('instructions' in req.body) patch.instructions = String(req.body.instructions || '').slice(0, 8000);
-    if ('notes' in req.body) { patch.notes = String(req.body.notes || '').slice(0, NOTES_MAX); patch.notes_updated_at = patch.updated_at; }
+    if ('name' in req.body) patch.name = projectText.name(req.body.name);
+    if ('description' in req.body) patch.description = projectText.description(req.body.description);
+    if ('instructions' in req.body) patch.instructions = projectText.instructions(req.body.instructions);
+    if ('notes' in req.body) { patch.notes = projectText.notes(req.body.notes); patch.notes_updated_at = patch.updated_at; }
     if ('starred' in req.body && r.level === 'owner') patch.starred = req.body.starred ? 1 : 0;
     if (Object.keys(patch).length) db.projects.update(p.id, patch);
     res.json(projectView(db.projects.byId(p.id), db.chats.projectCounts(req.user.id), r.level));

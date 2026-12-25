@@ -8,14 +8,14 @@ export function createCollections(sdb) {
   messagesCol.byChat = chatId => byChatStmt.all(chatId).map(r => JSON.parse(r.data));
 
   const searchStmt = sdb.prepare(`
-    SELECT m.chat_id AS chatId, json_extract(m.data,'$.role') AS role, json_extract(m.data,'$.content') AS content
+    SELECT m.chat_id AS chatId, json_extract(m.data,'$.role') AS role, oq_visible(json_extract(m.data,'$.content')) AS content
     FROM messages m JOIN chats c ON c.id = m.chat_id
-    WHERE c.user_id = ?
-      AND json_extract(m.data,'$.content') IS NOT NULL
-      AND oq_icontains(json_extract(m.data,'$.content'), ?)
+    WHERE c.user_id = @userId
+      AND oq_icontains(json_extract(m.data,'$.content'), @needle)
+      AND oq_icontains(oq_visible(json_extract(m.data,'$.content')), @needle)
     ORDER BY m.created_at DESC
-    LIMIT ?`);
-  messagesCol.searchForUser = (userId, needle, limit = 5000) => searchStmt.all(userId, needle, limit);
+    LIMIT @limit`);
+  messagesCol.searchForUser = (userId, needle, limit = 5000) => searchStmt.all({ userId, needle, limit });
 
   const lastUserStmt = sdb.prepare(`
     SELECT json_extract(data,'$.content') AS content
@@ -46,6 +46,8 @@ export function createCollections(sdb) {
       json_extract(data,'$.tags') AS tags, folder_id
     FROM chats WHERE user_id=? ORDER BY updated_at DESC`);
   chatsCol.listByUser = userId => listByUserStmt.all(userId);
+  const importKeysStmt = sdb.prepare("SELECT id, json_extract(data,'$.import_key') AS key FROM chats WHERE user_id=?");
+  chatsCol.importKeys = userId => new Set(importKeysStmt.all(userId).flatMap(r => (r.key ? [r.id, r.key] : [r.id])));
   const projectCountsStmt = sdb.prepare(`
     SELECT json_extract(data,'$.project_id') AS project_id, count(*) AS n
     FROM chats WHERE user_id=? AND json_extract(data,'$.project_id') IS NOT NULL GROUP BY 1`);

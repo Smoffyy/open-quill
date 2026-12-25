@@ -2791,7 +2791,6 @@
   "Export as...": "Экспорт в формат...",
   "JSON": "JSON",
   "Markdown": "Markdown",
-  "Download everything (chats, styles, memory) as one JSON file, or restore from one. Imported chats are added and profile data is merged.": "Скачайте всё (чаты, стили, память) одним JSON-файлом или восстановите данные из такого файла. Импортированные чаты добавляются, данные профиля объединяются.",
   "sends a budget message": "отправляет сообщение о бюджете",
   "Send a message when the budget runs out": "Отправлять сообщение, когда бюджет исчерпан",
   "Injected before the end-of-thinking tag once thinking uses its whole budget. Only sent while the budget is above 0.": "Вставляется перед тегом окончания размышлений, когда размышления исчерпывают весь бюджет. Отправляется только при бюджете больше 0.",
@@ -4200,5 +4199,13 @@
   "Now: day {day} of {days}": "Сейчас: день {day} из {days}",
   "There is no reset to use. It may have expired.": "Нет доступного сброса. Возможно, его срок истёк.",
   "Pick a date in the coming year.": "Выберите дату в пределах ближайшего года.",
-  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "Вы достигли лимита использования. Выберите бесплатную модель, чтобы продолжить, или дождитесь сброса."
+  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "Вы достигли лимита использования. Выберите бесплатную модель, чтобы продолжить, или дождитесь сброса.",
+  "That file is not a chat export from Open Quill, ChatGPT or Claude.": "Этот файл не является экспортом чатов из Open Quill, ChatGPT или Claude.",
+  "That ZIP could not be read. Unpack it and pick conversations.json instead.": "Не удалось прочитать этот ZIP. Распакуйте его и выберите conversations.json.",
+  "{n} already here": "уже есть: {n}",
+  "{n} too large to import": "слишком большие для импорта: {n}",
+  "Download your chats with their attachments, folders and projects, plus your styles and memory, as one ZIP. Artifacts, project files and Code files are not part of it. Importing one adds what is missing and overwrites nothing.": "Скачайте чаты с вложениями, папками и проектами, а также стили и память одним ZIP-файлом. Артефакты, файлы проектов и файлы Code в него не входят. При импорте добавляется только недостающее, ничего не перезаписывается.",
+  "Import from ChatGPT or Claude": "Импорт из ChatGPT или Claude",
+  "Ask for a data export in ChatGPT (Settings, Data controls) or Claude (Settings, Privacy), then pick the ZIP from the email. Chats keep their dates and branches.": "Запросите экспорт данных в ChatGPT (Настройки, Управление данными) или Claude (Настройки, Конфиденциальность), затем выберите ZIP из письма. У чатов сохраняются даты и ветки.",
+  "Choose file": "Выбрать файл"
 }

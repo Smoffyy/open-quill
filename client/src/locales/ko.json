@@ -2791,7 +2791,6 @@
   "Export as...": "다음 형식으로 내보내기...",
   "JSON": "JSON",
   "Markdown": "Markdown",
-  "Download everything (chats, styles, memory) as one JSON file, or restore from one. Imported chats are added and profile data is merged.": "모든 항목(채팅, 스타일, 메모리)을 하나의 JSON 파일로 내려받거나 이 파일에서 복원합니다. 가져온 채팅은 추가되고 프로필 데이터는 병합됩니다.",
   "sends a budget message": "예산 메시지 전송",
   "Send a message when the budget runs out": "예산을 모두 쓰면 메시지 보내기",
   "Injected before the end-of-thinking tag once thinking uses its whole budget. Only sent while the budget is above 0.": "생각이 예산을 모두 쓰면 생각 종료 태그 앞에 삽입됩니다. 예산이 0보다 클 때만 전송됩니다.",
@@ -4162,5 +4161,13 @@
   "Now: day {day} of {days}": "현재: {days}일 중 {day}일째",
   "There is no reset to use. It may have expired.": "사용할 수 있는 초기화가 없습니다. 만료되었을 수 있습니다.",
   "Pick a date in the coming year.": "앞으로 1년 이내의 날짜를 선택하세요.",
-  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "사용 한도에 도달했습니다. 무료 모델을 선택해 계속하거나 초기화될 때까지 기다리세요."
+  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "사용 한도에 도달했습니다. 무료 모델을 선택해 계속하거나 초기화될 때까지 기다리세요.",
+  "That file is not a chat export from Open Quill, ChatGPT or Claude.": "이 파일은 Open Quill, ChatGPT 또는 Claude의 채팅 내보내기 파일이 아닙니다.",
+  "That ZIP could not be read. Unpack it and pick conversations.json instead.": "ZIP 파일을 읽지 못했습니다. 압축을 풀고 conversations.json을 선택하세요.",
+  "{n} already here": "{n}개는 이미 있음",
+  "{n} too large to import": "{n}개는 너무 커서 가져올 수 없음",
+  "Download your chats with their attachments, folders and projects, plus your styles and memory, as one ZIP. Artifacts, project files and Code files are not part of it. Importing one adds what is missing and overwrites nothing.": "채팅을 첨부 파일, 폴더, 프로젝트와 함께 스타일과 메모리까지 하나의 ZIP으로 내려받습니다. 아티팩트, 프로젝트 파일, Code 파일은 포함되지 않습니다. 가져오면 없는 항목만 추가되고 덮어쓰지 않습니다.",
+  "Import from ChatGPT or Claude": "ChatGPT 또는 Claude에서 가져오기",
+  "Ask for a data export in ChatGPT (Settings, Data controls) or Claude (Settings, Privacy), then pick the ZIP from the email. Chats keep their dates and branches.": "ChatGPT(설정, 데이터 제어) 또는 Claude(설정, 개인정보 보호)에서 데이터 내보내기를 요청한 다음 이메일로 받은 ZIP을 선택하세요. 채팅의 날짜와 분기는 그대로 유지됩니다.",
+  "Choose file": "파일 선택"
 }

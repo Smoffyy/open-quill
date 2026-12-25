@@ -1,4 +1,9 @@
 const OQR_RE = /\[\[OQR:([A-Za-z0-9+/=]+)\]\]/g;
+const MARK_RE = /\[\[OQ(?:R:[A-Za-z0-9+/=]+|T:\d+)\]\]/g;
+
+export function plainContent(content) {
+  return String(content || '').replace(MARK_RE, '').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 export function b64decode(b64) {
   try {

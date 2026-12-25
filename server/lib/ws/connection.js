@@ -4,10 +4,10 @@ import { WebSocketServer } from 'ws';
 import { db, uid, now, getSetting } from '../../db.js';
 import { sessionFromRequest } from '../../auth.js';
 import { can, isActive, gateOf } from '../authz/effective.js';
-import { ownsUpload } from '../authz/acl.js';
 import * as websearch from '../../tools/websearch.js';
 import * as sandbox from '../../sandbox.js';
 import { UPLOADS } from '../files/uploads.js';
+import { cleanAttachments, MAX_ATTACHMENTS } from '../files/attachments.js';
 import { ensureChain, activePath } from '../chats/tree.js';
 import { resolveModel } from '../catalog/models.js';
 import { applyKwargs } from '../catalog/kwargs.js';
@@ -29,29 +29,14 @@ import { setPresence, presenceList, broadcastPresence } from './presence.js';
 
 const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const MAX_CONTENT = 1_000_000;
-const MAX_ATTACHMENTS = 20;
 const MAX_STEER_NOTES = 6;
 const MAX_ANSWER_CHARS = 4000;
 const MAX_STEER_CHARS = 2000;
 const HEARTBEAT_MS = 30000;
-const UPLOAD_URL = /^\/uploads\/[A-Za-z0-9._-]+$/;
 const TURN_TYPES = new Set(['chat', 'regenerate', 'edit', 'continue']);
 
 function textField(v, cap = MAX_CONTENT) {
   return typeof v === 'string' ? v.slice(0, cap) : '';
-}
-
-function sanitizeAttachments(list, user) {
-  if (!Array.isArray(list)) return [];
-  const out = [];
-  for (const a of list) {
-    if (!a || typeof a !== 'object') continue;
-    const url = textField(a.url, 512);
-    if (!UPLOAD_URL.test(url) || url.includes('..') || !ownsUpload(user, url)) continue;
-    out.push({ url, name: textField(a.name, 256), type: textField(a.type, 128), size: Number(a.size) || 0 });
-    if (out.length >= MAX_ATTACHMENTS) break;
-  }
-  return out;
 }
 
 function importAttachments(chat, attachments, limit) {
@@ -197,7 +182,7 @@ export function initWs(server) {
       }
       if (!TURN_TYPES.has(msg.type) || typeof msg.chatId !== 'string' || !msg.chatId) return;
       const content = textField(msg.content);
-      const attachments = sanitizeAttachments(msg.attachments, u);
+      const attachments = cleanAttachments(msg.attachments, u);
       if (!allowed('chats.create') || (msg.type === 'edit' && !allowed('chats.edit')) || (attachments.length && !allowed('uploads.create')) || (msg.call && !allowed('voice.call'))) {
         return fail(msg.chatId, 'You do not have permission to do that.');
       }

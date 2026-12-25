@@ -1,11 +1,11 @@
 import { db, now } from '../../db.js';
 import * as sandbox from '../../sandbox.js';
 import { workspaceOfProject } from './projectfiles.js';
+import { NOTES_MAX } from './projectrows.js';
 import { runChatSearchTool, formatChatSearchResult, chatSearchPayload } from '../chats/search.js';
 import { levelOf, atLeast } from '../authz/acl.js';
 
 export const PROJECT_TOOLS = new Set(['project_files', 'project_read', 'project_search', 'project_chats', 'project_notes']);
-export const NOTES_MAX = 20000;
 
 const LIST_CAP = 100;
 const SEARCH_CAP = 40;

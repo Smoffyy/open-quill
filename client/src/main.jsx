@@ -8,8 +8,10 @@ import App from './App.jsx';
 import TipLayer from './components/ui/TipLayer.jsx';
 import { getLang, loadLang, useI18n } from './i18n.jsx';
 import { applyUserFont } from './lib/prefs.js';
+import { guardComposition } from './lib/keyboard.js';
 
 applyUserFont();
+guardComposition();
 
 function Root() {
   const { lang } = useI18n();

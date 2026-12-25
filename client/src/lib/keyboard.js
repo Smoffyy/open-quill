@@ -6,6 +6,12 @@ export function isTypingTarget(el) {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 }
 
+export function guardComposition() {
+  window.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) e.stopPropagation();
+  }, true);
+}
+
 let instantTimer = null;
 
 function runInstant(fn) {

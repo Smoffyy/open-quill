@@ -7,7 +7,7 @@ import { ChatMenu, menuAtButton, menuAtPointer } from './ChatMenu.jsx';
 import DocsNav from './DocsNav.jsx';
 import SectionHead from './SectionHead.jsx';
 import FolderSection from './FolderSection.jsx';
-import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Compact, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, Gauge, ArrowOut, Sparkles, Paper, Ghost, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
+import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Sessions, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, Gauge, ArrowOut, Sparkles, Paper, Ghost, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
 import { t, tp, fmtNumber } from '../../i18n.jsx';
 import { useThemeText } from '../../lib/theme/store.jsx';
 import ThemeSlot from '../builder/ThemeSlot.jsx';
@@ -316,7 +316,7 @@ function Sidebar({
         </div>
         <button data-oq-item="nav.search" className="nav-item" data-tip={navSearch} onClick={onSearch}><span className="nav-ic"><Search /></span> <span className="nav-label">{navSearch}</span>
           {searchCombo && <span className="nav-shortcut">{searchCombo}</span>}</button>
-        {code && <button data-oq-item="nav.chats" className={'nav-item' + (onBrowse ? ' on' : '')} data-tip={browseAll} aria-current={onBrowse ? 'page' : undefined} onClick={onChatsOverview}><span className="nav-ic"><Compact /></span> <span className="nav-label">{browseAll}</span></button>}
+        {code && <button data-oq-item="nav.chats" className={'nav-item' + (onBrowse ? ' on' : '')} data-tip={browseAll} aria-current={onBrowse ? 'page' : undefined} onClick={onChatsOverview}><span className="nav-ic"><Sessions /></span> <span className="nav-label">{browseAll}</span></button>}
         {!code && <button data-oq-item="nav.projects" className={'nav-item' + (dest === 'projects' ? ' on' : '')} data-tip={navProjects} aria-current={dest === 'projects' ? 'page' : undefined} onClick={onProjects}><span className="nav-ic"><Box /></span> <span className="nav-label">{navProjects}</span></button>}
         {!code && <button data-oq-item="nav.artifacts" className={'nav-item' + (dest === 'artifacts' ? ' on' : '')} data-tip={navArtifacts} aria-current={dest === 'artifacts' ? 'page' : undefined} onClick={() => onArtifacts && onArtifacts()}><span className="nav-ic"><Artifact /></span> <span className="nav-label">{navArtifacts}</span></button>}
         {!code && <button data-oq-item="nav.scheduled" className={'nav-item' + (dest === 'scheduled' ? ' on' : '')} data-tip={navScheduled} aria-current={dest === 'scheduled' ? 'page' : undefined} onClick={() => onScheduled && onScheduled()}><span className="nav-ic"><Clock /></span> <span className="nav-label">{navScheduled}</span></button>}

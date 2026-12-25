@@ -28,6 +28,10 @@ export function stripToolSyntax(text) {
   return stripMarkers(removeToolBlocks(text)).replace(TOOL_FENCE_RE, '');
 }
 
+export function readableText(text) {
+  return stripToolSyntax(text).replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function historyText(text) {
   const counts = new Map();
   let failed = 0;

@@ -2,6 +2,9 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 're
 import { createPortal } from 'react-dom';
 import Markdown, { ReasonSegs } from './Markdown.jsx';
 import { copyText } from '../../lib/clipboard.js';
+import { plainContent } from '../../lib/oqr.js';
+import { readAloud } from '../../lib/readaloud.js';
+import { notify } from '../../lib/notify.js';
 import { openFilePreview, previewKind } from '../../lib/filepreview.js';
 import ReasoningBlock from './ReasoningBlock.jsx';
 import BranchCompare from './BranchCompare.jsx';
@@ -217,7 +220,9 @@ function SteerChips({ notes }) {
   );
 }
 
-function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, canContinue = false, onContinue, chatId, pins, onTogglePinFile, onRegenerate, onEdit, onEditAssistant, onDelete, onSelectBranch, onFork, onTogglePin, showIcon = true, chatEnded = false, steers = null, status = null, statusDelay = true, showSpeed = false, fadeWords = false, latest = false }) {
+const BROWSER_SPEECH = {};
+
+function Message({ msg, model, speech = BROWSER_SPEECH, streaming, phase, liveCall, liveCalls = null, canContinue = false, onContinue, chatId, pins, onTogglePinFile, onRegenerate, onEdit, onEditAssistant, onDelete, onSelectBranch, onFork, onTogglePin, showIcon = true, chatEnded = false, steers = null, status = null, statusDelay = true, showSpeed = false, fadeWords = false, latest = false }) {
   if (chatEnded) { onRegenerate = null; onEdit = null; onEditAssistant = null; onFork = null; onDelete = null; }
   if (!chatId) { onRegenerate = null; onEdit = null; onEditAssistant = null; onFork = null; onTogglePin = null; }
   const [typing, setTyping] = useState(false);
@@ -241,29 +246,25 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
   }, [streaming]);
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const utterRef = useRef(null);
+  const stopSpeech = useRef(null);
   function toggleSpeak() {
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
+    if (stopSpeech.current) {
+      stopSpeech.current();
       return;
     }
-    const clean = (msg.content || '').replace(/\[\[OQ(?:R:[A-Za-z0-9+/=]+|T:\d+)\]\]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-    if (!clean) return;
-    const u = new SpeechSynthesisUtterance(clean);
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    utterRef.current = u;
     setSpeaking(true);
-    window.speechSynthesis.speak(u);
+    stopSpeech.current = readAloud(msg.content, speech, (error) => {
+      stopSpeech.current = null;
+      setSpeaking(false);
+      if (error) notify(error.message || t('Speech playback failed.'), { kind: 'error' });
+    });
   }
-  useEffect(() => () => { if (speaking) window.speechSynthesis.cancel(); }, []);
+  useEffect(() => () => stopSpeech.current?.(), []);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [compare, setCompare] = useState(false);
   async function doCopy() {
-    const clean = (msg.content || '').replace(/\[\[OQ(?:R:[A-Za-z0-9+/=]+|T:\d+)\]\]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-    if (!(await copyText(clean))) return;
+    if (!(await copyText(plainContent(msg.content)))) return;
     setCopied(true); setTimeout(() => setCopied(false), 1400);
   }
   function startEdit() { setDraft(msg.content || ''); setEditing(true); }
@@ -419,6 +420,7 @@ function Message({ msg, model, streaming, phase, liveCall, liveCalls = null, can
   const inner = (
     <>
       {msg.pinned && <div className="pin-tag"><Pin style={{ width: 12 }} /> {t("Pinned")}</div>}
+      <Attachments items={msg.attachments} />
       <ReasoningBlock text={msg.reasoning} live={streaming && phase === 'thinking' && !(segs && segs.length)} durationMs={msg.reasoningMs || 0} collapsible={model?.reasoningCollapsible !== false} />
       {(msg.content || streaming) && (
         <div className={'assistant-body' + (streaming ? ' streaming' : '') + (streaming && typing ? ' typing' : '') + (streaming && phase === 'thinking' ? ' thinking' : '') + (textEntered ? ' text-enter' : '') + (fadeWords ? ' fade-words' : '')}>

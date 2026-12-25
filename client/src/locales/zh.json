@@ -2791,7 +2791,6 @@
   "Export as...": "导出为...",
   "JSON": "JSON",
   "Markdown": "Markdown",
-  "Download everything (chats, styles, memory) as one JSON file, or restore from one. Imported chats are added and profile data is merged.": "将全部内容（聊天、风格、记忆）下载为一个 JSON 文件，或从该文件恢复。导入的聊天会被添加，个人资料数据会合并。",
   "sends a budget message": "发送预算消息",
   "Send a message when the budget runs out": "预算用完时发送一条消息",
   "Injected before the end-of-thinking tag once thinking uses its whole budget. Only sent while the budget is above 0.": "当思考用尽全部预算时，会插入到思考结束标签之前。仅在预算大于 0 时发送。",
@@ -4162,5 +4161,13 @@
   "Now: day {day} of {days}": "现在：第 {day} 天，共 {days} 天",
   "There is no reset to use. It may have expired.": "没有可用的重置，可能已过期。",
   "Pick a date in the coming year.": "请选择未来一年内的日期。",
-  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "你已达到使用上限。选择一个免费模型即可继续，或等待重置。"
+  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "你已达到使用上限。选择一个免费模型即可继续，或等待重置。",
+  "That file is not a chat export from Open Quill, ChatGPT or Claude.": "该文件不是 Open Quill、ChatGPT 或 Claude 的聊天导出文件。",
+  "That ZIP could not be read. Unpack it and pick conversations.json instead.": "无法读取该 ZIP。请解压后选择 conversations.json。",
+  "{n} already here": "{n} 个已存在",
+  "{n} too large to import": "{n} 个过大，无法导入",
+  "Download your chats with their attachments, folders and projects, plus your styles and memory, as one ZIP. Artifacts, project files and Code files are not part of it. Importing one adds what is missing and overwrites nothing.": "将聊天及其附件、文件夹和项目，连同你的风格和记忆，下载为一个 ZIP。不包含产物、项目文件和 Code 文件。导入时只补充缺少的内容，不会覆盖任何内容。",
+  "Import from ChatGPT or Claude": "从 ChatGPT 或 Claude 导入",
+  "Ask for a data export in ChatGPT (Settings, Data controls) or Claude (Settings, Privacy), then pick the ZIP from the email. Chats keep their dates and branches.": "在 ChatGPT（设置、数据管理）或 Claude（设置、隐私）中申请导出数据，然后选择邮件中的 ZIP。聊天会保留日期和分支。",
+  "Choose file": "选择文件"
 }

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { presetById } from '../lib/shared/presets.js';
+import { unzipBuffer } from '../sandbox/zip.js';
 
 const SERVER_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DB_NAME = 'oqhttptest';
@@ -57,10 +58,11 @@ function request(method, pathname, opts = {}) {
       const chunks = [];
       res.on('data', c => chunks.push(c));
       res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
+        const buffer = Buffer.concat(chunks);
+        const text = buffer.toString('utf8');
         let json = null;
         try { json = JSON.parse(text); } catch {}
-        resolve({ status: res.statusCode, headers: res.headers, text, json });
+        resolve({ status: res.statusCode, headers: res.headers, text, json, buffer });
       });
     });
     req.on('error', reject);
@@ -377,6 +379,121 @@ test('an assistant message is edited in place; a user message is refused', async
 
   const missing = await browser('PATCH', `/api/chats/${target.id}/messages/nope`, { body: { content: 'x' } });
   assert.equal(missing.status, 404);
+});
+
+const importFile = (body) => {
+  const boundary = 'oqimport';
+  const raw = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="import.json"\r\nContent-Type: application/json\r\n\r\n`),
+    Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)),
+    Buffer.from(`\r\n--${boundary}--\r\n`)
+  ]);
+  return browser('POST', '/api/chats/import', { raw, headers: { 'Content-Type': 'multipart/form-data; boundary=' + boundary } });
+};
+
+const chatNamed = async (title) => (await browser('GET', '/api/chats')).json.find(c => c.title === title);
+
+test('an import keeps every chat with its dates, and importing it again adds nothing', async () => {
+  const at = Date.parse('2024-05-01T12:00:00Z');
+  const chats = Array.from({ length: 620 }, (_, i) => ({
+    key: 'chatgpt:bulk-' + i, title: 'bulk ' + i, tags: ['ChatGPT'], updated_at: at + i,
+    messages: [{ id: '1', parent_id: null, role: 'user', content: 'question ' + i, created_at: at }]
+  }));
+  const first = await importFile({ chats });
+  assert.deepEqual([first.status, first.json.imported, first.json.skipped], [200, 620, 0]);
+  const last = await chatNamed('bulk 619');
+  assert.deepEqual([last.updated_at, last.tags], [at + 619, ['ChatGPT']]);
+  assert.ok((await browser('GET', '/api/chats/import')).json.keys.includes('chatgpt:bulk-0'));
+
+  const again = await importFile({ chats });
+  assert.deepEqual([again.json.imported, again.json.skipped], [0, 620]);
+
+  assert.equal((await importFile('{ not json')).status, 400);
+  assert.equal((await importFile({ chats: [] })).status, 400);
+  const hostile = await importFile({ chats: [null, 5, { messages: 'x' }, { messages: [null, { role: 'system', content: 'no' }] }], folders: 'x', projects: [null] });
+  assert.deepEqual([hostile.status, hostile.json.imported], [200, 0]);
+});
+
+test('imported branches, order and files survive, and files of others are left out', async () => {
+  const mine = await uploadFile(browser, 'note.txt', 'text/plain', 'my note');
+  const at = Date.parse('2024-06-01T12:00:00Z');
+  const r = await importFile({ chats: [{
+    title: 'branched import', active_leaf: 'a2', messages: [
+      { id: 'q', parent_id: null, role: 'user', content: 'ask', created_at: at, attachments: [{ url: mine, name: 'note.txt' }, { url: '/uploads/someone-else.txt', name: 'theirs' }] },
+      { id: 'sys', parent_id: 'q', role: 'system', content: 'dropped' },
+      { id: 'a1', parent_id: 'sys', role: 'assistant', content: 'one', created_at: at - 5000, model_name: 'gpt-5', model_id: 'nope' },
+      { id: 'a2', parent_id: 'q', role: 'assistant', content: 'two', created_at: Date.now() + 86400000 }
+    ]
+  }] });
+  assert.equal(r.json.imported, 1);
+  const chat = await chatNamed('branched import');
+  const { messages } = (await browser('GET', '/api/chats/' + chat.id)).json;
+  assert.deepEqual(messages.map(m => m.content), ['ask', 'two']);
+  assert.deepEqual(messages[0].attachments.map(a => a.url), [mine]);
+  assert.equal(messages[1].branchCount, 2);
+  assert.equal(messages[1].created_at, at + 1, 'a date in the future falls back to just after the question');
+  const { nodes } = (await browser('GET', `/api/chats/${chat.id}/tree`)).json;
+  const one = nodes.find(n => n.preview === 'one');
+  assert.deepEqual([one.modelName, one.created_at], ['gpt-5', at + 1]);
+});
+
+test('an export holds folders, projects, tags, branches and files, and restores after a delete', async () => {
+  const folder = (await browser('POST', '/api/folders', { body: { name: 'Export folder' } })).json;
+  const project = (await browser('POST', '/api/projects', { body: { name: 'Export project' } })).json;
+  await browser('PATCH', '/api/projects/' + project.id, { body: { instructions: 'Be brief', notes: 'Decided' } });
+  const url = await uploadFile(browser, 'kept.txt', 'text/plain', 'kept body');
+  const at = Date.parse('2024-07-01T12:00:00Z');
+  await importFile({ chats: [{ title: 'round trip', active_leaf: 'b', messages: [
+    { id: 'q', parent_id: null, role: 'user', content: 'see file', created_at: at, attachments: [{ url, name: 'kept.txt', type: 'text/plain' }] },
+    { id: 'a', parent_id: 'q', role: 'assistant', content: 'first', created_at: at + 1000 },
+    { id: 'b', parent_id: 'q', role: 'assistant', content: 'second', reasoning: 'thought', created_at: at + 2000 }
+  ] }] });
+  const chat = await chatNamed('round trip');
+  await browser('PATCH', '/api/chats/' + chat.id, { body: { folderId: folder.id, projectId: project.id, tags: ['keep'], starred: true } });
+
+  const res = await browser('GET', '/api/chats/export-all');
+  assert.equal(res.headers['content-type'], 'application/zip');
+  const entries = new Map(unzipBuffer(res.buffer).map(e => [e.name, e.data]));
+  const bundle = JSON.parse(entries.get('chats.json'));
+  const saved = bundle.chats.find(c => c.title === 'round trip');
+  assert.deepEqual([saved.folder, saved.project, saved.tags, saved.starred, saved.messages.length], ['Export folder', 'Export project', ['keep'], true, 3]);
+  const { file } = saved.messages[0].attachments[0];
+  assert.equal(entries.get('files/' + file).toString(), 'kept body');
+  assert.ok(bundle.chats.length > 500, 'nothing is cut off');
+
+  assert.equal((await importFile({ chats: [saved] })).json.skipped, 1, 'a chat that is still here is not doubled');
+  await browser('DELETE', '/api/chats/' + chat.id);
+  await browser('DELETE', '/api/folders/' + folder.id);
+  await browser('DELETE', '/api/projects/' + project.id);
+  const restored = await importFile({ folders: bundle.folders, projects: bundle.projects, chats: [saved], profile: bundle.profile });
+  assert.equal(restored.json.imported, 1);
+  const back = await chatNamed('round trip');
+  const newFolder = (await browser('GET', '/api/folders')).json.find(f => f.name === 'Export folder');
+  const newProject = (await browser('GET', '/api/projects')).json.find(p => p.name === 'Export project');
+  assert.deepEqual([back.folderId, back.projectId, back.starred, back.updated_at], [newFolder.id, newProject.id, true, chat.updated_at]);
+  assert.deepEqual([newProject.instructions, newProject.notes], ['Be brief', 'Decided']);
+  const { messages } = (await browser('GET', '/api/chats/' + back.id)).json;
+  assert.deepEqual(messages.map(m => [m.content, m.reasoning, m.created_at]), [['see file', '', at], ['second', 'thought', at + 2000]]);
+});
+
+test('search and exports show the text of a reply, never its stored tool data', async () => {
+  const record = Buffer.from(JSON.stringify({ call: { tool: 'bash', cmd: 'zzsecretcommand' }, result: { ok: true } })).toString('base64');
+  await importFile({ chats: [{ title: 'tool chat', messages: [
+    { role: 'user', content: 'run it' },
+    { role: 'assistant', content: `Before\n\n[[OQR:${record}]]\n\nafter zzvisible [[OQT:0]]` }
+  ] }] });
+  const find = async (q) => (await browser('GET', '/api/search?q=' + encodeURIComponent(q))).json.results;
+  assert.deepEqual((await find(record.slice(10, 24))).map(r => r.title), []);
+  assert.deepEqual(await find('[[OQR'), []);
+  const [hit] = await find('zzvisible');
+  assert.equal(hit.title, 'tool chat');
+  assert.doesNotMatch(hit.snippet, /OQR|OQT/);
+  const md = await browser('GET', `/api/chats/${hit.id}/export?format=md`);
+  assert.match(md.text, /Before\n\nafter zzvisible/);
+  assert.doesNotMatch(md.text, /\[\[OQ/);
+  const json = await browser('GET', `/api/chats/${hit.id}/export?format=json`);
+  assert.match(json.text, /\[\[OQR/, 'the JSON export keeps the steps so it can be imported again');
+  assert.equal((await browser('GET', `/api/chats/${hit.id}/export?format=pdf`)).status, 200);
 });
 
 test('a write with no body is a clean no-op, not a 500', async () => {

@@ -220,6 +220,8 @@ body.resizing-x { cursor: col-resize; user-select: none; }
 .nav-item:hover svg .ic-a3, .nav-item:focus-visible svg .ic-a3 { transform: rotate(22deg) translate(1px, 1px); }
 .nav-item:hover svg .ic-a2, .nav-item:focus-visible svg .ic-a2 { transform: rotate(-14deg); }
 .nav-item:hover svg .ic-a1, .nav-item:focus-visible svg .ic-a1 { transform: translate(-1px, 1px); }
+.nav-item:hover svg .ic-win-back, .nav-item:focus-visible svg .ic-win-back { transform: translate(1.2px, -1.2px); }
+.nav-item:hover svg .ic-win-front, .nav-item:focus-visible svg .ic-win-front { transform: translate(-.8px, .8px); }
 .nav-item:hover svg .ic-case, .nav-item:focus-visible svg .ic-case { transform: rotate(-7deg); }
 .nav-item:hover svg .ic-handle, .nav-item:focus-visible svg .ic-handle { transform: translateY(-1.6px) rotate(-7deg); }
 .nav-item:hover svg .ic-hand-m, .nav-item:focus-within svg .ic-hand-m { transform: rotate(390deg); }

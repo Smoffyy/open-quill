@@ -52,7 +52,7 @@ export default function SettingsModal({ user, cfg, tab: asked, onTab, browseSkil
   }, [reveal]);
 
   let content = null;
-  if (tab === 'general') content = <GeneralTab user={user} draft={draft} onExportChats={onExportChats} onImportChats={onImportChats} onDeleted={onDeleted} />;
+  if (tab === 'general') content = <GeneralTab user={user} draft={draft} onExportChats={onExportChats} onImportChats={(files) => { onImportChats(files); onClose(); }} onDeleted={onDeleted} />;
   else if (tab === 'interface') content = <InterfaceTab prefs={prefs} setPref={setPref} cfg={cfg} />;
   else if (tab === 'security') content = <SecurityTab user={user} onUpdated={onUpdated} reviewNotice={!!cfg?.reviewNotice} />;
   else if (tab === 'keybinds') content = <KeybindsPanel prefs={prefs} setPref={setPref} />;

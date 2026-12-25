@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { voiceSubscribe, setVoiceActive, transcribeBlob, fetchSpeech, cleanForSpeech, extractSentences } from '../../lib/voice.js';
+import { voiceSubscribe, setVoiceActive, transcribeBlob, fetchSpeech, browserUtterance, cleanForSpeech, extractSentences } from '../../lib/voice.js';
 import { t } from '../../i18n.jsx';
 
 const MODES = { listening: 'Listening…', hearing: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking' };
@@ -238,23 +238,7 @@ export default function CallPanel({ chatId, model, voice, active = true, onSendT
 
   function speakBrowser(text) {
     return new Promise((resolve) => {
-      const u = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices();
-      const local = voices.filter(v => v.localService !== false);
-      const pool = local.length ? local : voices;
-      if (voice.ttsVoice) {
-        const want = voice.ttsVoice.toLowerCase();
-        const named = (list) => list.find(v => v.name === voice.ttsVoice) || list.find(v => v.name.toLowerCase().includes(want));
-        const match = named(pool) || named(voices);
-        if (match) u.voice = match;
-      }
-      if (!u.voice && local.length) {
-        const lang = (navigator.language || 'en').toLowerCase();
-        u.voice = local.find(v => (v.lang || '').toLowerCase() === lang)
-          || local.find(v => (v.lang || '').toLowerCase().startsWith(lang.slice(0, 2)))
-          || local[0];
-      }
-      u.rate = voice.ttsSpeed || 1;
+      const u = browserUtterance(text, voice);
       u.onend = resolve;
       u.onerror = resolve;
       window.speechSynthesis.speak(u);

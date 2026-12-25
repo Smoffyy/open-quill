@@ -118,6 +118,10 @@ export const Palette = (p) => <I {...p}><path className="ic-pal" d="M12 3.5a8.5 
 export const Screenshot = (p) => <I {...p}><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /><circle cx="12" cy="12" r="3" /></I>;
 export const Telescope = (p) => <I {...p}><rect x="3" y="9" width="15" height="6" rx="2" transform="rotate(-18 10.5 12)" /><path d="M12 15.5l-3 5.5M12 15.5l3 5.5" /></I>;
 export const ArrowOut = (p) => <I {...p}><path d="M9 5H6.5A2.5 2.5 0 0 0 4 7.5v10A2.5 2.5 0 0 0 6.5 20h10a2.5 2.5 0 0 0 2.5-2.5V15M14 4h6v6M20 4l-9 9" /></I>;
+export const Sessions = (p) => <I {...p}>
+  <path className="ic-win-back" d="M8 4h10a3 3 0 0 1 3 3v8" />
+  <g className="ic-win-front"><rect x="3" y="8.5" width="13.5" height="11.5" rx="3" /><path d="M7.2 12.2l2.3 2.05-2.3 2.05" /></g>
+</I>;
 export const Laptop = (p) => <I {...p}><rect x="5" y="5" width="14" height="10" rx="2" /><path d="M2.5 18.5h19" /></I>;
 export const PanelRight = (p) => <I {...p}><rect x="3" y="4.5" width="18" height="15" rx="3" /><path d="M15 4.5v15" /></I>;
 export const FilePlus = (p) => <I {...p}><path d={Page} /><path d={Fold} /><path d="M12 11.5v6M9 14.5h6" /></I>;

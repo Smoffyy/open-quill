@@ -17,8 +17,9 @@ The left column has three groups: **Settings** (General, Interface, Security, Ke
 
 **Your data**
 
-- **Export** downloads your chats, styles and memory as one JSON file.
-- **Import** reads one of those files back. Imported chats are added, and profile data is merged.
+- **Export** downloads your chats with their attachments, folders and projects, plus your styles and memory, as one ZIP file.
+- **Import** reads one of those files back. It adds what is missing and overwrites nothing.
+- **Import from ChatGPT or Claude** brings over your chats from either service. See [Export and import](organizing-chats.md#export-and-import).
 
 **Danger zone**
 

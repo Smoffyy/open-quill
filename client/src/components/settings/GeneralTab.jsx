@@ -89,14 +89,17 @@ export default function GeneralTab({ user, draft, onExportChats, onImportChats, 
         <div className="muted-note count-note">{draft.instructions.length}/8000</div>
       </div>
       <div className="me-section-h">{t("Your data")}</div>
-      <SetRow label={t("Export and import")} desc={t("Download everything (chats, styles, memory) as one JSON file, or restore from one. Imported chats are added and profile data is merged.")}>
+      <SetRow label={t("Export and import")} desc={t("Download your chats with their attachments, folders and projects, plus your styles and memory, as one ZIP. Artifacts, project files and Code files are not part of it. Importing one adds what is missing and overwrites nothing.")}>
         <div className="set-actions">
           <button className="btn ghost" onClick={onExportChats}><Download className="btn-ic" /> {t("Export")}</button>
           <button className="btn ghost" onClick={() => importRef.current?.click()}><Upload className="btn-ic" /> {t("Import")}</button>
         </div>
-        <input ref={importRef} type="file" accept="application/json,.json" hidden
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportChats(f); e.target.value = ''; }} />
       </SetRow>
+      <SetRow label={t("Import from ChatGPT or Claude")} desc={t("Ask for a data export in ChatGPT (Settings, Data controls) or Claude (Settings, Privacy), then pick the ZIP from the email. Chats keep their dates and branches.")}>
+        <button className="btn ghost" onClick={() => importRef.current?.click()}><Upload className="btn-ic" /> {t("Choose file")}</button>
+      </SetRow>
+      <input ref={importRef} type="file" accept=".zip,.json,application/zip,application/json" multiple hidden
+        onChange={(e) => { const files = Array.from(e.target.files || []); if (files.length) onImportChats(files); e.target.value = ''; }} />
       <div className="me-section-h">{t("Danger zone")}</div>
       <Confirmable label={t("Delete all saved chats")} desc={t("Removes every chat and its files. Your account stays.")}
         action={t("Delete all chats")} ask={t("Delete every saved chat? This can't be undone.")}

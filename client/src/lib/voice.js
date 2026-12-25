@@ -25,6 +25,25 @@ export async function fetchSpeech(text) {
   return res.blob();
 }
 
+export function browserUtterance(text, { ttsVoice, ttsSpeed } = {}) {
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voices = window.speechSynthesis.getVoices();
+  const local = voices.filter(v => v.localService !== false);
+  if (ttsVoice) {
+    const want = ttsVoice.toLowerCase();
+    const named = (list) => list.find(v => v.name === ttsVoice) || list.find(v => v.name.toLowerCase().includes(want));
+    utterance.voice = named(local) || named(voices) || null;
+  }
+  if (!utterance.voice && local.length) {
+    const lang = (navigator.language || 'en').toLowerCase();
+    utterance.voice = local.find(v => (v.lang || '').toLowerCase() === lang)
+      || local.find(v => (v.lang || '').toLowerCase().startsWith(lang.slice(0, 2)))
+      || local[0];
+  }
+  utterance.rate = ttsSpeed || 1;
+  return utterance;
+}
+
 export function cleanForSpeech(text) {
   let t = String(text || '');
   t = t.replace(/\[\[OQ[RT]:[\s\S]*?\]\]/g, ' ');
@@ -32,6 +51,7 @@ export function cleanForSpeech(text) {
   t = t.replace(/`([^`]+)`/g, '$1');
   t = t.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
   t = t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  t = t.replace(/https?:\/\/\S+/g, ' ');
   t = t.replace(/^#{1,6}\s+/gm, '');
   t = t.replace(/(\*\*|__)(.*?)\1/g, '$2');
   t = t.replace(/(\*|_)(.*?)\1/g, '$2');

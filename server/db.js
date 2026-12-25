@@ -7,6 +7,7 @@ import { migrate } from './db/schema.js';
 import { createCollections } from './db/queries.js';
 import { runUpgrades } from './db/upgrades.js';
 import { auditCategory } from './lib/audit/auditcategory.js';
+import { stripToolSyntax } from './lib/context/history.js';
 import { protectBeforeUpdate } from './lib/backups/beforeupdate.js';
 
 fs.mkdirSync(DATA_ROOT, { recursive: true });
@@ -34,6 +35,8 @@ sdb.function('oq_icontains', { deterministic: true }, (hay, needle) => {
   if (typeof hay !== 'string' || !hay || !needle) return 0;
   return hay.toLowerCase().includes(needle) ? 1 : 0;
 });
+
+sdb.function('oq_visible', { deterministic: true }, (content) => (typeof content === 'string' ? stripToolSyntax(content) : null));
 
 sdb.function('oq_audit_category', { deterministic: true }, (action) => auditCategory(action));
 

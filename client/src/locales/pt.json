@@ -2791,7 +2791,6 @@
   "Export as...": "Exportar como...",
   "JSON": "JSON",
   "Markdown": "Markdown",
-  "Download everything (chats, styles, memory) as one JSON file, or restore from one. Imported chats are added and profile data is merged.": "Baixe tudo (chats, estilos, memória) em um único arquivo JSON, ou restaure a partir de um. Os chats importados são adicionados e os dados do perfil são mesclados.",
   "sends a budget message": "envia uma mensagem de orçamento",
   "Send a message when the budget runs out": "Enviar uma mensagem quando o orçamento acabar",
   "Injected before the end-of-thinking tag once thinking uses its whole budget. Only sent while the budget is above 0.": "Inserida antes da tag de fim do raciocínio quando o raciocínio usa todo o orçamento. Só é enviada enquanto o orçamento for maior que 0.",
@@ -4163,5 +4162,13 @@
   "Now: day {day} of {days}": "Agora: dia {day} de {days}",
   "There is no reset to use. It may have expired.": "Não há redefinição para usar. Ela pode ter expirado.",
   "Pick a date in the coming year.": "Escolha uma data no próximo ano.",
-  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "Você atingiu seu limite de uso. Escolha um modelo gratuito para continuar ou aguarde a redefinição."
+  "You have reached your usage limit. Pick a free model to keep going, or wait until it resets.": "Você atingiu seu limite de uso. Escolha um modelo gratuito para continuar ou aguarde a redefinição.",
+  "That file is not a chat export from Open Quill, ChatGPT or Claude.": "Esse arquivo não é uma exportação de conversas do Open Quill, ChatGPT ou Claude.",
+  "That ZIP could not be read. Unpack it and pick conversations.json instead.": "Não foi possível ler esse ZIP. Descompacte-o e escolha conversations.json.",
+  "{n} already here": "{n} já estavam aqui",
+  "{n} too large to import": "{n} grandes demais para importar",
+  "Download your chats with their attachments, folders and projects, plus your styles and memory, as one ZIP. Artifacts, project files and Code files are not part of it. Importing one adds what is missing and overwrites nothing.": "Baixe suas conversas com anexos, pastas e projetos, além dos seus estilos e da memória, em um único ZIP. Artefatos, arquivos de projetos e arquivos do Code não estão incluídos. Ao importar, o que falta é adicionado e nada é substituído.",
+  "Import from ChatGPT or Claude": "Importar do ChatGPT ou Claude",
+  "Ask for a data export in ChatGPT (Settings, Data controls) or Claude (Settings, Privacy), then pick the ZIP from the email. Chats keep their dates and branches.": "Peça uma exportação de dados no ChatGPT (Configurações, Controles de dados) ou no Claude (Configurações, Privacidade) e escolha o ZIP recebido por e-mail. As conversas mantêm suas datas e ramificações.",
+  "Choose file": "Escolher arquivo"
 }

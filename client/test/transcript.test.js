@@ -11,13 +11,36 @@ import { previewKind, uploadFileOf, isVisionImage, needsConversion } from '../sr
 import { isAnimatedImage } from '../src/lib/animatedimage.js';
 import { splitTurn, withLive, groupCounts, groupTotals, fileChanges, sessionChanges, reversible, changeBar, fileRefMatcher, totals, stepTarget, canonTool } from '../src/lib/codeview.js';
 import { agentPanelState, groupPlans, isNewPlan, planRecords, latestPlanRef } from '../src/lib/agentpanel.js';
-import { oqrRecords } from '../src/lib/oqr.js';
+import { oqrRecords, plainContent } from '../src/lib/oqr.js';
+import { speechChunks } from '../src/lib/readaloud.js';
+import { isExternalUrl } from '../src/lib/links.js';
 import { baseName, extOf, fmtSize, escHtml, diffLines, stableLineDiff, collapseRuns as collapseDiffRuns, splitHighlightedLines, markLine, buildTree as buildFileTree, findMatches, countFiles, allDirPaths, ancestorDirs } from '../src/lib/artifacts.js';
 import { fenceOpen } from '../src/lib/mermaid.js';
 import { withoutScripts, writingVisual, hasScripts, usesChart, looksVisual, visualLabel, fade, visualTheme, firstFamily } from '../src/lib/visual.js';
 
 const oqr = (rec) => '[[OQR:' + Buffer.from(JSON.stringify(rec), 'utf8').toString('base64') + ']]';
 const toolRun = (call, result) => oqr({ call, result });
+
+test('copied text leaves out the stored tool records and thinking marks', () => {
+  assert.equal(plainContent(`Before\n\n${toolRun({ tool: 'bash' }, { ok: true })}\n\n[[OQT:0]]\nafter`), 'Before\n\nafter');
+  assert.equal(plainContent(null), '');
+});
+
+test('reading aloud skips markup, code, tables and addresses, in short pieces', () => {
+  const spoken = speechChunks('# Title\n\nSome **bold** text with a [link](https://example.com).\n\n```js\nconst a = 1;\n```\n\n| a | b |\n|---|---|\n\n- One\n- Two https://example.com/x').join(' ');
+  assert.match(spoken, /Title Some bold text with a link\./);
+  assert.match(spoken, /One Two/);
+  assert.doesNotMatch(spoken, /[#*|]|const|example/);
+  const long = speechChunks(Array.from({ length: 40 }, (_, i) => `This is sentence number ${i}.`).join(' '));
+  assert.ok(long.length > 1 && long.every(c => c.length <= 300));
+  assert.deepEqual(speechChunks(''), []);
+});
+
+test('only web addresses on another origin count as external', () => {
+  const at = (url) => isExternalUrl(url, 'http://localhost:3001');
+  assert.deepEqual(['https://example.com', '//example.com/a', 'http://localhost:5173/x'].map(at), [true, true, true]);
+  assert.deepEqual(['/uploads/a.png', '#note', 'http://localhost:3001/chat/1', 'mailto:a@b.c', undefined, 'data:image/png;base64,x'].map(at), [false, false, false, false, false, false]);
+});
 
 test('lastSentence returns the newest complete thought as plain prose', () => {
   const cases = [

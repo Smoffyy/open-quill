@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { createRequire } from 'module';
 import PDFDocument from 'pdfkit';
 import * as fontkit from 'fontkit';
+import { readableText } from '../context/history.js';
 
 const INK = '#1d1d1b';
 const MUTED = '#6b6a66';
@@ -54,7 +55,7 @@ export function pipeChatPdf(out, { title, summary, messages }) {
       doc.moveDown(0.2).fontSize(9);
       write(doc, [{ text: m.attachments.map(a => `(attachment: ${a.name})`).join('  '), style: 'italic', color: MUTED }]);
     }
-    writeBody(doc, m.content || '');
+    writeBody(doc, readableText(m.content));
   }
   doc.end();
 }
