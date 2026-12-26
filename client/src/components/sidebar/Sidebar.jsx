@@ -17,7 +17,7 @@ import { parseVersion } from '../../lib/appversion.js';
 import { nextFitSize, FIT_PASSES } from '../../lib/fittext.js';
 import { useDismiss } from '../../lib/dismiss.js';
 import { useSubmenus } from '../../lib/submenu.js';
-import { pathForChat, pathForCode, pathForProject, HOME_PATH, CODE_HOME_PATH } from '../../lib/route.js';
+import { plainClick, pathForChat, pathForCode, pathForProject, HOME_PATH, CODE_HOME_PATH } from '../../lib/route.js';
 import { collectTags, hasTag } from '../../lib/chattags.js';
 import { CHAT_DRAG, chatsByFolder, dragKind } from '../../lib/folders.js';
 import { can } from '../../lib/permissions.js';
@@ -27,8 +27,6 @@ import { notify } from '../../lib/notify.js';
 
 const SIDEBAR_CHAT_LIMIT = 40;
 const SIDEBAR_PROJECT_LIMIT = 5;
-
-const plainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 function useFitText(ref, text, min) {
   useLayoutEffect(() => {

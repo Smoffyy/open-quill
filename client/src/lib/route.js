@@ -6,6 +6,8 @@ export const HOME_PATH = '/new';
 export const CODE_HOME_PATH = '/code/new';
 export const DOC_PAGES = ['credits', 'license', 'privacy', 'changelog'];
 
+export const plainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
 export function parseRoute(pathname, opts = {}) {
   const p = String(pathname || '/');
 

@@ -6,7 +6,7 @@
 /* ============ chats overview ============ */
 .chats-overview .lib-body { margin-top: 16px; }
 .co-grid { display: flex; flex-direction: column; }
-.co-card { position: relative; text-align: left; background: transparent; border: 0; border-radius: 8px; padding: 0 12px; height: 48.8px; overflow: visible; cursor: pointer; font-family: var(--font-sans); color: var(--text); display: flex; flex-direction: row; align-items: center; gap: 12px; transition: background var(--fx-t, .14s) ease; }
+.co-card { position: relative; text-align: left; background: transparent; border: 0; border-radius: 8px; padding: 0 12px; height: 48.8px; overflow: visible; cursor: pointer; font-family: var(--font-sans); color: var(--text); text-decoration: none; display: flex; flex-direction: row; align-items: center; gap: 12px; transition: background var(--fx-t, .14s) ease; }
 .co-card::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: .8px; background: var(--modal-line, var(--border-soft)); }
 .co-card:last-child::after { display: none; }
 .co-card:hover { background: var(--hover-soft); }

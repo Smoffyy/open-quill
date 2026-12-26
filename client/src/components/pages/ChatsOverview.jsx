@@ -5,6 +5,7 @@ import { notify } from '../../lib/notify.js';
 import { askConfirm } from '../../lib/confirm.js';
 import { t, tk, fmtRelative } from '../../i18n.jsx';
 import { useSkeleton } from '../../lib/skeleton.js';
+import { plainClick, pathForChat, pathForCode } from '../../lib/route.js';
 import { Check, Chat, Laptop, Users } from '../ui/icons.jsx';
 
 const WORDS = {
@@ -109,9 +110,17 @@ export default function ChatsOverview({ mode = 'chat', sharedTick = 0, onOpen, o
     });
   }
 
-  function clickCard(c) {
-    if (selecting) toggleSel(c.id);
-    else onOpen(c.id);
+  function clickCard(e, id) {
+    if (!selecting && !plainClick(e)) return;
+    e.preventDefault();
+    if (selecting) toggleSel(id);
+    else onOpen(id);
+  }
+
+  function selectWithSpace(e, id) {
+    if (e.key !== ' ') return;
+    e.preventDefault();
+    toggleSel(id);
   }
 
   async function bulkArchive(archived) {
@@ -162,10 +171,10 @@ export default function ChatsOverview({ mode = 'chat', sharedTick = 0, onOpen, o
           {shared && shared.length === 0 && !loading && <LibraryEmpty icon={<Users />} line={t('Nothing has been shared with you yet.')} />}
           <div className="co-grid">
             {(shared || []).map((c, i) => (
-              <button key={c.id} className="co-card" style={{ animationDelay: (i % 18) * 22 + 'ms' }} onClick={() => onOpen(c.id)}>
+              <a key={c.id} className="co-card" draggable={false} href={pathForChat(c.id)} style={{ animationDelay: (i % 18) * 22 + 'ms' }} onClick={(e) => clickCard(e, c.id)}>
                 <div className="co-title">{c.title && c.title !== 'New chat' ? c.title : t(words.untitled)}</div>
                 <div className="co-time">{t('Shared by {name}', { name: c.owner })} · {fmtRelative(c.updated_at)}</div>
-              </button>
+              </a>
             ))}
           </div>
         </>
@@ -191,12 +200,13 @@ export default function ChatsOverview({ mode = 'chat', sharedTick = 0, onOpen, o
               </div>
             ))}
             {chats.map((c, i) => (
-              <button key={c.id} className={'co-card' + (selecting && selected.has(c.id) ? ' selected' : '')} style={{ animationDelay: (i % 18) * 22 + 'ms' }}
-                aria-pressed={selecting ? selected.has(c.id) : undefined} onClick={() => clickCard(c)}>
+              <a key={c.id} draggable={false} href={code ? pathForCode(c.id) : pathForChat(c.id)} className={'co-card' + (selecting && selected.has(c.id) ? ' selected' : '')} style={{ animationDelay: (i % 18) * 22 + 'ms' }}
+                role={selecting ? 'checkbox' : undefined} aria-checked={selecting ? selected.has(c.id) : undefined}
+                onClick={(e) => clickCard(e, c.id)} onKeyDown={selecting ? (e) => selectWithSpace(e, c.id) : undefined}>
                 {selecting && <span className={'co-check' + (selected.has(c.id) ? ' on' : '')}>{selected.has(c.id) && <Check strokeWidth="2.4" />}</span>}
                 <div className="co-title">{c.starred ? '★ ' : ''}{c.ended ? '🔒 ' : ''}{c.title && c.title !== 'New chat' ? c.title : t(words.untitled)}</div>
                 <div className="co-time">{fmtRelative(c.updated_at)}</div>
-              </button>
+              </a>
             ))}
           </div>
           {showSkeleton && chats.length > 0 && <div className="co-loading"><span className="skeleton" style={{ width: 120, height: 12 }} /></div>}
