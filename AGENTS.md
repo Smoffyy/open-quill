@@ -257,6 +257,30 @@ The admin panel, playground, model docs, setup guide and build mode are `React.l
 
 `site/` is a static site with a package of its own (one dependency, `marked`). It imports nothing from `client/` or `server/`, and they never reference it; it only reads `CHANGELOG.md` and `release/`. `build.js` writes a front page from `home.md` and one page per version: a minor or patch from its changelog entry, a major from `release/<major>/page.md`, or from `notes.md` and the changelog when it has none. `notes.md` stays the short text for Settings, Version, and the site's text never goes there. Pages are plain Markdown, documented in `site/README.md`, with images in `release/<major>/images/`; `hero.json` there frames and grades the photo. `page.md` and `images/` stay out of the Docker image and the release archive. Scripts in `site/assets/` run in the browser as they are, without a bundler, and every page works without them. Each page carries a content security policy that allows only its own origin.
 
+### The page for a new major
+
+A major release (`30.0.0`, not `30.1.0` or `30.0.1`) should get a page of its own on the site, and it is easy to forget, because the site falls back to `notes.md` and the changelog without complaining. **Remind the user about it** when the next version is a major: they say so, or the newest `CHANGELOG.md` heading is `x.0.0`, and `release/<major>/page.md` is missing. Bring it up at these two moments, once each:
+
+- **The major is being started** (its heading is new, or the version is being raised to it). Offer the setup below.
+- **The major is being finished** (its `TBD` becomes a date, or a pull request into `main` is being prepared). Say that the page is missing and offer to draft it before the release.
+
+The page is optional, so accept a no and do not raise it again in that conversation. Minor and patch releases need nothing beyond their changelog entry, so never suggest a page for them.
+
+**Starting a major**
+
+1. Add `## [30.0.0] - TBD` to the top of `CHANGELOG.md` and run `npm run release:sync`.
+2. Run `npm run release:page -- --codename <name>`, with a codename the user chose. `check:release` fails until `release/30/` exists. Delete the `page.md` it drafts, because the changelog is still almost empty and an existing file is never overwritten.
+3. Raise the image version in `compose.yaml` and `docs/docker.md`.
+
+**Finishing a major**
+
+1. Write `release/30/notes.md` first, because the draft takes its summary and introduction from it.
+2. Ask the user for a photo they may publish, ideally dark or calm on the left where the title goes. Never pick or download one without asking.
+3. Run `npm run release:page -- --photo "<file>"`, which drafts `page.md` from the notes and the changelog and saves the photo in two sizes.
+4. Edit the draft with the user: keep the few changes that matter most, write for someone who has never read the changelog, and add a comparison with the previous major. Every claim must be true according to the changelog or the code.
+5. Put screenshots in `release/30/images/`, each with a `-dark` version. Take them in a throwaway database with made-up chats, never in the user's own.
+6. Name the photographer under `credit` in `page.md` and in `CREDITS.md`, then check the result with `npm run site` and `npm run test:site`.
+
 ## Tests
 
 `server/test/http.test.js` spawns the real server against a throwaway database and drives it over `node:http` (not `fetch`) with the exact header shapes a browser sends, direct and behind a dev proxy. It exists because a CSRF-guard regression broke every write from the real UI while the unit suite passed. The other suites cover pure logic only, which is why logic is pulled out of components: `node --test` cannot parse JSX. Keep test discovery glob-based, or a new test file silently stops running in CI.
