@@ -1,0 +1,13 @@
+{
+  "name": "open-quill-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev.js",
+    "build": "node build.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "marked": "^18.4.4"
+  }
+}

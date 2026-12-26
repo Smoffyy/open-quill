@@ -90,7 +90,7 @@ jobs:
           zip -r "out/open-quill-${VERSION}.zip" \
             package.json package-lock.json README.md LICENSE CREDITS.md AGENTS.md CHANGELOG.md compose.yaml \
             server client/dist release docs \
-            -x "server/node_modules/*" "server/data/*"
+            -x "server/node_modules/*" "server/data/*" "release/*/page.md" "release/*/images/*"
 
       - name: Changelog section for this version
         run: |

@@ -17,6 +17,12 @@
 </p>
 
 <p align="center">
+  <a href="https://smoffyy.github.io/open-quill/"><strong>Website</strong></a> ·
+  <a href="https://smoffyy.github.io/open-quill/#releases">What’s new</a> ·
+  <a href="docs/getting-started.md">Getting started</a>
+</p>
+
+<p align="center">
   <img src="docs/images/greeting.png" alt="Open Quill home screen" width="80%" />
 </p>
 

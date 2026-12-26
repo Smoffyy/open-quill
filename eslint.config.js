@@ -6,6 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const IGNORES = [
   '**/node_modules/**',
   'client/dist/**',
+  'site/dist/**',
   'server/data/**',
   'assets/**'
 ];
@@ -88,7 +89,13 @@ export default [
   },
 
   {
-    files: ['*.mjs', '*.js', 'docker/**/*.mjs'],
+    files: ['site/assets/**/*.js'],
+    languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.browser } },
+    rules: SHARED_RULES
+  },
+
+  {
+    files: ['*.mjs', '*.js', 'docker/**/*.mjs', 'site/*.js', 'site/lib/**/*.js', 'site/test/**/*.js'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',

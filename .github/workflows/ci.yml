@@ -49,6 +49,9 @@ jobs:
       - name: Build client
         run: npm run build
 
+      - name: Release site builds and its links work
+        run: npm run site:build && npm run test:site
+
       - name: Translations are complete
         run: npm run i18n:check
 

@@ -23,6 +23,9 @@ Run from the repo root unless noted.
 | `npm run release:sync` | Copy the newest `CHANGELOG.md` heading's version into every `package.json` and lockfile |
 | `npm run auth:recover -- --email <address>` | Break glass: clear an account's two-factor, end its sessions and print a temporary password (uses the database `.env` names) |
 | `npm run backup` / `backup:list` / `backup:restore -- <name>` | Back up the database that `.env` names, list its backups, or restore one with the server stopped |
+| `npm run site` / `site:build` | Release site (every version from `CHANGELOG.md`) on `:5174`, or its build in `site/dist` |
+| `npm run release:page` | Draft the page of the newest major from the changelog; `-- --photo <file> --codename <name>` adds its photo and codename |
+| `npm run test:site` | Site tests, which build it and follow every link |
 | `npm run docker:test` | Build the Docker images and run `docker/test.mjs` against a throwaway install (needs Docker, takes a few minutes) |
 
 Server tests: `cd server && npm test` runs `node --test`, which auto-discovers every `server/test/*.test.js`. A single file: `cd server && node --test test/logic.test.js`. A single case: `node --test --test-name-pattern "<name>" test/logic.test.js`.
@@ -41,6 +44,8 @@ open-quill is login-walled software someone runs on their own machine, not a pub
 - **No terms page.** The software is MIT and self-hosted; `LICENSE` and `CREDITS.md` are surfaced through `DocModal` and that is the whole obligation.
 - **Meta tags are for unfurls, not ranking.** `client/index.html` carries one static title, description and Open Graph block so a pasted instance URL previews in a chat app. Per-view titles are set at runtime by the `document.title` effect in `App.jsx`, which every view must extend when it is added.
 - **Contact is per-instance.** `support_contact` (Admin, Interface, Identity) is whoever runs *this* server, not a vendor address, and is empty by default.
+
+The one public page is the site in `site/`, published to GitHub Pages by `.github/workflows/pages.yml`. It is not part of the app: `npm run build` never includes it and no instance serves it. It may be indexed, but the rest holds there too: no analytics, no cookies and nothing loaded from another origin.
 
 ## The everything-is-local rule
 
@@ -247,6 +252,10 @@ The admin panel, playground, model docs, setup guide and build mode are `React.l
 **Performance and CSS**: long threads use occlusion (`content-visibility`) rather than virtualization, gated by content size, never on `.msg` itself (it clips the avatar). Highlighting, KaTeX and locale chunks are lazy and local. Never `overflow-y: auto` alone, it makes the other axis `auto` too; use `overflow: hidden auto`. Sticky bars must be opaque. A full-window overlay or scrim is a flat tint, never `backdrop-filter`: with hardware acceleration off, re-blurring the whole window under the animated model and brand icons dropped Settings and the admin panel to about 11fps. Wide content scrolls in its own container, never the page body.
 
 **i18n**: `t()` translates at render, `tk()` marks a literal at definition for the extractor, so module-level tables need both. English is the source language and `t()` falls back to the key. Run `npm run i18n:check` after any user-facing string change; the key scanner and its force-add list for keys it cannot see are in `client/scripts/i18n-keys.mjs`. Never hand-edit a pack, use `npm run i18n:sync` so every pack stays byte-identical in format and key order. A pack with `_meta.partial` may be incomplete without failing the check. Adding `locales/<code>.json` is the whole job for a new language; nothing hardcodes the list. `_meta.dir` is honoured but the stylesheets are not RTL-ready. Server error messages are keys too: the scanner reads `error: '...'` and similar literals from `routes/`, `auth.js` and the listed `lib/` modules (`serverKeys`), and `lib/api.js` translates every error body through `t()`, so a new user-facing server error only needs a sentence-case literal. Counts use `tp(n, one, other)`; a pack may give the `other` key an object of `Intl.PluralRules` forms (`{"one": ..., "few": ..., "many": ..., "other": ...}`). Format numbers, money, dates and compact durations with `fmtNumber`, `fmtCurrency`, `fmtDate`/`fmtDateTime` and `fmtUnit` from `i18n.jsx`, never a bare `toLocaleString()`, which follows the browser instead of the app language. ESLint rejects untranslated JSX text and literal `aria-label`, `placeholder`, `alt`, `data-tip` and similar props in `client/src/**/*.jsx`.
+
+## Site
+
+`site/` is a static site with a package of its own (one dependency, `marked`). It imports nothing from `client/` or `server/`, and they never reference it; it only reads `CHANGELOG.md` and `release/`. `build.js` writes a front page from `home.md` and one page per version: a minor or patch from its changelog entry, a major from `release/<major>/page.md`, or from `notes.md` and the changelog when it has none. `notes.md` stays the short text for Settings, Version, and the site's text never goes there. Pages are plain Markdown, documented in `site/README.md`, with images in `release/<major>/images/`; `hero.json` there frames and grades the photo. `page.md` and `images/` stay out of the Docker image and the release archive. Scripts in `site/assets/` run in the browser as they are, without a bundler, and every page works without them. Each page carries a content security policy that allows only its own origin.
 
 ## Tests
 

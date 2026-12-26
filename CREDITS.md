@@ -97,6 +97,11 @@ The provider and model logos in `client/public/assets` (the model picker, provid
 
 The open-quill mark is the project's own: the animated weave in the app, and the favicons, install icons, link preview image and `press-kit/` derived from it.
 
+## Photos
+Shown on the release site with adjusted colors and added film grain.
+
+- [Lena River Delta](https://science.nasa.gov/earth/earth-observatory/lena-river-delta-2704) (Open Quill 29) - public domain - Landsat 7 image courtesy of the U.S. Geological Survey (EROS Data Center) and NASA
+
 ## Inference engines and local services
 open-quill does not bundle these, but it is built to talk to them and would not be much use without them. Licenses are deliberately omitted here: check each project directly, since several differ from the bundled dependencies above.
 

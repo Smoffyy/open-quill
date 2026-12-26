@@ -103,8 +103,8 @@
   --composer-hover: rgba(0, 0, 0, .06);
 }
 :root[data-theme="light"] .code-wrap { background: #1f1f1d; }
-:root[data-theme="light"] .tb-cmd code.hljs,
-:root[data-theme="light"] .tb-cmd code.hljs * { color: var(--text); }
+:root[data-theme="light"] :is(.tb-cmd, .cx-cmd) code.hljs,
+:root[data-theme="light"] :is(.tb-cmd, .cx-cmd) code.hljs * { color: var(--text); }
 /* Wherever the wrap takes an opaque background of its own, the sticky bar has to
    take the same one, or it goes back to being see-through. */
 

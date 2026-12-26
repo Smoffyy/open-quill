@@ -13,6 +13,8 @@
 **/.env.*
 !.env.example
 client/dist
+release/*/page.md
+release/*/images
 client/test
 server/data
 server/test
