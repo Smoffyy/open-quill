@@ -82,6 +82,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Database access** - a second process such as `npm run auth:recover` now waits up to 5 seconds for the database instead of failing at once while the server runs, and each one-time data upgrade runs in a transaction.
 - **Server layout** - the server code is grouped into folders by area (`lib/core`, `lib/catalog`, `lib/context`, `lib/mcp` and so on), every tool call runs through one registry in `tools/dispatch.js`, and the MCP module, the database module and the old prompts module are split into smaller files. Code comments are removed throughout, and the test suites are grouped by area into 14 files.
 ### Fixed
+- **Status over the model name** - with a model's icon on the left and its name shown, as in Ink, the status while waiting for a reply was drawn over the name. It now sits beside it.
+- **Waiting status under the cursor** - with a model's icon on the left and its name hidden, the status while waiting for a reply was drawn under the streaming cursor. It now sits to the right of it.
+- **Icons cut off beside a reply** - with the wide reading width, a model icon on the left could run off the edge of the conversation.
+- **Long model names on a phone** - a long name beside a reply, or the status next to it, wraps instead of running off the screen.
+- **Alignment in a reply** - the Pinned tag no longer shares a line with the model icon, pinning a reply no longer shifts its text, and the tag, attachments, tool steps, divider lines, usage notes, errors and buttons line up with the text.
 - **Project files through a chat** - someone with view access to a shared project could change or delete its files through a chat inside it, and keep reading them after losing access.
 - **Wrong password in Settings** - a mistyped password in Settings, Security reloaded the page instead of saying so.
 - **Server paths in file errors** - a file that could not be saved in a Code session or project named the server's own folders.

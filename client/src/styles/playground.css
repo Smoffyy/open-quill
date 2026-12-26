@@ -221,8 +221,8 @@ button.pg-role:hover:not(:disabled) { color: var(--cp-ink); background: var(--ho
 
 .pg-reply-body { min-width: 0; }
 .pg-reply-body.clamp { max-height: 280px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 75%, transparent); -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent); }
-.pg-md.assistant-body { font-size: 15px; }
-.pg-md.assistant-body :is(p, h1, h2, h3, h4) { padding-left: 0; padding-right: 0; }
+.pg-md.assistant-body { --reply-inset: 0px; font-size: 15px; }
+:root:root .pg-md.assistant-body :is(p, h1, h2, h3, h4) { padding-left: 0; padding-right: 0; }
 .pg-md.assistant-body :is(ul, ol) { padding: 0 0 0 20px; }
 .pg-more { align-self: flex-start; font-size: 12px; font-weight: 500; color: var(--cp-dim); padding: 2px 0; }
 .pg-more:hover { color: var(--cp-ink); text-decoration: underline; }

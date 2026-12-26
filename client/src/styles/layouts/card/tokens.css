@@ -1,4 +1,5 @@
 :root[data-layout="card"] {
+  --reply-inset: 4px;
   --composer-width: 640px;
   --composer-radius: 14px;
   --composer-padding: 8px;

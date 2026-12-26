@@ -48,6 +48,7 @@
 .popover.usage-pop .usage-pop-link { justify-content: center; margin: -6px 0; font-size: 13px; color: var(--text-muted); }
 
 .limit-note { display: flex; align-items: flex-start; gap: 8px; width: fit-content; max-width: 100%; margin: 10px 0 4px; padding: 7px 12px; border-radius: 10px; font-family: var(--font-sans); font-size: 13px; line-height: 18px; color: var(--text-muted); background: var(--surface); }
+.msg.assistant > .limit-note { margin-left: var(--reply-inset); max-width: calc(100% - var(--reply-inset)); }
 .limit-note svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 1px; }
 
 @media (max-width: 480px) {

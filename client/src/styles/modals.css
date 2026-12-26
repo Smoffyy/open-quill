@@ -116,7 +116,7 @@ button { transition: transform var(--fx-t, .12s) ease, background var(--fx-t, .1
 .composer .attach-row { --attach-size: 120px; --attach-radius: 8px; }
 
 .msg-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 9px; justify-content: flex-end; }
-.msg.assistant .msg-attachments { justify-content: flex-start; }
+.msg.assistant .msg-attachments { justify-content: flex-start; margin-left: var(--reply-inset); }
 
 @media (max-width: 560px) { :root { --attach-size: 88px; } }
 

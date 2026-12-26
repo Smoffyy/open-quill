@@ -1,4 +1,5 @@
 :root[data-layout="pill"] {
+  --reply-inset: 8px;
   --composer-width: 808px;
   --composer-radius: 26px;
   --composer-padding: 8px 96px 8px 48px;

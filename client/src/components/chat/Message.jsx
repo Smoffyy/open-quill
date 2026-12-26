@@ -407,9 +407,11 @@ function Message({ msg, model, speech = BROWSER_SPEECH, streaming, phase, liveCa
     ? liveCalls
     : (liveCall && liveCall.tool ? [{ index: 0, call: liveCall }] : []);
   const showStatus = streaming && !msg.content && !msg.reasoning && !liveRows.length && statusInfo.show;
+  const statusLabel = showStatus ? statusInfo.label : null;
+  const statusCaption = <StatusCaption swapKey={statusInfo.key} label={statusLabel} detail={statusInfo.detail} />;
   const icon = showIt ? <ModelIcon ref={iconRef} model={model} phase={iconPhase} below={pos === 'below'} name={pos !== 'left' && showName ? model.displayName : null}
     tip={hasName && !showName ? model.displayName : null} hideMark={model?.showIcon === false}
-    statusKey={statusInfo.key} statusLabel={showStatus ? statusInfo.label : null} statusDetail={statusInfo.detail} /> : null;
+    statusKey={statusInfo.key} statusLabel={pos === 'left' ? null : statusLabel} statusDetail={statusInfo.detail} /> : null;
 
   async function rate(r) {
     const next = fb === r ? 0 : r;
@@ -445,7 +447,7 @@ function Message({ msg, model, speech = BROWSER_SPEECH, streaming, phase, liveCa
               {liveRows.map(r => <ToolCard key={r.index} call={r.call} result={null} />)}
             </div>
           )}
-          {streaming && !msg.content && !liveRows.length && <p className="stream-wait" aria-hidden="true"></p>}
+          {streaming && !msg.content && !liveRows.length && <p className="stream-wait">{pos === 'left' && !showName && statusCaption}</p>}
         </div>
       )}
       {streaming && msg.content && (
@@ -484,9 +486,14 @@ function Message({ msg, model, speech = BROWSER_SPEECH, streaming, phase, liveCa
   if (pos === 'left') {
     const gutter = model?.iconSize > 0 ? model.iconSize : 50;
     return (
-      <div role="article" aria-label={model?.displayName || t('Assistant message')} className={'msg assistant icon-left' + (streaming ? ' streaming-msg' : '') + (latest ? ' latest' : '') + (msg._enter ? ' enter' : '') + (!streaming && (msg.content || msg.truncated) ? ' has-actions' : '') + (msg.pinned ? ' pinned' : '')} data-mid={msg.id} {...menuProps}>
-        {icon && <div className="il-avatar" style={{ left: -(gutter + 4) }}>{icon}</div>}
-        {showName && <div className="assistant-name">{model.displayName}</div>}
+      <div role="article" aria-label={model?.displayName || t('Assistant message')} className={'msg assistant icon-left' + (streaming ? ' streaming-msg' : '') + (latest ? ' latest' : '') + (msg._enter ? ' enter' : '') + (!streaming && (msg.content || msg.truncated) ? ' has-actions' : '') + (msg.pinned ? ' pinned' : '')} style={{ '--avatar-gutter': gutter + 4 + 'px' }} data-mid={msg.id} {...menuProps}>
+        {icon && <div className="il-avatar">{icon}</div>}
+        {showName && (
+          <div className="assistant-name">
+            {model.displayName}
+            {statusCaption}
+          </div>
+        )}
         {inner}
       </div>
     );
