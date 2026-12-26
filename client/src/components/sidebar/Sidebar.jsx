@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom';
 import Tip from '../ui/Tip.jsx';
 import ResizeHandle, { storedWidth } from '../ui/ResizeHandle.jsx';
 import { SegSlide } from '../ui/controls.jsx';
+import { SubItem } from '../ui/Submenu.jsx';
 import { ChatMenu, menuAtButton, menuAtPointer } from './ChatMenu.jsx';
 import DocsNav from './DocsNav.jsx';
 import SectionHead from './SectionHead.jsx';
 import FolderSection from './FolderSection.jsx';
-import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, ChevDown, Box, Sessions, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, Gauge, ArrowOut, Sparkles, Paper, Ghost, Eye, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
+import { Plus, Search, Panel, Gear, Shield, Flask, Logout, DotsV, Trash, Heart, Chevron, ChevDown, Box, Sessions, Sliders, Check, Artifact, Briefcase, ModelDocs, Info, Clock, Gauge, ArrowOut, Sparkles, Paper, Ghost, Eye, X, Chat, CodeTag, Laptop, Tag } from '../ui/icons.jsx';
 import { t, tp, fmtNumber } from '../../i18n.jsx';
 import { useThemeText } from '../../lib/theme/store.jsx';
 import ThemeSlot from '../builder/ThemeSlot.jsx';
@@ -15,6 +16,7 @@ import { resolveKeybinds, comboKeys } from '../../lib/keybinds.js';
 import { parseVersion } from '../../lib/appversion.js';
 import { nextFitSize, FIT_PASSES } from '../../lib/fittext.js';
 import { useDismiss } from '../../lib/dismiss.js';
+import { useSubmenus } from '../../lib/submenu.js';
 import { pathForChat, pathForCode, pathForProject, HOME_PATH, CODE_HOME_PATH } from '../../lib/route.js';
 import { collectTags, hasTag } from '../../lib/chattags.js';
 import { CHAT_DRAG, chatsByFolder, dragKind } from '../../lib/folders.js';
@@ -77,6 +79,7 @@ function readFolded() {
 }
 
 function ViewChoices({ view }) {
+  const sub = useSubmenus();
   const [busy, setBusy] = useState(false);
   const current = view.current || view.own.id;
 
@@ -91,14 +94,19 @@ function ViewChoices({ view }) {
   }
 
   return (
-    <div className="pm-views" role="group" aria-label={t('View as')}>
-      <div className="pm-head">{t('View as')}</div>
+    <SubItem id="view" sub={sub} flyoutClass="chat-menu cm-flyout pm-views"
+      trigger={({ open, onClick }) => (
+        <button className={open ? 'active' : ''} role="menuitem" aria-haspopup="menu" aria-expanded={open} onClick={onClick}>
+          <Eye /> {t('View as')}
+          <Chevron style={{ width: 13, marginLeft: 'auto' }} />
+        </button>
+      )}>
       {[view.own, ...view.roles].map(r => (
         <button key={r.id} role="menuitemradio" aria-checked={r.id === current} disabled={busy} onClick={() => pick(r.id)}>
-          <Eye /> {roleLabel(r.id, r.name)}{r.id === current && <Check className="pm-check" />}
+          <span className="pm-role">{roleLabel(r.id, r.name)}</span>{r.id === current && <Check className="pm-check" />}
         </button>
       ))}
-    </div>
+    </SubItem>
   );
 }
 
@@ -114,7 +122,7 @@ function ProfileMenu({ user, waiting, anchorRef, onSettings, onUsage, onAdmin, o
     const width = rail ? Math.max(210, rail.width - 16) : Math.max(210, r.width);
     setPos({ left, width, bottom: window.innerHeight - r.top + 5.8 });
   }, [anchorRef]);
-  useDismiss(true, onClose, [ref, anchorRef]);
+  useDismiss(true, onClose, [ref, anchorRef], { inside: '.pm-views' });
   return createPortal(
     <div className="popover" ref={ref} role="menu" aria-label={t('Profile menu')}
       style={pos ? { position: 'fixed', left: pos.left, bottom: pos.bottom, width: pos.width, right: 'auto' } : { visibility: 'hidden' }}>

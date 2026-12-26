@@ -17,6 +17,7 @@
   :root[data-viewing] :is(.sidebar, .artifacts, .chatctl-panel, .cx-panel-slot) { top: var(--view-top); bottom: var(--view-edge); height: auto; }
 }
 
-.pm-views { max-height: 220px; overflow: hidden auto; }
-.pm-head { padding: 6px 10px 4px; font-size: 12px; color: var(--text-faint); }
+.popover button.active { background: var(--pop-hover); }
+.pm-views { max-width: 260px; }
+.pm-role { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-views .pm-check { margin-left: auto; }
