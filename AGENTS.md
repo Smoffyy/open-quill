@@ -24,7 +24,7 @@ Run from the repo root unless noted.
 | `npm run auth:recover -- --email <address>` | Break glass: clear an account's two-factor, end its sessions and print a temporary password (uses the database `.env` names) |
 | `npm run backup` / `backup:list` / `backup:restore -- <name>` | Back up the database that `.env` names, list its backups, or restore one with the server stopped |
 | `npm run site` / `site:build` | Release site (every version from `CHANGELOG.md`) on `:5174`, or its build in `site/dist` |
-| `npm run release:page` | Draft the page of the newest major from the changelog; `-- --photo <file> --codename <name>` adds its photo and codename |
+| `npm run release:page` | Set up the newest major: `-- --codename <name>` creates `release/<major>/`, `-- --photo <file>` drafts its page for the site |
 | `npm run test:site` | Site tests, which build it and follow every link |
 | `npm run docker:test` | Build the Docker images and run `docker/test.mjs` against a throwaway install (needs Docker, takes a few minutes) |
 
@@ -269,7 +269,7 @@ The page is optional, so accept a no and do not raise it again in that conversat
 **Starting a major**
 
 1. Add `## [30.0.0] - TBD` to the top of `CHANGELOG.md` and run `npm run release:sync`.
-2. Run `npm run release:page -- --codename <name>`, with a codename the user chose. `check:release` fails until `release/30/` exists. Delete the `page.md` it drafts, because the changelog is still almost empty and an existing file is never overwritten.
+2. Run `npm run release:page -- --codename <name>`, with a codename the user chose. `check:release` fails until the `release/30/` this creates exists.
 3. Raise the image version in `compose.yaml` and `docs/docker.md`.
 
 **Finishing a major**

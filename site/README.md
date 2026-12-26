@@ -13,14 +13,22 @@ New releases appear by themselves. Only a major release can have a page of its o
 
 ## Make the page for a new major
 
-1. Write its changes in `CHANGELOG.md`, as always, under a heading like `## [30.0.0] - TBD`.
-2. Draft the page:
+When you start on it, add a heading like `## [30.0.0] - TBD` to `CHANGELOG.md` and create its folder:
+
+```shell
+npm run release:page -- --codename Name
+```
+
+When the changelog is nearly complete:
+
+1. Write `release/30/notes.md`, the short text for the app. The page takes its summary and introduction from it.
+2. Draft the page with a photo:
 
    ```shell
-   npm run release:page -- --codename Name --photo "C:\path\to\photo.jpg"
+   npm run release:page -- --photo "C:\path\to\photo.jpg"
    ```
 
-   This creates `release/30/` with a `page.md` written from the changelog and the photo in two sizes. It never overwrites a file you have, except the photo when you pass a new one.
+   This writes `release/30/page.md` from the notes and the changelog, and saves the photo in two sizes. A page you already have is never overwritten. A new photo replaces the old one.
 3. Run `npm run site`, open http://localhost:5174 and edit `release/30/page.md`. The page reloads as you save.
 
 Until the heading in the changelog has a date, the page says "Next release". Merging into `main` publishes the site.

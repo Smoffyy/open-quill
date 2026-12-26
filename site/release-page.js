@@ -51,14 +51,17 @@ function write(name, text) {
   made.push(`release/${line}/${name}`);
 }
 
-fs.mkdirSync(path.join(folder, 'images'), { recursive: true });
+fs.mkdirSync(folder, { recursive: true });
 write('release.json', JSON.stringify({ codename: values.codename || '' }, null, 2));
 write('notes.md', `Open Quill ${line} is the next major release of Open Quill.`);
-write('page.md', draftPage(release, readText(path.join(folder, 'notes.md'))));
 if (values.photo) {
-  await savePhoto(values.photo, path.join(folder, 'images'));
+  const images = path.join(folder, 'images');
+  fs.mkdirSync(images, { recursive: true });
+  await savePhoto(values.photo, images);
+  write('page.md', draftPage(release, readText(path.join(folder, 'notes.md'))));
   made.push(...SIZES.map(([name]) => `release/${line}/images/${name}`));
 }
 
-console.log(made.length ? `release:page: wrote ${made.join(', ')}.` : `release:page: release/${line}/page.md is already there, so nothing was changed.`);
-console.log('Run "npm run site" to see it. It reloads as you edit.');
+console.log(made.length ? `release:page: wrote ${made.join(', ')}.` : `release:page: release/${line} is already set up, so nothing was changed.`);
+if (fs.existsSync(path.join(folder, 'page.md'))) console.log('Run "npm run site" to see the page. It reloads as you edit.');
+else console.log('When the changelog is nearly complete, run this again with --photo "<file>" to draft the page.');
